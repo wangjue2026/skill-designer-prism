@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-CHART-LINE · 折线图家族（多系列平滑 / 双 Y 轴）</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF; --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679;    --sem-warn-text: #FA721B; --sem-warn-bg: #FFF7E6;
+  --bg-canvas: #F2F5F9; --bg-surface: #FFFFFF; --bg-sub: #F7F9FC;
+  --border-hairline: #E5E9F0; --text-primary: #1E232B; --text-secondary: #454C59; --text-muted: #6F7785; --text-weak: #94A0B2;
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --motion-dur-fast: 150ms; --shadow-card: 0 2px 10px rgba(15,23,42,.035), 0 1px 2px rgba(15,23,42,.02);
+  --shadow-tooltip: 0 8px 24px rgba(15,23,42,.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); font-size: 13px; line-height: 1.5; color: var(--text-primary); background: var(--bg-canvas); padding: 20px 24px 48px; -webkit-font-smoothing: antialiased; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sample-bar { max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+.state-switcher { display: flex; align-items: center; gap: 4px; background: var(--bg-sub); padding: 3px; border-radius: 6px; white-space: nowrap; }
+.state-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+.state-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+.section { display: flex; flex-direction: column; gap: 14px; }
+.sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sec-title-group { display: flex; align-items: center; gap: 10px; }
+.sec-num { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px; }
+.sec-title { font-size: 16px; font-weight: 600; }
+.sec-tag { font-size: 11px; color: var(--text-muted); background: #fff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--bg-surface); border-radius: 6px; box-shadow: var(--shadow-card); padding: 18px 20px; }
+.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+.card-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card-sub { font-size: 11.5px; color: var(--text-weak); font-weight: 400; }
+.chart-box { width: 100%; height: 230px; position: relative; }
+.chart-legend { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.legend-item.muted { opacity: 0.35; text-decoration: line-through; }
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.pill-warn { display: inline-flex; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 3px; background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.btn-ghost { border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary); font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel { background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px; }
+.state-overlay { display: none; min-height: 230px; align-items: center; justify-content: center; flex-direction: column; gap: 8px; text-align: center; }
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="zero"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="zero"] .state-zero { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94); color: #F8FAFC; font-size: 12px; padding: 8px 12px;
+  border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 140px;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #fff; }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #fff; font-family: var(--font-num); font-weight: 600; }
+@media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-CHART-LINE</span>
+    <span style="font-size:14px;font-weight:600;">折线图家族（多系列平滑 / 双 Y 轴 · 100% 离线原生 SVG）</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="zero">单点缺失</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-CHART-LINE">
+  <section class="section">
+    <div class="sec-hd">
+      <div class="sec-title-group">
+        <span class="sec-num">C2</span>
+        <h2 class="sec-title">折线图家族 · 多系列平滑 / 双 Y 轴趋势</h2>
+        <span class="sec-tag">两端渐隐线条渐变 + Crosshair + 图例点击显隐</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 1. 多系列平滑折线 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">多系列平滑折线 <span class="card-sub">≤4 线 · 两端渐隐</span></div>
+          <div class="chart-legend" id="ml-legend">
+            <span class="legend-item" data-s="0"><i class="legend-dot" style="background:#458FFF;"></i>华南 POP</span>
+            <span class="legend-item" data-s="1"><i class="legend-dot" style="background:#20CC94;"></i>华东 POP</span>
+            <span class="legend-item" data-s="2"><i class="legend-dot" style="background:#6A6AFD;"></i>华北 POP</span>
+          </div>
+        </div>
+        <div class="state-normal"><div class="chart-box" id="chart-mline"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:196px;"></div></div>
+        <div class="state-overlay state-empty"><div style="color:var(--text-muted);font-size:12px;">选定时间窗内无 POP 吞吐采样</div></div>
+        <div class="state-overlay state-zero"><div class="chart-box" id="gap-mline"></div></div>
+        <div class="state-overlay state-error"><span class="pill-warn">时序查询超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+
+      <!-- 2. 双 Y 轴趋势图 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">双 Y 轴趋势图 <span class="card-sub">请求量(左) vs 时延(右)</span></div>
+          <div class="chart-legend" id="dl-legend">
+            <span class="legend-item" data-s="0"><i class="legend-dot" style="background:#458FFF;"></i>请求量(k)</span>
+            <span class="legend-item" data-s="1"><i class="legend-dot" style="background:#FFC145;"></i>P95 时延(ms)</span>
+          </div>
+        </div>
+        <div class="state-normal"><div class="chart-box" id="chart-dline"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:196px;"></div></div>
+        <div class="state-overlay state-empty"><div style="color:var(--text-muted);font-size:12px;">暂无并发与时延关联数据</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">12:00 探针未上报（已断线隔离，不以 0 值误导趋势）</div></div>
+        <div class="state-overlay state-error"><span class="pill-warn">指标关联服务异常</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="viz-tooltip"></div>
+<script>
+(function() {
+  'use strict';
+  const ttEl = document.getElementById('viz-tooltip');
+  function showTT(e, html) {
+    ttEl.innerHTML = html; ttEl.classList.add('show');
+    let x = e.clientX + 14, y = e.clientY + 14;
+    const r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 12) x = e.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 12) y = e.clientY - r.height - 14;
+    ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-set-state') === st));
+  };
+  document.querySelectorAll('.state-btn').forEach(b => b.addEventListener('click', () => setGlobalState(b.getAttribute('data-set-state'))));
+
+  function smoothPath(pts) {
+    if (pts.length < 2) return '';
+    let d = `M ${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i], p1 = pts[i + 1], mx = (p0[0] + p1[0]) / 2;
+      d += ` C ${mx.toFixed(1)},${p0[1].toFixed(1)} ${mx.toFixed(1)},${p1[1].toFixed(1)} ${p1[0].toFixed(1)},${p1[1].toFixed(1)}`;
+    }
+    return d;
+  }
+
+  /* 1. 多系列平滑折线 */
+  (function renderMultiLine() {
+    const labels = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
+    const series = [
+      { name: '华南 POP', color: '#458FFF', vals: [120, 165, 148, 210, 192, 174, 136], vis: true },
+      { name: '华东 POP', color: '#20CC94', vals: [96, 128, 142, 168, 152, 140, 112], vis: true },
+      { name: '华北 POP', color: '#6A6AFD', vals: [68, 84, 92, 118, 108, 96, 78], vis: true }
+    ];
+    const W = 520, H = 226, padL = 40, padR = 16, padT = 16, padB = 28, maxV = 240;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xs = labels.map((_, i) => padL + (plotW / (labels.length - 1)) * i);
+    const mount = document.getElementById('chart-mline');
+
+    function draw() {
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%"><defs>`;
+      series.forEach((s, si) => {
+        svg += `<linearGradient id="ml-f-${si}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="${s.color}" stop-opacity="0.16"/><stop offset="22%" stop-color="${s.color}" stop-opacity="1"/>
+          <stop offset="78%" stop-color="${s.color}" stop-opacity="1"/><stop offset="100%" stop-color="${s.color}" stop-opacity="0.16"/>
+        </linearGradient>`;
+      });
+      svg += `<filter id="mlSh" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="0" dy="-3" stdDeviation="4" flood-color="#458FFF" flood-opacity="0.16"/></filter></defs>`;
+      for (let i = 0; i <= 4; i++) {
+        const v = i * 60, y = padT + plotH - (v / maxV) * plotH;
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E1E5EB"/>`;
+        svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${v}</text>`;
+      }
+      labels.forEach((lb, i) => svg += `<text x="${xs[i]}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${lb}</text>`);
+      series.forEach((s, si) => {
+        if (!s.vis) return;
+        const pts = s.vals.map((v, i) => [xs[i], padT + plotH - (v / maxV) * plotH]);
+        svg += `<path d="${smoothPath(pts)}" fill="none" stroke="url(#ml-f-${si})" stroke-width="2" ${si === 0 ? 'filter="url(#mlSh)"' : ''}/>`;
+      });
+      svg += `<line id="ml-ch" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="#CBD5E1" stroke-dasharray="3 3" opacity="0"/>`;
+      series.forEach((s, si) => svg += `<circle id="ml-d-${si}" cx="0" cy="0" r="3.5" fill="#fff" stroke="${s.color}" stroke-width="2" opacity="0"/>`);
+      const w = plotW / (labels.length - 1);
+      xs.forEach((x, i) => svg += `<rect class="ml-hit" data-i="${i}" x="${Math.max(padL, x - w/2)}" y="${padT}" width="${w}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>`);
+      svg += `</svg>`;
+      mount.innerHTML = svg;
+      const ch = mount.querySelector('#ml-ch');
+      mount.querySelectorAll('.ml-hit').forEach(hit => {
+        const i = Number(hit.getAttribute('data-i'));
+        hit.addEventListener('mousemove', e => {
+          ch.setAttribute('x1', xs[i]); ch.setAttribute('x2', xs[i]); ch.setAttribute('opacity', '1');
+          let rows = `<div class="tt-title">${labels[i]} 吞吐趋势</div>`;
+          series.forEach((s, si) => {
+            const dot = mount.querySelector(`#ml-d-${si}`);
+            if (!s.vis) { dot.setAttribute('opacity', '0'); return; }
+            dot.setAttribute('cx', xs[i]); dot.setAttribute('cy', padT + plotH - (s.vals[i] / maxV) * plotH); dot.setAttribute('opacity', '1');
+            rows += `<div class="tt-row"><span><i style="display:inline-block;width:7px;height:7px;background:${s.color};margin-right:6px;border-radius:1px;"></i>${s.name}</span><span class="tt-val">${s.vals[i]} Mbps</span></div>`;
+          });
+          showTT(e, rows);
+        });
+        hit.addEventListener('mouseleave', () => {
+          ch.setAttribute('opacity', '0');
+          series.forEach((_, si) => mount.querySelector(`#ml-d-${si}`).setAttribute('opacity', '0'));
+          hideTT();
+        });
+      });
+    }
+    draw();
+    document.querySelectorAll('#ml-legend .legend-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const i = Number(el.getAttribute('data-s'));
+        series[i].vis = !series[i].vis; el.classList.toggle('muted', !series[i].vis); draw();
+      });
+    });
+
+    // 单点缺失态（12:00 断点）
+    const pLeft = [[xs[0], padT+plotH-(120/maxV)*plotH], [xs[1], padT+plotH-(165/maxV)*plotH]];
+    const pRight = [[xs[3], padT+plotH-(210/maxV)*plotH], [xs[4], padT+plotH-(192/maxV)*plotH], [xs[5], padT+plotH-(174/maxV)*plotH]];
+    document.getElementById('gap-mline').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+      <line x1="${padL}" y1="${padT+plotH}" x2="${W-padR}" y2="${padT+plotH}" stroke="#E1E5EB"/>
+      <rect x="${xs[2]-20}" y="${padT}" width="40" height="${plotH}" fill="rgba(148,163,184,0.08)" rx="2"/>
+      <text x="${xs[2]}" y="${padT+14}" text-anchor="middle" font-size="10" fill="#64748B">12:00 未上报</text>
+      <path d="${smoothPath(pLeft)}" fill="none" stroke="#458FFF" stroke-width="2"/>
+      <line x1="${pLeft[1][0]}" y1="${pLeft[1][1]}" x2="${pRight[0][0]}" y2="${pRight[0][1]}" stroke="#94A0B2" stroke-width="1.4" stroke-dasharray="4 4"/>
+      <path d="${smoothPath(pRight)}" fill="none" stroke="#458FFF" stroke-width="2"/>
+    </svg>`;
+  })();
+
+  /* 2. 双 Y 轴趋势图（右轴不画分隔线） */
+  (function renderDualLine() {
+    const labels = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
+    const sLeft = { name: '请求量', color: '#458FFF', unit: 'k', max: 200, vals: [62, 118, 146, 178, 152, 124, 86], vis: true };
+    const sRight = { name: 'P95 时延', color: '#FFC145', unit: 'ms', max: 160, vals: [34, 48, 62, 124, 72, 54, 42], vis: true };
+    const W = 520, H = 226, padL = 42, padR = 42, padT = 16, padB = 28;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xs = labels.map((_, i) => padL + (plotW / (labels.length - 1)) * i);
+    const mount = document.getElementById('chart-dline');
+
+    function draw() {
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+        <defs>
+          <linearGradient id="dl-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#458FFF" stop-opacity="0.85"/><stop offset="100%" stop-color="#8FBFFF" stop-opacity="0.45"/></linearGradient>
+          <linearGradient id="dl-ln" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FFC145" stop-opacity="0.2"/><stop offset="22%" stop-color="#FFC145" stop-opacity="1"/><stop offset="78%" stop-color="#FFC145" stop-opacity="1"/><stop offset="100%" stop-color="#FFC145" stop-opacity="0.2"/></linearGradient>
+        </defs>`;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + plotH - (i / 4) * plotH;
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E1E5EB"/>`;
+        svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${i * 50}k</text>`;
+        svg += `<text x="${W - padR + 8}" y="${y + 4}" text-anchor="start" font-size="11" fill="#B48318" class="num">${i * 40}ms</text>`;
+      }
+      labels.forEach((lb, i) => svg += `<text x="${xs[i]}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${lb}</text>`);
+      if (sLeft.vis) {
+        sLeft.vals.forEach((v, i) => {
+          const h = (v / sLeft.max) * plotH, y = padT + plotH - h;
+          svg += `<rect x="${xs[i] - 5}" y="${y}" width="10" height="${h}" rx="1.5" fill="url(#dl-bar)"/>`;
+        });
+      }
+      if (sRight.vis) {
+        const pts = sRight.vals.map((v, i) => [xs[i], padT + plotH - (v / sRight.max) * plotH]);
+        svg += `<path d="${smoothPath(pts)}" fill="none" stroke="url(#dl-ln)" stroke-width="2.2"/>`;
+      }
+      svg += `<line id="dl-ch" x1="0" y1="${padT}" x2="0" y2="${padT+plotH}" stroke="#CBD5E1" stroke-dasharray="3 3" opacity="0"/>`;
+      svg += `<circle id="dl-dot" cx="0" cy="0" r="3.5" fill="#fff" stroke="#FFC145" stroke-width="2" opacity="0"/>`;
+      const w = plotW / (labels.length - 1);
+      xs.forEach((x, i) => svg += `<rect class="dl-hit" data-i="${i}" x="${Math.max(padL, x - w/2)}" y="${padT}" width="${w}" height="${plotH}" fill="transparent" style="cursor:crosshair;"/>`);
+      svg += `</svg>`;
+      mount.innerHTML = svg;
+      const ch = mount.querySelector('#dl-ch'), dot = mount.querySelector('#dl-dot');
+      mount.querySelectorAll('.dl-hit').forEach(hit => {
+        const i = Number(hit.getAttribute('data-i'));
+        hit.addEventListener('mousemove', e => {
+          ch.setAttribute('x1', xs[i]); ch.setAttribute('x2', xs[i]); ch.setAttribute('opacity', '1');
+          if (sRight.vis) { dot.setAttribute('cx', xs[i]); dot.setAttribute('cy', padT + plotH - (sRight.vals[i] / sRight.max) * plotH); dot.setAttribute('opacity', '1'); }
+          let rows = `<div class="tt-title">${labels[i]} 并发与时延</div>`;
+          if (sLeft.vis) rows += `<div class="tt-row"><span><i style="display:inline-block;width:7px;height:7px;background:#458FFF;margin-right:6px;"></i>请求量</span><span class="tt-val">${sLeft.vals[i]} k</span></div>`;
+          if (sRight.vis) rows += `<div class="tt-row"><span><i style="display:inline-block;width:7px;height:7px;background:#FFC145;margin-right:6px;"></i>P95 时延</span><span class="tt-val">${sRight.vals[i]} ms</span></div>`;
+          showTT(e, rows);
+        });
+        hit.addEventListener('mouseleave', () => { ch.setAttribute('opacity', '0'); dot.setAttribute('opacity', '0'); hideTT(); });
+      });
+    }
+    draw();
+    document.querySelectorAll('#dl-legend .legend-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const i = Number(el.getAttribute('data-s'));
+        const target = i === 0 ? sLeft : sRight;
+        target.vis = !target.vis; el.classList.toggle('muted', !target.vis); draw();
+      });
+    });
+  })();
+})();
+</script>
+</body>
+</html>

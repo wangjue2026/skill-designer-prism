@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-CHART-PIE · 饼/环图家族（带数值占比环 / 玫瑰图）</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF; --color-blue: #1C6EFF;
+  --sem-warn-text: #FA721B; --sem-warn-bg: #FFF7E6;
+  --bg-canvas: #F2F5F9; --bg-surface: #FFFFFF; --bg-sub: #F7F9FC;
+  --border-hairline: #E5E9F0; --text-primary: #1E232B; --text-secondary: #454C59; --text-muted: #6F7785; --text-weak: #94A0B2;
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --motion-dur-fast: 150ms; --shadow-card: 0 2px 10px rgba(15,23,42,.035), 0 1px 2px rgba(15,23,42,.02);
+  --shadow-tooltip: 0 8px 24px rgba(15,23,42,.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); font-size: 13px; line-height: 1.5; color: var(--text-primary); background: var(--bg-canvas); padding: 20px 24px 48px; -webkit-font-smoothing: antialiased; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sample-bar { max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+.state-switcher { display: flex; align-items: center; gap: 4px; background: var(--bg-sub); padding: 3px; border-radius: 6px; white-space: nowrap; }
+.state-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+.state-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+.section { display: flex; flex-direction: column; gap: 14px; }
+.sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sec-title-group { display: flex; align-items: center; gap: 10px; }
+.sec-num { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px; }
+.sec-title { font-size: 16px; font-weight: 600; }
+.sec-tag { font-size: 11px; color: var(--text-muted); background: #fff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--bg-surface); border-radius: 6px; box-shadow: var(--shadow-card); padding: 18px 20px; }
+.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+.card-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card-sub { font-size: 11.5px; color: var(--text-weak); font-weight: 400; }
+.pie-layout { display: flex; align-items: center; justify-content: space-between; gap: 22px; min-height: 216px; }
+.pie-legend { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.pie-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 1px 52px 44px; align-items: center; gap: 10px;
+  padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: background-color var(--motion-dur-fast);
+}
+.pie-row:hover, .pie-row.active { background: var(--bg-sub); }
+.pie-row-name { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-row-sep { width: 1px; height: 12px; background: #E1E5EB; }
+.pie-row-val { text-align: right; color: var(--text-primary); font-weight: 600; }
+.pie-row-pct { text-align: right; color: var(--text-muted); }
+.pill-warn { display: inline-flex; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 3px; background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.btn-ghost { border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary); font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel { background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px; }
+.state-overlay { display: none; min-height: 216px; align-items: center; justify-content: center; flex-direction: column; gap: 8px; text-align: center; }
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="zero"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="zero"] .state-zero { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94); color: #F8FAFC; font-size: 12px; padding: 8px 12px;
+  border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 136px;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #fff; }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #fff; font-family: var(--font-num); font-weight: 600; }
+@media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-CHART-PIE</span>
+    <span style="font-size:14px;font-weight:600;">饼/环图家族（带数值占比环 / 南丁格尔玫瑰图 · 100% 离线原生 SVG）</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="zero">全零上报</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-CHART-PIE">
+  <section class="section">
+    <div class="sec-hd">
+      <div class="sec-title-group">
+        <span class="sec-num">C3</span>
+        <h2 class="sec-title">饼/环图家族 · 图例带数值占比环 / 南丁格尔玫瑰图</h2>
+        <span class="sec-tag">双层淡蓝光感底盘 + 8×8 渐变方块图例 + 双向高亮联动</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 1. 图例带数值与百分比环形图 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">带数值与百分比环形图 <span class="card-sub">竖线对齐 · 双向联动</span></div>
+          <span style="font-size:11px;color:var(--text-weak);">悬浮图例或扇区联动中心读数</span>
+        </div>
+        <div class="state-normal"><div class="pie-layout" id="chart-ring-pct"></div></div>
+        <div class="state-overlay state-loading">
+          <div style="display:flex;align-items:center;gap:24px;width:100%;">
+            <div class="skel" style="width:168px;height:168px;border-radius:50%;flex-shrink:0;"></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:10px;">
+              <div class="skel" style="height:22px;"></div><div class="skel" style="height:22px;"></div><div class="skel" style="height:22px;"></div><div class="skel" style="height:22px;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">暂无流量协议占比数据</div></div>
+        <div class="state-overlay state-zero">
+          <svg width="128" height="128" viewBox="0 0 128 128">
+            <circle cx="64" cy="64" r="46" fill="none" stroke="#E5E9F0" stroke-width="10"/>
+            <text x="64" y="62" text-anchor="middle" font-size="20" font-weight="600" fill="#94A0B2" class="num">0</text>
+            <text x="64" y="78" text-anchor="middle" font-size="11" fill="#94A0B2">全零上报</text>
+          </svg>
+        </div>
+        <div class="state-overlay state-error"><span class="pill-warn">占比聚合失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+
+      <!-- 2. 南丁格尔玫瑰图 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">南丁格尔玫瑰图 <span class="card-sub">面积半径对比 · 总数置顶</span></div>
+          <span style="font-size:12px;color:var(--text-muted);">总数 <b class="num" style="color:var(--text-primary);font-size:14px;">1,240</b></span>
+        </div>
+        <div class="state-normal"><div class="pie-layout" id="chart-rose"></div></div>
+        <div class="state-overlay state-loading">
+          <div style="display:flex;align-items:center;gap:24px;width:100%;">
+            <div class="skel" style="width:168px;height:168px;border-radius:50%;flex-shrink:0;"></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:10px;">
+              <div class="skel" style="height:22px;"></div><div class="skel" style="height:22px;"></div><div class="skel" style="height:22px;"></div><div class="skel" style="height:22px;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">暂无风险来源分类统计</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">所有风险来源计数均为 <b class="num" style="color:var(--text-primary);">0</b></div></div>
+        <div class="state-overlay state-error"><span class="pill-warn">分类查询超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="viz-tooltip"></div>
+<script>
+(function() {
+  'use strict';
+  const ttEl = document.getElementById('viz-tooltip');
+  function showTT(e, html) {
+    ttEl.innerHTML = html; ttEl.classList.add('show');
+    let x = e.clientX + 14, y = e.clientY + 14;
+    const r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 12) x = e.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 12) y = e.clientY - r.height - 14;
+    ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-set-state') === st));
+  };
+  document.querySelectorAll('.state-btn').forEach(b => b.addEventListener('click', () => setGlobalState(b.getAttribute('data-set-state'))));
+
+  /* 1. 带数值与百分比环形图 */
+  (function renderRingPct() {
+    const data = [
+      { name: 'HTTPS 加密流量', val: 4820, pct: 48.2, c1: '#458FFF', c2: '#8FBFFF' },
+      { name: 'SaaS API 调用', val: 2340, pct: 23.4, c1: '#20CC94', c2: '#6EE6B6' },
+      { name: '内网 RDP / SSH', val: 1410, pct: 14.1, c1: '#6A6AFD', c2: '#9B9BFF' },
+      { name: '邮件 SMTP / IMAP', val: 890, pct: 8.9, c1: '#6ED1FF', c2: '#9EE0FF' },
+      { name: '其他协议', val: 540, pct: 5.4, c1: '#FFC145', c2: '#FFE396' }
+    ];
+    const cx = 90, cy = 90, rOut = 84, rIn = 46.5, rRing = 63, circ = 2 * Math.PI * rRing;
+    let defs = `<defs>
+      <linearGradient id="rp-out" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#458FFF" stop-opacity="0.09"/><stop offset="100%" stop-color="#458FFF" stop-opacity="0.01"/></linearGradient>
+      <linearGradient id="rp-in" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#458FFF" stop-opacity="0.11"/><stop offset="100%" stop-color="#458FFF" stop-opacity="0"/></linearGradient>
+      <linearGradient id="rp-bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#458FFF" stop-opacity="0.2"/><stop offset="100%" stop-color="#458FFF" stop-opacity="0"/></linearGradient>`;
+    data.forEach((d, i) => defs += `<linearGradient id="rp-g-${i}" x1="1" y1="0" x2="0" y2="0"><stop offset="0%" stop-color="${d.c1}"/><stop offset="100%" stop-color="${d.c2}"/></linearGradient>`);
+    defs += `</defs>`;
+
+    let offset = 0, arcs = '';
+    data.forEach((d, i) => {
+      const len = (d.pct / 100) * circ;
+      arcs += `<circle class="rp-arc" data-i="${i}" cx="${cx}" cy="${cy}" r="${rRing}" fill="none" stroke="url(#rp-g-${i})" stroke-width="11"
+        stroke-dasharray="${Math.max(1, len - 1.6)} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" style="cursor:pointer;transition:stroke-width 150ms,opacity 150ms;"/>`;
+      offset += len;
+    });
+
+    const mount = document.getElementById('chart-ring-pct');
+    mount.innerHTML = `
+      <div style="width:180px;height:180px;flex-shrink:0;position:relative;">
+        <svg viewBox="0 0 180 180" width="180" height="180">${defs}
+          <circle cx="${cx}" cy="${cy}" r="${rOut}" fill="url(#rp-out)"/>
+          <circle cx="${cx}" cy="${cy}" r="${rIn}" fill="url(#rp-in)" stroke="url(#rp-bd)" stroke-width="1"/>
+          ${arcs}
+        </svg>
+        <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
+          <div id="rp-cval" class="num" style="font-size:22px;font-weight:600;color:#2F3540;">10,000</div>
+          <div id="rp-clbl" style="font-size:11px;color:#6F7785;margin-top:2px;">会话总数</div>
+        </div>
+      </div>
+      <div class="pie-legend">${data.map((d, i) => `
+        <div class="pie-row" data-i="${i}">
+          <span class="pie-row-name"><span style="width:8px;height:8px;border-radius:1.5px;background:linear-gradient(270deg,${d.c1},${d.c2});flex-shrink:0;"></span>${d.name}</span>
+          <span class="pie-row-sep"></span>
+          <span class="pie-row-val num">${d.val.toLocaleString()}</span>
+          <span class="pie-row-pct num">${d.pct}%</span>
+        </div>`).join('')}
+      </div>`;
+
+    const cVal = document.getElementById('rp-cval'), cLbl = document.getElementById('rp-clbl');
+    const arcEls = mount.querySelectorAll('.rp-arc'), rowEls = mount.querySelectorAll('.pie-row');
+    function hi(idx) {
+      arcEls.forEach((a, i) => { a.style.strokeWidth = i === idx ? '14' : '11'; a.style.opacity = (idx === -1 || i === idx) ? '1' : '0.32'; });
+      rowEls.forEach((r, i) => r.classList.toggle('active', i === idx));
+      if (idx === -1) { cVal.textContent = '10,000'; cLbl.textContent = '会话总数'; }
+      else { cVal.textContent = data[idx].pct + '%'; cLbl.textContent = data[idx].name; }
+    }
+    arcEls.forEach((a, i) => { a.addEventListener('mouseenter', () => hi(i)); a.addEventListener('mouseleave', () => hi(-1)); });
+    rowEls.forEach((r, i) => { r.addEventListener('mouseenter', () => hi(i)); r.addEventListener('mouseleave', () => hi(-1)); });
+  })();
+
+  /* 2. 南丁格尔玫瑰图（面积半径） */
+  (function renderRose() {
+    const data = [
+      { name: '钓鱼邮件投递', val: 410, c1: '#458FFF', c2: '#8FBFFF' },
+      { name: '弱口令爆破', val: 310, c1: '#20CC94', c2: '#6EE6B6' },
+      { name: '公网端口暴露', val: 230, c1: '#6A6AFD', c2: '#9B9BFF' },
+      { name: '未修复高危漏洞', val: 170, c1: '#FFC145', c2: '#FFE396' },
+      { name: '违规外联代理', val: 120, c1: '#F5654F', c2: '#FF957B' }
+    ];
+    const total = data.reduce((a, d) => a + d.val, 0);
+    const maxV = Math.max(...data.map(d => d.val));
+    const cx = 94, cy = 94, rMin = 24, rMax = 84;
+    const step = (2 * Math.PI) / data.length;
+    let defs = `<defs>`;
+    data.forEach((d, i) => defs += `<linearGradient id="rs-g-${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${d.c1}"/><stop offset="100%" stop-color="${d.c2}"/></linearGradient>`);
+    defs += `</defs>`;
+
+    let slices = '';
+    data.forEach((d, i) => {
+      const a0 = -Math.PI / 2 + i * step + 0.03;
+      const a1 = -Math.PI / 2 + (i + 1) * step - 0.03;
+      const r = rMin + Math.sqrt(d.val / maxV) * (rMax - rMin);
+      const x1 = cx + r * Math.cos(a0), y1 = cy + r * Math.sin(a0);
+      const x2 = cx + r * Math.cos(a1), y2 = cy + r * Math.sin(a1);
+      const x3 = cx + rMin * Math.cos(a1), y3 = cy + rMin * Math.sin(a1);
+      const x4 = cx + rMin * Math.cos(a0), y4 = cy + rMin * Math.sin(a0);
+      const pathD = `M ${x4.toFixed(1)},${y4.toFixed(1)} L ${x1.toFixed(1)},${y1.toFixed(1)} A ${r.toFixed(1)},${r.toFixed(1)} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)} L ${x3.toFixed(1)},${y3.toFixed(1)} A ${rMin},${rMin} 0 0 0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;
+      slices += `<path class="rs-slice" data-i="${i}" d="${pathD}" fill="url(#rs-g-${i})" style="cursor:pointer;transition:opacity 150ms,transform 150ms;transform-origin:${cx}px ${cy}px;"/>`;
+    });
+
+    const mount = document.getElementById('chart-rose');
+    mount.innerHTML = `
+      <div style="width:188px;height:188px;flex-shrink:0;position:relative;">
+        <svg viewBox="0 0 188 188" width="188" height="188">${defs}
+          <circle cx="${cx}" cy="${cy}" r="${rMax}" fill="none" stroke="#EEF1F6" stroke-dasharray="3 3"/>
+          <circle cx="${cx}" cy="${cy}" r="${(rMin+rMax)/2}" fill="none" stroke="#EEF1F6" stroke-dasharray="3 3"/>
+          ${slices}
+          <circle cx="${cx}" cy="${cy}" r="${rMin - 2}" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div class="pie-legend">${data.map((d, i) => `
+        <div class="pie-row rs-row" data-i="${i}">
+          <span class="pie-row-name"><span style="width:8px;height:8px;border-radius:1.5px;background:linear-gradient(270deg,${d.c1},${d.c2});flex-shrink:0;"></span>${d.name}</span>
+          <span class="pie-row-sep"></span>
+          <span class="pie-row-val num">${d.val}</span>
+          <span class="pie-row-pct num">${(d.val / total * 100).toFixed(1)}%</span>
+        </div>`).join('')}
+      </div>`;
+
+    const sliceEls = mount.querySelectorAll('.rs-slice'), rowEls = mount.querySelectorAll('.rs-row');
+    function hi(idx, evt) {
+      sliceEls.forEach((s, i) => {
+        s.style.opacity = (idx === -1 || i === idx) ? '1' : '0.32';
+        s.style.transform = i === idx ? 'scale(1.04)' : 'scale(1)';
+      });
+      rowEls.forEach((r, i) => r.classList.toggle('active', i === idx));
+      if (idx >= 0 && evt) {
+        const d = data[idx];
+        showTT(evt, `<div class="tt-title">${d.name}</div><div class="tt-row"><span>命中次数</span><span class="tt-val">${d.val} 起</span></div><div class="tt-row"><span>占比</span><span class="tt-val">${(d.val/total*100).toFixed(1)}%</span></div>`);
+      } else hideTT();
+    }
+    sliceEls.forEach((s, i) => { s.addEventListener('mousemove', e => hi(i, e)); s.addEventListener('mouseleave', () => hi(-1)); });
+    rowEls.forEach((r, i) => { r.addEventListener('mouseenter', () => hi(i)); r.addEventListener('mouseleave', () => hi(-1)); });
+  })();
+})();
+</script>
+</body>
+</html>

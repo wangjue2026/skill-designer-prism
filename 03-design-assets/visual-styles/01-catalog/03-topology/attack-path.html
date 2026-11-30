@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-ATTACK-PATH · 详情页精密攻击路径拓扑</title>
+<style>
+/* ==========================================================================
+   1. 企业公共全局样式 Token（100% 直接复用 global-styles/ & tokens-cheatsheet.md）
+   ========================================================================== */
+:root {
+  /* 品牌主色 */
+  --color-blue-l50: #E8F4FF;
+  --color-blue-l10: #4FA1FF;
+  --color-blue: #1C6EFF;
+  --color-blue-d10: #1458CC;
+
+  /* 语义状态三元组（浅底 / 深字 / 浅边） */
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;    --sem-ok-bd: #B7EB8F;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;  --sem-warn-bd: #FFE58F;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;   --sem-err-bd: #FFA39E;
+  --sem-info-text: #0BA7B5;  --sem-info-bg: #E6F8FA;  --sem-info-bd: #BAE6FD;
+  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;  --sem-mute-bd: #E2E8F0;
+
+  /* 石墨灰阶（三层微底色去框线） */
+  --bg-canvas: #F2F5F9;       /* 底层画布 */
+  --bg-surface: #FFFFFF;      /* 主卡片纯白表面 */
+  --bg-sub: #F7F9FC;          /* 卡内次级无框浅灰块 */
+  --bg-sub-hover: #EDF2F9;
+  --border-hairline: #E5E9F0;
+  --border-light: #EEF1F6;
+  --text-primary: #1E232B;
+  --text-secondary: #454C59;
+  --text-muted: #6F7785;
+  --text-weak: #94A0B2;
+
+  /* 字体与数字等宽 */
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* 动效 Token（直接继承 design-motion.md） */
+  --motion-dur-fast: 150ms;
+  --motion-dur-base: 220ms;
+  --motion-dur-slow: 280ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ========================================================================
+     2. 可视化专属增量层（00-foundation Overlay · 仅补企业全局未覆盖项）
+     ======================================================================== */
+  /* 多序列数据分类色板（8 色和谐序列，不与高危红混用） */
+  --viz-cat-1: #1C6EFF; /* 品牌蓝 */
+  --viz-cat-2: #0BA7B5; /* 科技青 */
+  --viz-cat-3: #6366F1; /* 靛蓝 */
+  --viz-cat-4: #12A679; /* 翠绿 */
+  --viz-cat-5: #F59E0B; /* 琥珀 */
+  --viz-cat-6: #8B5CF6; /* 柔紫 */
+  --viz-cat-7: #EC4899; /* 玫粉 */
+  --viz-cat-8: #64748B; /* 石墨灰 */
+
+  /* 列表分诊低饱和粉彩子卡底色（无硬边框） */
+  --viz-tint-blue: #EEF4FF;
+  --viz-tint-mint: #ECF9F4;
+  --viz-tint-peach: #FFF4EE;
+  --viz-tint-gray: #F3F5F8;
+
+  /* 轻投影（替代硬边框） */
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-card-hover: 0 6px 20px rgba(28, 110, 255, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   顶部导航壳（极简吸顶）
+   ========================================================================== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0 20px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1C6EFF 0%, #0BA7B5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 2px 8px rgba(28, 110, 255, 0.28);
+}
+.brand-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.brand-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+  font-weight: 500;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.nav-links a {
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  transition: background-color var(--motion-dur-fast) var(--motion-ease-std), color var(--motion-dur-fast) var(--motion-ease-std);
+}
+.nav-links a:hover, .nav-links a.active {
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+}
+
+/* 全局状态演练切换器 */
+.state-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-sub);
+  padding: 3px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.state-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 0 6px;
+}
+.state-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active {
+  background: #fff;
+  color: var(--color-blue);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* ==========================================================================
+   主画布与章节骨架
+   ========================================================================== */
+.container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px 28px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.section {
+  scroll-margin-top: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sec-hd {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sec-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sec-num {
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-blue);
+  background: var(--color-blue-l50);
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+.sec-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sec-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+.sec-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 通用纯白去框线卡片 */
+.card {
+  background: var(--bg-surface);
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+  position: relative;
+  transition: box-shadow var(--motion-dur-base) var(--motion-ease-std);
+}
+.card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  gap: 12px;
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+
+/* 轻量分段切换控件 */
+.seg-tabs {
+  display: inline-flex;
+  background: var(--bg-sub);
+  padding: 2px;
+  border-radius: 4px;
+  gap: 2px;
+}
+.seg-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.seg-tab:hover { color: var(--text-primary); }
+.seg-tab.active {
+  background: #fff;
+  color: var(--color-blue);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15,23,42,.06);
+}
+
+/* 按钮 */
+.btn-ghost {
+  border: 1px solid var(--border-hairline);
+  background: #fff;
+  color: var(--text-secondary);
+  font-size: 12px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+/* 柔和语义胶囊 */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 3px;
+  line-height: 16px;
+}
+.pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.pill-ok { background: var(--sem-ok-bg); color: var(--sem-ok-text); }
+.pill-info { background: var(--sem-info-bg); color: var(--sem-info-text); }
+.pill-blue { background: var(--color-blue-l50); color: var(--color-blue); }
+.pill-mute { background: var(--sem-mute-bg); color: var(--sem-mute-text); }
+
+/* ==========================================================================
+   Section 00 · 增量基底展示
+   ========================================================================== */
+.foundation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 16px;
+}
+.swatch-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.swatch {
+  background: var(--bg-sub);
+  border-radius: 5px;
+  padding: 10px;
+  cursor: pointer;
+  transition: transform var(--motion-dur-fast) var(--motion-ease-out), background-color var(--motion-dur-fast);
+}
+.swatch:hover { transform: translateY(-2px); background: var(--bg-sub-hover); }
+.swatch-bar { height: 26px; border-radius: 4px; margin-bottom: 8px; }
+.swatch-name { font-size: 12px; font-weight: 500; color: var(--text-primary); }
+.swatch-hex { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+.surface-demo {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 12px;
+}
+.surface-layer {
+  flex: 1;
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 12px;
+}
+.token-kv-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.token-kv {
+  background: var(--bg-sub);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Section 01 · 样板 1：KPI 概览条
+   ========================================================================== */
+.kpi-triage-wrap {
+  display: grid;
+  grid-template-columns: 1.05fr 1.55fr;
+  gap: 14px;
+}
+.kpi-group-card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+}
+.kpi-group-hd {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kpi-triage-body {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+.kpi-lead {
+  min-width: 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border-light);
+}
+.kpi-lead-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.kpi-lead-label { font-size: 12px; color: var(--text-muted); }
+.kpi-lead-val { font-size: 26px; font-weight: 700; color: var(--text-primary); line-height: 1.15; }
+.kpi-lead-val .frac-err { color: var(--sem-err-text); }
+.kpi-lead-val .frac-den { font-size: 14px; font-weight: 500; color: var(--text-muted); margin-left: 2px; }
+
+.kpi-tints-3 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.kpi-tints-4 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.tint-card {
+  border-radius: 6px;
+  padding: 11px 12px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.tint-card.row-mode {
+  flex-direction: row;
+  align-items: center;
+  padding: 10px 14px;
+}
+.tint-card:hover { transform: translateY(-1px); filter: brightness(0.985); }
+.tint-card.selected {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 3px rgba(28, 110, 255, 0.12);
+}
+.tint-blue { background: var(--viz-tint-blue); }
+.tint-mint { background: var(--viz-tint-mint); }
+.tint-gray { background: var(--viz-tint-gray); }
+.tint-peach { background: var(--viz-tint-peach); }
+.tint-label { font-size: 12px; color: var(--text-secondary); }
+.tint-val { font-size: 20px; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+.tint-card.row-mode .tint-val { margin-top: 0; font-size: 18px; }
+.tint-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.filter-feedback {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 变体 B：4 联 Sparkline KPI 条 */
+.kpi-strip-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.kpi-spark-card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px 12px;
+  transition: box-shadow var(--motion-dur-fast) var(--motion-ease-std);
+}
+.kpi-spark-card:hover { box-shadow: var(--shadow-card-hover); }
+.kpi-spark-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.kpi-spark-val-row { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.kpi-spark-num { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.kpi-spark-delta { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; }
+
+/* ==========================================================================
+   Section 02 · 样板 2：AI 研判洞察卡（细节拔高版）
+   ========================================================================== */
+.ai-card {
+  background:
+    radial-gradient(520px 180px at 0% 0%, rgba(28, 110, 255, 0.08), transparent 65%),
+    radial-gradient(420px 160px at 100% 0%, rgba(11, 167, 181, 0.08), transparent 65%),
+    #FFFFFF;
+  border: 1px solid #DCEBFF;
+  border-radius: 8px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 18px rgba(28, 110, 255, 0.06);
+}
+.ai-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ai-hd-left { display: flex; align-items: center; gap: 8px; }
+.ai-spark-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1C6EFF 0%, #0BA7B5 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-headline {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 6px;
+  border-left: 3px solid var(--color-blue);
+}
+.entity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--bg-sub);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  cursor: pointer;
+  margin: 0 2px;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.entity-chip:hover { border-color: var(--color-blue); color: var(--color-blue); background: var(--color-blue-l50); }
+.entity-chip.danger { background: var(--sem-err-bg); border-color: #FFD0CE; color: var(--sem-err-text); font-weight: 600; }
+.entity-chip.danger:hover { border-color: var(--sem-err-text); }
+
+.ai-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.ai-pillar {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 12px 14px;
+  transition: background-color var(--motion-dur-fast);
+}
+.ai-pillar:hover { background: var(--bg-sub-hover); }
+.ai-pillar-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ai-pillar-body { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+
+/* 变体 B：列表顶 AI 巡检条 */
+.ai-banner {
+  background: linear-gradient(90deg, #EDF5FF 0%, #EFFAF6 55%, #F4F7FF 100%);
+  border: 1px solid #DCEBFF;
+  border-radius: 6px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sem-ok-text);
+  box-shadow: 0 0 0 3px rgba(18, 166, 121, 0.22);
+  display: inline-block;
+}
+
+/* ==========================================================================
+   Section 03 · 样板 3：统计图表三件套
+   ========================================================================== */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 16px;
+}
+.chart-box {
+  width: 100%;
+  height: 224px;
+  position: relative;
+}
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity var(--motion-dur-fast);
+}
+.legend-item.muted { opacity: 0.38; text-decoration: line-through; }
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+.donut-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 224px;
+  gap: 12px;
+}
+.donut-legend-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.donut-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background-color var(--motion-dur-fast);
+}
+.donut-legend-row:hover, .donut-legend-row.active { background: var(--bg-sub); }
+.donut-legend-left { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
+.donut-legend-right { display: flex; align-items: center; gap: 8px; }
+
+/* ==========================================================================
+   Section 04 · 样板 4：桑基流转图 & 精密攻击路径拓扑
+   ========================================================================== */
+.viz-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.viz-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sankey-flow {
+  cursor: pointer;
+  transition: fill-opacity var(--motion-dur-fast) var(--motion-ease-std);
+}
+@keyframes topoFlow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.topo-risk-pulse {
+  fill: none;
+  stroke: #FF957B;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 12;
+  animation: topoFlow 1.6s linear infinite;
+  pointer-events: none;
+}
+.sankey-node {
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast) var(--motion-ease-std);
+}
+.topo-node {
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast);
+}
+.topo-node:hover rect.node-box { stroke: #458FFF; stroke-width: 1.4; }
+.topo-node.active rect.node-box { stroke: #1C6EFF; stroke-width: 1.6; }
+
+.evidence-drawer-bar {
+  margin-top: 12px;
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1.2fr 1.8fr 1fr auto;
+  align-items: center;
+  gap: 14px;
+  border-left: 3px solid var(--color-blue);
+}
+.evidence-drawer-bar.risk { border-left-color: var(--sem-err-text); background: #FFF8F8; }
+
+/* ==========================================================================
+   Section 05 · 样板 5：对象分布图 & 条目摘要图
+   ========================================================================== */
+.dist-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+}
+.obj-dist-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.obj-dist-card {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 14px;
+}
+.obj-dist-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.seg-bar {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.seg-bar-part {
+  height: 100%;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+.seg-bar-part:hover { opacity: 0.8; transform: scaleY(1.25); }
+.obj-stat-chips {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.obj-stat-chip {
+  flex: 1;
+  background: #fff;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.obj-stat-chip:hover { color: var(--color-blue); box-shadow: 0 1px 4px rgba(28,110,255,.12); }
+
+/* 2px 左侧语义细竖条 Top 5 摘要榜 */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rank-row {
+  position: relative;
+  background: var(--bg-sub);
+  border-radius: 4px;
+  padding: 9px 12px 9px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color var(--motion-dur-fast);
+}
+.rank-row:hover { background: var(--bg-sub-hover); }
+.rank-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--row-accent, var(--color-blue));
+}
+.rank-bg-bar {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  background: var(--row-bg, rgba(28, 110, 255, 0.05));
+  pointer-events: none;
+}
+.rank-title { position: relative; z-index: 1; font-size: 12.5px; color: var(--text-primary); font-weight: 500; }
+.rank-meta { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+
+/* 2x3 共性特征聚类卡 */
+.cluster-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.cluster-item {
+  background: var(--bg-sub);
+  border-radius: 5px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color var(--motion-dur-fast);
+}
+.cluster-item:hover { background: var(--bg-sub-hover); }
+.cluster-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #E6ECF5;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Section 06 · 附赠：大屏 Dark Tech 展示档
+   ========================================================================== */
+.dark-stage {
+  background: radial-gradient(700px 260px at 50% 0%, rgba(0, 212, 255, 0.14), transparent 70%), linear-gradient(180deg, #040D1A 0%, #07162B 100%);
+  border-radius: 8px;
+  padding: 20px 22px;
+  color: #E2EEFF;
+  box-shadow: 0 12px 32px rgba(3, 11, 23, 0.22);
+}
+.dark-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.dark-card {
+  background: rgba(10, 30, 58, 0.68);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 6px;
+  padding: 14px 16px;
+  position: relative;
+  overflow: hidden;
+}
+.dark-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 16px; right: 16px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.7), transparent);
+}
+.dark-title {
+  font-size: 12px;
+  color: #8DA6C4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.dark-title::before {
+  content: "";
+  width: 3px;
+  height: 11px;
+  background: #00D4FF;
+  border-radius: 1px;
+}
+.dark-val { font-size: 24px; font-weight: 700; color: #FFFFFF; line-height: 1.2; }
+
+/* ==========================================================================
+   全局五态通用覆盖层（骨架 / 空态 / 异常降级）
+   ========================================================================== */
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skel {
+  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 4px;
+}
+.state-overlay {
+  display: none;
+  min-height: 140px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+  padding: 24px;
+}
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+/* 全局浮动 Tooltip + Toast */
+#viz-tooltip {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94);
+  color: #F8FAFC;
+  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  box-shadow: var(--shadow-tooltip);
+  transition: opacity var(--motion-dur-fast) var(--motion-ease-out), transform var(--motion-dur-fast) var(--motion-ease-out);
+  min-width: 130px;
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #FFFFFF; }
+.tt-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #FFFFFF; font-family: var(--font-num); font-weight: 600; }
+
+#toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1000;
+  background: #1E232B;
+  color: #fff;
+  font-size: 12px;
+  padding: 8px 16px;
+  border-radius: 5px;
+  box-shadow: var(--shadow-tooltip);
+  transition: all var(--motion-dur-base) var(--motion-ease-out);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@media (max-width: 1120px) {
+  .foundation-grid, .kpi-triage-wrap, .charts-grid, .dist-grid { grid-template-columns: 1fr; }
+  .kpi-strip-4, .dark-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.sample-bar {
+  max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+body { padding: 20px 24px 48px; }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-ATTACK-PATH</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">详情页精密攻击路径拓扑</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+<div class="sample-wrap" data-viz="VIZ2-ATTACK-PATH">
+<div class="card">
+  <div class="state-normal">
+    <div class="card-hd" style="margin-bottom:8px;">
+      <div class="card-title">银狐攻击因果链路还原 <span class="card-sub">点击任意节点，下方原地切换对应精密实体证据</span></div>
+      <span class="pill pill-err">主轴已标记高危路径</span>
+    </div>
+    <div class="viz-svg-wrap" id="topo-mount"></div>
+    <div id="topo-evidence" class="evidence-drawer-bar risk">
+      <div>
+        <div style="font-size:11px;color:var(--text-muted);">当前选中实体</div>
+        <div style="font-size:14px;font-weight:600;color:var(--sem-err-text);margin-top:2px;" id="ev-name">65.exe（恶意木马载荷）</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--text-muted);">文件路径 / 命令行</div>
+        <div class="mono" style="color:var(--text-primary);margin-top:2px;word-break:break-all;" id="ev-path">C:\Users\Administrator\AppData\Local\Temp\vmware-Admin\65.exe</div>
+      </div>
+      <div>
+        <div style="font-size:11px;color:var(--text-muted);">处置状态 &amp; 校验</div>
+        <div style="margin-top:3px;" id="ev-status"><span class="pill pill-ok">终端已自动隔离</span></div>
+      </div>
+      <button class="btn-ghost" id="btn-copy-ev">复制路径</button>
+    </div>
+  </div>
+  <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:240px;"></div></div>
+  <div class="state-overlay state-empty"><div style="font-size:13px;color:var(--text-muted);">暂无攻击路径因果数据</div></div>
+  <div class="state-overlay state-error"><span class="pill pill-warn">图谱渲染引擎数据缺失</span><button class="btn-ghost" onclick="setGlobalState('normal')">重新拉取</button></div>
+</div>
+</div>
+<div id="viz-tooltip"></div>
+<div id="toast"></div>
+<script>
+(function() {
+  'use strict';
+/* ---------- 通用 Toast & Tooltip ---------- */
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  window.showToast = function(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  };
+
+  const ttEl = document.getElementById('viz-tooltip');
+  function showTT(evt, html) {
+    ttEl.innerHTML = html;
+    ttEl.classList.add('show');
+    const pad = 14;
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    const rect = ttEl.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 12) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 12) y = evt.clientY - rect.height - pad;
+    ttEl.style.left = x + 'px';
+    ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  /* ---------- 全局五态切换 ---------- */
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-set-state') === st);
+    });
+  };
+  document.querySelectorAll('.state-btn').forEach(btn => {
+    btn.addEventListener('click', () => setGlobalState(btn.getAttribute('data-set-state')));
+  });
+
+  /* ---------- 分段 Tab 切换 ---------- */
+  document.querySelectorAll('.seg-tabs').forEach(group => {
+    const gName = group.getAttribute('data-tab-group');
+    group.querySelectorAll('.seg-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        group.querySelectorAll('.seg-tab').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll(`[data-pane-group="${gName}"]`).forEach(p => {
+          p.style.display = p.getAttribute('data-pane') === target ? '' : 'none';
+        });
+      });
+    });
+  });
+
+  /* ---------- 色块复制 & 实体胶囊点击 ---------- */
+  document.querySelectorAll('.swatch[data-copy]').forEach(el => {
+    el.addEventListener('click', () => {
+      const hex = el.getAttribute('data-copy');
+      if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+      showToast('已复制数据色值：' + hex);
+    });
+  });
+  document.querySelectorAll('.entity-chip').forEach(el => {
+    el.addEventListener('click', () => showToast('已定位至证据实体：' + el.getAttribute('data-entity')));
+  });
+
+  /* ---------- 样板 1：隐藏概览 & KPI 子卡联动 ---------- */
+  const btnToggleKpi = document.getElementById('btn-toggle-kpi');
+  const kpiWrap = document.getElementById('kpi-collapsible');
+  if (btnToggleKpi) btnToggleKpi.addEventListener('click', () => {
+    const hidden = kpiWrap.style.display === 'none';
+    kpiWrap.style.display = hidden ? '' : 'none';
+    btnToggleKpi.textContent = hidden ? '隐藏概览' : '展开概览';
+  });
+
+  const kpiFilterBar = document.getElementById('kpi-filter-bar');
+  const kpiFilterText = document.getElementById('kpi-filter-text');
+  document.querySelectorAll('.tint-card[data-kpi-filter]').forEach(card => {
+    card.addEventListener('click', () => {
+      const wasSelected = card.classList.contains('selected');
+      document.querySelectorAll('.tint-card.selected').forEach(c => c.classList.remove('selected'));
+      if (!wasSelected) {
+        card.classList.add('selected');
+        kpiFilterText.textContent = '已联动筛选下方对象列表 → ' + card.getAttribute('data-kpi-filter');
+        kpiFilterBar.style.display = 'flex';
+      } else {
+        kpiFilterBar.style.display = 'none';
+      }
+    });
+  });
+  const _bck = document.getElementById('btn-clear-kpi'); if (_bck) _bck.addEventListener('click', () => {
+    document.querySelectorAll('.tint-card.selected').forEach(c => c.classList.remove('selected'));
+    kpiFilterBar.style.display = 'none';
+  });
+
+  
+/* ========================================================================
+     样板 4-2：详情页精密攻击路径拓扑（零遮挡宽列距 · 语义对象图标 · 轻量字阶）
+     ======================================================================== */
+  (function renderTopo() {
+    const W = 1080, H = 248;
+    const ICONS = {
+      mail: '<path d="M4 6h16v12H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+      proc: '<rect x="5" y="5" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 10l2.5 2L9 14M13 14h2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+      malware: '<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.5v3.5m0 3h.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+      file: '<path d="M7 4h7l4 4v12H7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M14 4v4h4" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+      reg: '<circle cx="9.5" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 12h7m-2.5 0v2.5m-2-2.5v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+    };
+
+    const layers = [
+      { title: '① 初始触发', nodes: [{ id: 'n1', icon: 'mail', iconBg: '#F1F5F9', label: '钓鱼工单邮件', sub: '外部攻击投递', accent: '#64748B', risk: false, path: 'Mail: invoice_2026.zip → 钓鱼附件打开', status: '源头已阻断', statusClass: 'pill-mute' }] },
+      { title: '② 合法进程白利用', nodes: [{ id: 'n2', icon: 'proc', iconBg: '#FFF7E6', label: 'vmtoolsd.exe', sub: '07:04:48 · LOLBins', accent: '#FA721B', risk: false, badge: '白利用', badgeBg: '#FFF7E6', badgeText: '#FA721B', path: 'C:\\Program Files\\VMware\\VMware Tools\\vmtoolsd.exe -n vmusr', status: '受控白进程', statusClass: 'pill-warn' }] },
+      { title: '③ 恶意载荷落地', nodes: [
+        { id: 'n3', icon: 'malware', iconBg: '#FFF1F0', label: '65.exe', sub: '银狐木马变种', accent: '#F5654F', risk: true, badge: '恶意', badgeBg: '#FFF1F0', badgeText: '#D9363E', path: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\vmware-Admin\\65.exe', status: '终端已自动隔离', statusClass: 'pill-ok' },
+        { id: 'n4', icon: 'file', iconBg: '#F1F5F9', label: 'ins_setup.0.14.exe', sub: '伴生释放文件', accent: '#64748B', risk: false, path: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ins_setup.0.14.exe', status: '已隔离观察', statusClass: 'pill-mute' }
+      ]},
+      { title: '④ 持久化驻留', nodes: [{ id: 'n5', icon: 'reg', iconBg: '#FFF1F0', label: 'PendingFileRename', sub: '07:04:49 · 注册表项', accent: '#F5654F', risk: true, badge: '待清理', badgeBg: '#FFF1F0', badgeText: '#D9363E', path: 'HKLM\\SYSTEM\\ControlSet001\\Control\\Session Manager\\PendingFileRenameOperations', status: '高危残留 · 待处置', statusClass: 'pill-err' }] }
+    ];
+    const edges = [
+      { from: 'n1', to: 'n2', label: '诱导执行', risk: false },
+      { from: 'n2', to: 'n3', label: '文件写入', risk: true },
+      { from: 'n2', to: 'n4', label: '伴生释放', risk: false, dashed: true },
+      { from: 'n3', to: 'n5', label: '注册表修改', risk: true }
+    ];
+
+    const padX = 16, padTop = 40, padBot = 16;
+    const nodeW = 178, nodeH = 56;
+    const laneGap = 76; // 充足列距，彻底消灭连线标签遮挡
+    const laneW = (W - padX * 2 - laneGap * (layers.length - 1)) / layers.length;
+    const pos = {};
+
+    let svg = `<svg class="viz-svg" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <filter id="tsh" x="-10%" y="-10%" width="120%" height="135%">
+          <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.045"/>
+        </filter>
+        <marker id="ar-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 1.5 L9 5 L0 8.5 z" fill="#94A3B8"/></marker>
+        <marker id="ar-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1.5 L9 5 L0 8.5 z" fill="#F5654F"/></marker>
+      </defs>`;
+
+    layers.forEach((layer, li) => {
+      const lx = padX + (laneW + laneGap) * li;
+      const cx = lx + laneW / 2;
+      svg += `<rect x="${lx}" y="8" width="${laneW}" height="${H - 16}" rx="6" fill="#F8FAFC" stroke="#EEF1F6" stroke-dasharray="3 3"/>`;
+      svg += `<text x="${cx}" y="25" text-anchor="middle" font-size="10.5" font-weight="500" fill="#7B8594">${layer.title}</text>`;
+      const availH = H - padTop - padBot;
+      const stepY = availH / layer.nodes.length;
+      layer.nodes.forEach((nd, ni) => {
+        const x = cx - nodeW / 2;
+        const y = padTop + stepY * ni + (stepY - nodeH) / 2;
+        pos[nd.id] = { ...nd, x, y, w: nodeW, h: nodeH, rx: x + nodeW, cy: y + nodeH / 2 };
+      });
+    });
+
+    edges.forEach(e => {
+      const a = pos[e.from], b = pos[e.to];
+      const x1 = a.rx + 2, y1 = a.cy, x2 = b.x - 4, y2 = b.cy;
+      const dx = Math.max(28, (x2 - x1) * 0.45);
+      const d = `M ${x1},${y1} C ${x1+dx},${y1} ${x2-dx},${y2} ${x2},${y2}`;
+      const col = e.risk ? '#F5654F' : '#B6C0CE';
+      svg += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${e.risk ? 1.8 : 1.25}" ${e.dashed ? 'stroke-dasharray="4 3"' : ''} marker-end="${e.risk ? 'url(#ar-r)' : 'url(#ar-n)'}"/>`;
+      if (e.risk) {
+        svg += `<path class="topo-risk-pulse" d="${d}"/>`;
+      }
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const lw = e.label.length * 10 + 14;
+      svg += `<rect x="${mx - lw/2}" y="${my - 9}" width="${lw}" height="18" rx="9" fill="${e.risk ? '#FFF5F5' : '#FFFFFF'}" stroke="${e.risk ? '#FFD0CE' : '#E5E9F0'}" stroke-width="1"/>`;
+      svg += `<text x="${mx}" y="${my + 3.5}" text-anchor="middle" font-size="10" font-weight="${e.risk ? 500 : 400}" fill="${e.risk ? '#D9363E' : '#6F7785'}">${e.label}</text>`;
+    });
+
+    Object.values(pos).forEach(p => {
+      const ix = p.x + 12, iy = p.y + 14;
+      svg += `<g class="topo-node${p.id === 'n3' ? ' active' : ''}" data-id="${p.id}">
+        <rect class="node-box" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="6" fill="${p.risk ? '#FFFDFD' : '#FFFFFF'}" stroke="${p.risk ? '#FFD0CE' : '#E5E9F0'}" stroke-width="1" filter="url(#tsh)"/>
+        <rect x="${p.x}" y="${p.y + 11}" width="2.5" height="${p.h - 22}" rx="1.5" fill="${p.accent}"/>
+        <rect x="${ix}" y="${iy}" width="28" height="28" rx="6" fill="${p.iconBg}"/>
+        <g transform="translate(${ix + 4}, ${iy + 4}) scale(0.83)" style="color:${p.accent};">${ICONS[p.icon]}</g>
+        <text x="${p.x + 48}" y="${p.y + 24}" font-size="11.5" font-weight="600" fill="#1E232B">${p.label}</text>
+        <text x="${p.x + 48}" y="${p.y + 41}" font-size="10" fill="#7B8594">${p.sub}</text>
+        ${p.badge ? `<rect x="${p.rx - 40}" y="${p.y - 7}" width="34" height="15" rx="7.5" fill="${p.badgeBg}" stroke="${p.accent}" stroke-opacity="0.35" stroke-width="0.8"/><text x="${p.rx - 23}" y="${p.y + 3.5}" text-anchor="middle" font-size="9.5" font-weight="500" fill="${p.badgeText}">${p.badge}</text>` : ''}
+      </g>`;
+    });
+    svg += `</svg>`;
+
+    const mount = document.getElementById('topo-mount');
+    mount.innerHTML = svg;
+
+    const evBar = document.getElementById('topo-evidence');
+    const evName = document.getElementById('ev-name');
+    const evPath = document.getElementById('ev-path');
+    const evStatus = document.getElementById('ev-status');
+    let curPath = pos.n3.path;
+
+    mount.querySelectorAll('.topo-node').forEach(g => {
+      g.addEventListener('click', () => {
+        const p = pos[g.getAttribute('data-id')];
+        mount.querySelectorAll('.topo-node').forEach(el => el.classList.toggle('active', el === g));
+        evBar.className = 'evidence-drawer-bar' + (p.risk ? ' risk' : '');
+        evName.textContent = `${p.label}（${p.sub}）`;
+        evName.style.color = p.risk ? 'var(--sem-err-text)' : 'var(--text-primary)';
+        evPath.textContent = p.path;
+        evStatus.innerHTML = `<span class="pill ${p.statusClass}">${p.status}</span>`;
+        curPath = p.path;
+      });
+    });
+
+    document.getElementById('btn-copy-ev').addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(curPath).catch(() => {});
+      showToast('已复制实体路径');
+    });
+  })();
+
+  
+})();
+</script>
+</body>
+</html>

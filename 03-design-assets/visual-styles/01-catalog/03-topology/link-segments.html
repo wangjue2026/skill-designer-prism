@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-LINK-SEGMENTS · 端到端链路分段态拓扑</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF;
+  --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;    --sem-ok-bd: #B7EB8F;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;  --sem-warn-bd: #FFE58F;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;   --sem-err-bd: #FFA39E;
+  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;
+
+  --bg-canvas: #F2F5F9;
+  --bg-surface: #FFFFFF;
+  --bg-sub: #F7F9FC;
+  --border-hairline: #E5E9F0;
+  --border-light: #EEF1F6;
+  --text-primary: #1E232B;
+  --text-secondary: #454C59;
+  --text-muted: #6F7785;
+  --text-weak: #94A0B2;
+
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --motion-dur-fast: 150ms;
+  --motion-dur-base: 220ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
+  color: var(--text-primary); background: var(--bg-canvas);
+  padding: 20px 24px 48px; -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.sample-bar {
+  max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+.state-switcher {
+  display: flex; align-items: center; gap: 6px; background: var(--bg-sub);
+  padding: 3px; border-radius: 6px; white-space: nowrap;
+}
+.state-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+.state-btn {
+  border: none; background: transparent; color: var(--text-secondary);
+  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  font-family: inherit; transition: all var(--motion-dur-fast);
+}
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+.section { display: flex; flex-direction: column; gap: 12px; }
+.sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sec-title-group { display: flex; align-items: center; gap: 10px; }
+.sec-num {
+  font-family: var(--font-num); font-size: 11px; font-weight: 700;
+  color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px;
+}
+.sec-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.sec-tag { font-size: 11px; color: var(--text-muted); background: #fff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.card { background: var(--bg-surface); border-radius: 6px; box-shadow: var(--shadow-card); padding: 18px 20px; }
+.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.btn-ghost {
+  border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary);
+  font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; font-family: inherit;
+}
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 3px; line-height: 16px; }
+.pill-ok { background: var(--sem-ok-bg); color: var(--sem-ok-text); }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+
+/* 链路分段态画布（VIZ-08-C 新审美重绘） */
+.link-stage {
+  background: var(--bg-sub);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  padding: 28px 28px 24px;
+  overflow-x: auto;
+}
+.link-track {
+  min-width: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.link-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+}
+.link-node-circle {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: #FFFFFF; border: 2px solid #CBD5E1; color: var(--text-secondary);
+  display: flex; align-items: center; justify-content: center;
+  transition: transform var(--motion-dur-fast) var(--motion-ease-out), box-shadow var(--motion-dur-fast);
+}
+.link-node.is-ok .link-node-circle {
+  border-color: var(--sem-ok-text); color: var(--text-secondary);
+  box-shadow: 0 0 0 4px rgba(18, 166, 121, 0.08);
+}
+.link-node.is-err .link-node-circle {
+  border-color: var(--sem-err-text); color: var(--sem-err-text);
+  box-shadow: 0 0 0 4px rgba(217, 54, 62, 0.1);
+}
+.link-node:hover .link-node-circle { transform: translateY(-2px); }
+.link-node.active .link-node-circle { box-shadow: 0 0 0 4px rgba(28, 110, 255, 0.18); }
+.link-node-name { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+.link-node-sub { font-size: 11px; color: var(--text-weak); margin-top: -5px; }
+
+.link-seg {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  margin-top: -22px;
+  cursor: pointer;
+}
+.seg-badge {
+  font-size: 11px; font-weight: 500; padding: 2px 10px; border-radius: 999px;
+  border: 1px solid transparent; line-height: 16px;
+}
+.link-seg.is-ok .seg-badge { background: var(--sem-ok-bg); color: var(--sem-ok-text); border-color: #B7EB8F; }
+.link-seg.is-err .seg-badge { background: var(--sem-err-bg); color: var(--sem-err-text); border-color: #FFA39E; }
+
+.seg-line-wrap {
+  width: 100%; display: flex; align-items: center; height: 10px; position: relative;
+}
+.seg-line { flex: 1; height: 2px; border-radius: 2px; transition: height var(--motion-dur-fast); }
+.link-seg.is-ok .seg-line { background: var(--sem-ok-text); }
+.link-seg.is-err .seg-line { background: var(--sem-err-text); }
+.link-seg:hover .seg-line { height: 3px; }
+.seg-arrow { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.link-seg.is-ok .seg-arrow { border-left: 8px solid var(--sem-ok-text); }
+.link-seg.is-err .seg-arrow { border-left: 8px solid var(--sem-err-text); }
+
+.seg-val {
+  font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 4px;
+  background: #FFFFFF; border: 1px solid var(--border-hairline); color: var(--text-secondary);
+}
+.link-seg.is-err .seg-val {
+  background: #FFF6F6; border-color: #FFA39E; color: var(--sem-err-text);
+}
+.link-seg.active .seg-val { border-color: var(--color-blue); color: var(--color-blue); }
+
+.seg-detail-bar {
+  margin-top: 12px; background: var(--bg-sub); border-radius: 6px;
+  padding: 11px 16px; border-left: 3px solid var(--sem-err-text);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.seg-detail-bar.is-ok { border-left-color: var(--sem-ok-text); }
+
+/* 四态 */
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel {
+  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px;
+}
+.state-overlay {
+  display: none; min-height: 140px; align-items: center; justify-content: center;
+  flex-direction: column; gap: 8px; text-align: center; padding: 24px;
+}
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94); color: #F8FAFC; font-size: 12px; padding: 8px 12px;
+  border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 140px;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #fff; }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #fff; font-family: var(--font-num); font-weight: 600; }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-LINK-SEGMENTS</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">端到端链路分段态拓扑</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-LINK-SEGMENTS">
+  <section class="section">
+    <div class="sec-hd">
+      <div class="sec-title-group">
+        <span class="sec-num">08</span>
+        <h2 class="sec-title">端到端链路分段态拓扑（VIZ-08-C 新审美重绘）</h2>
+        <span class="sec-tag">适配场景：DEM 卡慢分段定界 / 接入路径质量诊断</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd">
+        <div class="card-title">访问链路逐段质量诊断 <span class="pill pill-err">1 段时延异常</span></div>
+        <span style="font-size:11px;color:var(--text-weak);">点击节点或分段查看详细探针指标</span>
+      </div>
+
+      <div class="state-normal">
+        <div class="link-stage">
+          <div class="link-track">
+            <div class="link-node is-ok" data-info="终端 PC-DEV-001 · Wi-Fi 信号良 · CPU 28%">
+              <div class="link-node-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              </div>
+              <span class="link-node-name mono">PC-DEV-001</span>
+              <span class="link-node-sub">发起终端</span>
+            </div>
+
+            <div class="link-seg is-ok" data-seg="0" data-tip="PC-DEV-001 → GW-SZ-01|P95 时延:28ms|丢包率:0.0%|抖动:2.1ms">
+              <span class="seg-badge">正常</span>
+              <div class="seg-line-wrap"><span class="seg-line"></span><span class="seg-arrow"></span></div>
+              <span class="seg-val num">28ms</span>
+            </div>
+
+            <div class="link-node is-err" data-info="网关 GW-SZ-01 · 出口链路拥塞 · 队列丢包 3.4%">
+              <div class="link-node-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/></svg>
+              </div>
+              <span class="link-node-name mono">GW-SZ-01</span>
+              <span class="link-node-sub">接入网关</span>
+            </div>
+
+            <div class="link-seg is-err active" data-seg="1" data-tip="GW-SZ-01 → PX-02|P95 时延:180ms|丢包率:3.4%|抖动:42ms">
+              <span class="seg-badge">时延异常</span>
+              <div class="seg-line-wrap"><span class="seg-line"></span><span class="seg-arrow"></span></div>
+              <span class="seg-val num">180ms</span>
+            </div>
+
+            <div class="link-node" data-info="代理节点 PX-02 · 负载正常 · 转发延迟 1.8ms">
+              <div class="link-node-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+              </div>
+              <span class="link-node-name mono">PX-02</span>
+              <span class="link-node-sub">转发代理</span>
+            </div>
+
+            <div class="link-seg is-ok" data-seg="2" data-tip="PX-02 → OA 系统|P95 时延:4ms|丢包率:0.0%|抖动:0.4ms">
+              <span class="seg-badge">正常</span>
+              <div class="seg-line-wrap"><span class="seg-line"></span><span class="seg-arrow"></span></div>
+              <span class="seg-val num">4ms</span>
+            </div>
+
+            <div class="link-node is-ok" data-info="目标应用 OA 系统 · HTTP 200 · 首包响应 14ms">
+              <div class="link-node-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
+              </div>
+              <span class="link-node-name">OA 系统</span>
+              <span class="link-node-sub">目标应用</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="seg-detail" class="seg-detail-bar">
+          <div style="font-size:12.5px;color:var(--text-primary);">
+            <b>定界焦点：</b><span class="mono">GW-SZ-01 → PX-02</span> 分段 P95 时延飙升至 <b class="num" style="color:var(--sem-err-text);">180ms</b>（基线 35ms），伴随 <b>3.4%</b> 丢包，建议切换备用 POP 隧道。
+          </div>
+          <span class="pill pill-err">主瓶颈段</span>
+        </div>
+      </div>
+
+      <div class="state-overlay state-loading">
+        <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+          <div class="skel" style="width:46px;height:46px;border-radius:50%;flex-shrink:0;"></div>
+          <div class="skel" style="height:12px;flex:1;"></div>
+          <div class="skel" style="width:46px;height:46px;border-radius:50%;flex-shrink:0;"></div>
+          <div class="skel" style="height:12px;flex:1;"></div>
+          <div class="skel" style="width:46px;height:46px;border-radius:50%;flex-shrink:0;"></div>
+        </div>
+      </div>
+      <div class="state-overlay state-empty">
+        <div style="font-size:13px;font-weight:500;color:var(--text-secondary);">近 1 小时暂无链路拨测数据</div>
+        <div style="font-size:12px;color:var(--text-muted);">终端离线或未命中主动拨测策略</div>
+      </div>
+      <div class="state-overlay state-error">
+        <span class="pill pill-warn">分段探针采集服务响应超时</span>
+        <button class="btn-ghost" onclick="setGlobalState('normal')">重新探测</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="viz-tooltip"></div>
+<script>
+(function() {
+  'use strict';
+  const ttEl = document.getElementById('viz-tooltip');
+  function showTT(evt, html) {
+    ttEl.innerHTML = html;
+    ttEl.classList.add('show');
+    let x = evt.clientX + 14, y = evt.clientY + 14;
+    const r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 12) x = evt.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 12) y = evt.clientY - r.height - 14;
+    ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-set-state') === st);
+    });
+  };
+  document.querySelectorAll('.state-btn').forEach(btn => {
+    btn.addEventListener('click', () => setGlobalState(btn.getAttribute('data-set-state')));
+  });
+
+  const detailEl = document.getElementById('seg-detail');
+  const segDetails = [
+    { ok: true, html: '<b>链路正常：</b><span class="mono">PC-DEV-001 → GW-SZ-01</span> P95 时延 <b class="num" style="color:var(--sem-ok-text);">28ms</b>，零丢包，本地接入质量健康。', badge: '<span class="pill pill-ok">健康段</span>' },
+    { ok: false, html: '<b>定界焦点：</b><span class="mono">GW-SZ-01 → PX-02</span> 分段 P95 时延飙升至 <b class="num" style="color:var(--sem-err-text);">180ms</b>（基线 35ms），伴随 <b>3.4%</b> 丢包，建议切换备用 POP 隧道。', badge: '<span class="pill pill-err">主瓶颈段</span>' },
+    { ok: true, html: '<b>内网直连健康：</b><span class="mono">PX-02 → OA 系统</span> P95 时延 <b class="num" style="color:var(--sem-ok-text);">4ms</b>，应用侧响应稳定。', badge: '<span class="pill pill-ok">健康段</span>' }
+  ];
+
+  document.querySelectorAll('.link-seg').forEach(seg => {
+    seg.addEventListener('mousemove', e => {
+      const parts = seg.getAttribute('data-tip').split('|');
+      const rows = parts.slice(1).map(p => {
+        const kv = p.split(':');
+        return `<div class="tt-row"><span>${kv[0]}</span><span class="tt-val">${kv[1]}</span></div>`;
+      }).join('');
+      showTT(e, `<div class="tt-title">${parts[0]}</div>${rows}`);
+    });
+    seg.addEventListener('mouseleave', hideTT);
+    seg.addEventListener('click', () => {
+      document.querySelectorAll('.link-seg.active, .link-node.active').forEach(el => el.classList.remove('active'));
+      seg.classList.add('active');
+      const d = segDetails[Number(seg.getAttribute('data-seg'))];
+      detailEl.className = 'seg-detail-bar' + (d.ok ? ' is-ok' : '');
+      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);">${d.html}</div>${d.badge}`;
+    });
+  });
+
+  document.querySelectorAll('.link-node').forEach(node => {
+    node.addEventListener('click', () => {
+      document.querySelectorAll('.link-seg.active, .link-node.active').forEach(el => el.classList.remove('active'));
+      node.classList.add('active');
+      const isErr = node.classList.contains('is-err');
+      detailEl.className = 'seg-detail-bar' + (isErr ? '' : ' is-ok');
+      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);"><b>节点探针：</b>${node.getAttribute('data-info')}</div><span class="pill ${isErr ? 'pill-err' : 'pill-ok'}">${isErr ? '节点告警' : '节点正常'}</span>`;
+    });
+  });
+})();
+</script>
+</body>
+</html>

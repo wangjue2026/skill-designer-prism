@@ -33,7 +33,7 @@ const JSON_OUT = args.includes('--json');
 const QUIET = args.includes('--quiet');
 const scope = args.find((a) => !a.startsWith('--'));
 
-const SKIP_DIRS = new Set(['.git', 'node_modules']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', '_archive']);
 if (!INCLUDE_ALL) SKIP_DIRS.add('_output');
 
 const MD_EXTS = new Set(['.md', '.markdown']);

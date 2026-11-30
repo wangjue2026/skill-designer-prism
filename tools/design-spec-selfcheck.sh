@@ -367,7 +367,7 @@ VIZ_RESULT=$(node -e '
     stdCnt++;
     const missing = required.filter(f => body.indexOf(f) === -1);
     if (missing.length) errors.push("第 " + (i + 1) + " 个《可视化件声明》缺字段：" + missing.join("、"));
-    if (!/VIZ-\d{2}[-A-Z0-9]*|CHART-/.test(body)) errors.push("第 " + (i + 1) + " 个《可视化件声明》未落件型键（须 VIZ-xx-<形态>、CHART-* 或 REF / 资产未覆盖）");
+    if (!/VIZ2-[A-Z0-9-]+|VIZ-\d{2}[-A-Z0-9]*|CHART-/.test(body)) errors.push("第 " + (i + 1) + " 个《可视化件声明》未落件型键（须 VIZ2-*、VIZ-xx-<形态>、CHART-* 或 REF / 资产未覆盖）");
     if (!/件型线框\.md/.test(body)) errors.push("第 " + (i + 1) + " 个《可视化件声明》未引用件型线框.md（线框与几何无出处）");
     const cellM = body.match(/<b>风格规范<\/b>[\s\S]{0,60}?<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/);
     const styleCell = cellM ? cellM[1] : body;

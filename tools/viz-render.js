@@ -1,134 +1,103 @@
 #!/usr/bin/env node
 /**
- * 可视化件还原包渲染器（D-11 判型后的唯一取用入口）
- *
- * 治的病：判型定键之后，AI 要跨「契约 json / 件型线框 / 样式卡」三个文件
- * 手工把 14 个字段拼成《风格规范》六格——拼漏、拼错、抄进容器实测，机检拦不住。
- * 本工具从唯一真源 件型落地契约.json 现场渲染，不落盘、不产生第二份手写真源。
+ * 可视化件还原包渲染器（v2.0 · 支持 VIZ2-* 新键与旧键别名映射）
  *
  * 用法：
- *   node tools/viz-render.js VIZ-01-A2           # 打印四块还原包
- *   node tools/viz-render.js VIZ-01-A2 --json    # 输出契约原始条目（供脚本/生成视图用）
- *   node tools/viz-render.js --list              # 列出全部键与实测状态
+ *   node tools/viz-render.js VIZ2-KPI-STRIP      # 打印新版还原包
+ *   node tools/viz-render.js VIZ-01-A2           # 旧键自动映射至新版单件
+ *   node tools/viz-render.js VIZ2-KPI-STRIP --json
+ *   node tools/viz-render.js --list
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 
-const CONTRACT = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '内容件', '件型落地契约.json');
+const VS_DIR = path.join(__dirname, '..', '03-design-assets', 'visual-styles');
+const CATALOG_DIR = path.join(VS_DIR, '01-catalog');
+const INDEX_FILE = path.join(CATALOG_DIR, 'catalog-index.json');
+const FOUNDATION_FILE = path.join(VS_DIR, '00-foundation', 'viz-overlay-tokens.json');
 
 function load() {
-  const j = JSON.parse(fs.readFileSync(CONTRACT, 'utf-8'));
+  const catalog = JSON.parse(fs.readFileSync(INDEX_FILE, 'utf-8'));
+  const foundation = JSON.parse(fs.readFileSync(FOUNDATION_FILE, 'utf-8'));
   const byKey = {};
-  j.keys.forEach((k) => { byKey[k.key] = k; });
-  return { contract: j, byKey };
-}
-
-const orNone = (v) => (v === null || v === undefined || v === '' ? '无' : v);
-
-function styleLine(k) {
-  const t = k.tokens || {};
-  const segs = [
-    k.tone || '档 B（默认；切档只换容器语气 token，不动结构）',
-    '底 ' + orNone(t.bg),
-    '描边 ' + orNone(t.bd),
-    '阴影 ' + orNone(t.shadow),
-    '圆角 ' + orNone(t.radius),
-    '内距 ' + orNone(t.pad),
-    '项 ' + orNone(t.item),
-  ];
-  if (t.title) segs.push('标题 ' + t.title);
-  if (t.value) segs.push('数值 ' + t.value);
-  if (t.label) segs.push('标签 ' + t.label);
-  if (t.icon) segs.push('图标 ' + t.icon);
-  if (t.statusColor) segs.push('状态色 ' + t.statusColor);
-  if (t.special) segs.push('特有 ' + t.special);
-  return segs.join(' ／ ');
-}
-
-function domTree(k) {
-  const req = k.required || [k.root_class];
-  const [root, unit, ...rest] = req;
-  const rootCls = (k.probe && k.probe !== root) ? k.probe + ' ' + root : root;
-  const lines = ['<div class="' + rootCls + '" data-viz="' + k.key + '">'];
-  if (unit) {
-    lines.push('  └─ ' + unit + ' ×≥' + (k.min_items || 1));
-    rest.forEach((c, i) => lines.push('      ' + (i === rest.length - 1 ? '└─' : '├─') + ' ' + c));
-  }
-  return lines.join('\n');
-}
-
-function geoLine(k) {
-  const g = k.geometry || {};
-  const parts = [];
-  if (g.wire) parts.push('线框 件型线框.md §' + g.wire);
-  if (g.geom) parts.push('几何表 §' + g.geom);
-  if (g.state) parts.push('状态矩阵 §' + g.state);
-  return parts.join(' ｜ ') || '（无专节）';
-}
-
-function render(k) {
-  const t = k.tokens || {};
-  const out = [];
-  out.push('[' + k.key + '] ' + k.name + ' · ' + k.form);
-  out.push('');
-  out.push('① 结构（DOM 类名；类名只作结构对账标记、不自带样式，视觉按 ② 逐项写）');
-  out.push('容器：宽随栅格 / 分栏 / 等分自适应，不写死像素；空间不富裕时只要内容放得下就自动适配');
-  out.push(domTree(k));
-  out.push('');
-
-  if (t.status === 'pending') {
-    out.push('⚠ 本键 status=pending：无实测值，禁止编值');
-    out.push('降级口径：' + (k.fallback || '（缺 fallback，先补测）'));
-    if (Array.isArray(t.missing) && t.missing.length) out.push('待补测项：' + t.missing.join('；'));
-    out.push('如本期必须用：声明「风格规范」格写明「无实测值，按通用值推定」，并在交付说明列为风险项');
-  } else if (t.status === 'resource') {
-    out.push('② 素材件：按素材原样贴入（' + orNone(t.src) + '），无独立 token');
-    if (t.special) out.push('特有：' + t.special);
-  } else {
-    out.push('② 风格规范（整块粘进《可视化件声明·风格规范》格，不许手工转述）');
-    out.push(styleLine(k));
-    if (t.status === 'partial' && Array.isArray(t.missing) && t.missing.length) {
-      out.push('⚠ partial：以下项无实测，用前须自证或补测 —— ' + t.missing.join('；'));
+  for (const it of catalog.items || []) {
+    byKey[it.key] = it;
+    for (const al of it.legacyAliases || []) {
+      if (!byKey[al]) byKey[al] = it;
     }
   }
-  out.push('');
+  return { catalog, foundation, byKey };
+}
 
-  out.push('③ 图标（按语义自绘内联 SVG，禁 <i> 空标签填底色；形状语义无实测出处时为建议值，风格对齐 components/icon-map.md）');
-  out.push(k.icon_rules || '无图标语义件');
-  out.push('');
+function styleLine(item) {
+  return [
+    '现代精密 B 端风（v2.0 · 复用 global-styles + 00-foundation）',
+    '画布 #F2F5F9 ／ 主卡 #FFFFFF（无硬边框，轻投影 0 2px 10px rgba(15,23,42,0.035)）／ 内嵌浅灰 #F7F9FC',
+    '主色 #1C6EFF ／ 语义色 正常 #12A679 · 告警 #FA721B · 高危 #D9363E ／ 动效 150ms/220ms',
+    '单件代码真源：03-design-assets/visual-styles/01-catalog/' + item.template,
+  ].join(' ｜ ');
+}
 
-  out.push('④ 溯源（仅对不齐时点开；取值以 ② 为准）');
-  out.push(geoLine(k));
-  if (t.src) out.push('值出处：' + t.src);
+function domTree(item) {
+  return `<div class="sample-wrap" data-viz="${item.key}">\n  <!-- 完整结构与 CSS 取自：node tools/viz-ref.js ${item.key} -->\n</div>`;
+}
+
+function geoLine(item) {
+  return `规格卡 01-catalog/${item.spec} ｜ 样板 01-catalog/${item.template}` + (item.engine ? ` ｜ 引擎 ${item.engine}` : '');
+}
+
+function render(item, queryKey) {
+  const specPath = path.join(CATALOG_DIR, item.spec);
+  const specText = fs.existsSync(specPath) ? fs.readFileSync(specPath, 'utf-8').trim() : '';
+  const out = [];
+  out.push(`[${item.key}] ${item.name}` + (queryKey && queryKey !== item.key ? `（由旧键 ${queryKey} 映射）` : ''));
+  out.push(`适用场景：${(item.scenarios || []).join(' / ')} ｜ 四态：${(item.states || []).join(' / ')}`);
+  out.push('');
+  out.push('① 结构与取码入口（代码即唯一视觉真源）');
+  out.push(domTree(item));
+  out.push(`取码命令：node tools/viz-ref.js ${item.key}`);
+  out.push('');
+  out.push('② 风格规范（可直接粘入《可视化件声明·风格规范》）');
+  out.push(styleLine(item));
+  out.push('');
+  out.push('③ 规格卡要点（01-catalog/' + item.spec + '）');
+  out.push(specText);
+  out.push('');
+  out.push('④ 溯源');
+  out.push(geoLine(item));
   return out.join('\n');
 }
 
 function main() {
   const args = process.argv.slice(2);
-  const { contract, byKey } = load();
+  const { catalog, byKey } = load();
 
   if (args[0] === '--list') {
-    contract.keys.forEach((k) => console.log(k.key + '\t' + k.tokens.status + '\t' + k.form));
+    for (const it of catalog.items || []) {
+      const aliases = (it.legacyAliases || []).join(', ') || '—';
+      console.log(`${it.key}\t${it.category}\t${it.name}\t[旧键: ${aliases}]`);
+    }
     return;
   }
+
   const key = args[0];
   if (!key) {
-    console.error('用法: node tools/viz-render.js <VIZ-xx-形态> [--json] | --list');
+    console.error('用法: node tools/viz-render.js <VIZ2-KEY | VIZ-xx> [--json] | --list');
     process.exit(2);
   }
-  const k = byKey[key];
-  if (!k) {
-    console.error('键不在册: ' + key + '（用 --list 看在册键；杜撰键禁止落线框）');
+  const item = byKey[key];
+  if (!item) {
+    console.error(`键不在 v2 Catalog：${key}（用 --list 查看在册键；库外自创可视化请走 data-viz="REF" 一等公民通道）`);
     process.exit(1);
   }
   if (args.includes('--json')) {
-    console.log(JSON.stringify(k, null, 2));
+    console.log(JSON.stringify(item, null, 2));
     return;
   }
-  console.log(render(k));
+  console.log(render(item, key));
 }
 
 if (require.main === module) main();
-module.exports = { render, styleLine, domTree, geoLine };
+module.exports = { load, render, styleLine, domTree, geoLine };

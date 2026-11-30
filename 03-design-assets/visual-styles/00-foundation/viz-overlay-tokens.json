@@ -1,0 +1,65 @@
+{
+  "version": "2.0.0",
+  "inherits": [
+    "03-design-assets/tokens-cheatsheet.md",
+    "03-design-assets/global-styles/design-color.md",
+    "03-design-assets/global-styles/design-motion.md"
+  ],
+  "surfaces": {
+    "lightCanvas": "#F2F5F9",
+    "lightCard": "#FFFFFF",
+    "lightSubPanel": "#F7F9FC",
+    "lightSubHover": "#EDF2F9",
+    "cardShadow": "0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02)",
+    "aiCardBorder": "#DCEBFF",
+    "aiCardShadow": "0 4px 18px rgba(28, 110, 255, 0.06)"
+  },
+  "triageTints": {
+    "blue": "#EEF4FF",
+    "mint": "#ECF9F4",
+    "peach": "#FFF4EE",
+    "gray": "#F3F5F8"
+  },
+  "dataSequence": [
+    { "key": "cat-1", "name": "品牌蓝", "hex": "#1C6EFF", "gradFrom": "#458FFF", "gradTo": "#8FBFFF" },
+    { "key": "cat-2", "name": "科技青", "hex": "#0BA7B5", "gradFrom": "#20CC94", "gradTo": "#6EE6B6" },
+    { "key": "cat-3", "name": "靛蓝",   "hex": "#6366F1", "gradFrom": "#6A6AFD", "gradTo": "#9B9BFF" },
+    { "key": "cat-4", "name": "翠绿",   "hex": "#12A679", "gradFrom": "#6ED1FF", "gradTo": "#9EE0FF" },
+    { "key": "cat-5", "name": "琥珀",   "hex": "#F59E0B", "gradFrom": "#FFC145", "gradTo": "#FFE396" },
+    { "key": "cat-6", "name": "柔紫",   "hex": "#8B5CF6", "gradFrom": "#8B5CF6", "gradTo": "#C4B5FD" },
+    { "key": "cat-7", "name": "玫粉",   "hex": "#EC4899", "gradFrom": "#F5654F", "gradTo": "#FF957B" },
+    { "key": "cat-8", "name": "石墨灰", "hex": "#64748B", "gradFrom": "#94A3B8", "gradTo": "#CBD5E1" }
+  ],
+  "chartCraft": {
+    "gridLine": "#E1E5EB",
+    "axisLabel": "#6F7785",
+    "barWidth": 10,
+    "barTopRadius": 1.5,
+    "barShadow": "rgba(69,143,255,0.18)",
+    "lineFadeStops": ["0%:0.16", "22%:1.0", "78%:1.0", "100%:0.16"],
+    "areaOpacityStops": ["0%:0.12", "100%:0.01"],
+    "donutRadiusPct": [70, 80],
+    "donutInnerTrayPct": 55.6,
+    "sankeyBarWidth": 5,
+    "sankeyRibbonOpacity": { "default": 0.19, "hover": 0.48, "dim": 0.07 },
+    "topoMinColumnGap": 90
+  },
+  "tooltip": {
+    "darkBg": "rgba(24, 30, 41, 0.94)",
+    "darkText": "#F8FAFC",
+    "lightBg": "#FBFDFF",
+    "lightBorder": "#D3D7DE",
+    "lightText": "#2F3540",
+    "radius": "5px"
+  },
+  "darkTechTheme": {
+    "canvas": "linear-gradient(180deg, #040D1A 0%, #07162B 100%)",
+    "cardBg": "rgba(10, 30, 58, 0.68)",
+    "cardBorder": "rgba(56, 189, 248, 0.22)",
+    "accentCyan": "#00D4FF",
+    "accentOk": "#00E599",
+    "accentErr": "#FF5C60",
+    "labelMuted": "#8DA6C4"
+  },
+  "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+}

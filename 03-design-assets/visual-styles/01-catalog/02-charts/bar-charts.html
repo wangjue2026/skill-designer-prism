@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-CHART-BAR · 柱状图家族（横向 / 分组 / 堆叠 / 阈值线）</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF; --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;
+  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;
+
+  --bg-canvas: #F2F5F9; --bg-surface: #FFFFFF; --bg-sub: #F7F9FC;
+  --border-hairline: #E5E9F0; --border-light: #EEF1F6;
+  --text-primary: #1E232B; --text-secondary: #454C59; --text-muted: #6F7785; --text-weak: #94A0B2;
+
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --motion-dur-fast: 150ms; --motion-dur-base: 220ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
+  color: var(--text-primary); background: var(--bg-canvas);
+  padding: 20px 24px 48px; -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sample-bar {
+  max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+.state-switcher {
+  display: flex; align-items: center; gap: 4px; background: var(--bg-sub);
+  padding: 3px; border-radius: 6px; white-space: nowrap;
+}
+.state-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+.state-btn {
+  border: none; background: transparent; color: var(--text-secondary);
+  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  font-family: inherit; transition: all var(--motion-dur-fast);
+}
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+
+.section { display: flex; flex-direction: column; gap: 14px; }
+.sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sec-title-group { display: flex; align-items: center; gap: 10px; }
+.sec-num { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px; }
+.sec-title { font-size: 16px; font-weight: 600; }
+.sec-tag { font-size: 11px; color: var(--text-muted); background: #fff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--bg-surface); border-radius: 6px; box-shadow: var(--shadow-card); padding: 18px 20px; }
+.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+.card-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card-sub { font-size: 11.5px; color: var(--text-weak); font-weight: 400; }
+.chart-box { width: 100%; height: 224px; position: relative; }
+
+.chart-legend { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; transition: opacity var(--motion-dur-fast); }
+.legend-item.muted { opacity: 0.35; text-decoration: line-through; }
+.legend-dot { width: 8px; height: 8px; border-radius: 1.5px; display: inline-block; }
+
+.pill { display: inline-flex; align-items: center; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 3px; line-height: 16px; }
+.pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.pill-blue { background: var(--color-blue-l50); color: var(--color-blue); }
+.pill-mute { background: var(--sem-mute-bg); color: var(--sem-mute-text); }
+.btn-ghost {
+  border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary);
+  font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-family: inherit;
+}
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+/* 五态 */
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel { background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px; }
+.state-overlay { display: none; min-height: 224px; align-items: center; justify-content: center; flex-direction: column; gap: 8px; text-align: center; }
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="zero"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="zero"] .state-zero { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94); color: #F8FAFC; font-size: 12px; padding: 8px 12px;
+  border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 136px;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #fff; }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #fff; font-family: var(--font-num); font-weight: 600; }
+#toast {
+  position: fixed; top: 24px; left: 50%; transform: translate(-50%, -10px);
+  opacity: 0; pointer-events: none; z-index: 1000; background: #1E232B; color: #fff;
+  font-size: 12px; padding: 8px 16px; border-radius: 5px; box-shadow: var(--shadow-tooltip);
+  transition: all var(--motion-dur-base) var(--motion-ease-out);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 1020px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-CHART-BAR</span>
+    <span style="font-size:14px;font-weight:600;">柱状图家族（4 高频亚型 · 100% 离线原生 SVG）</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="zero">全零上报</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-CHART-BAR">
+  <section class="section">
+    <div class="sec-hd">
+      <div class="sec-title-group">
+        <span class="sec-num">C1</span>
+        <h2 class="sec-title">柱状图家族 · 横向 / 分组 / 堆叠 / 阈值参考线</h2>
+        <span class="sec-tag">复用企业图表 Token（10px 渐变柱 + #E1E5EB 网格 + 五态交互）</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 1. 横向柱状图 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">横向柱状图 · 长分类名 <span class="card-sub">270deg 右→左渐变</span></div>
+          <span class="pill pill-mute" id="hbar-tag">点击筛选</span>
+        </div>
+        <div class="state-normal"><div class="chart-box" id="chart-hbar"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:190px;"></div></div>
+        <div class="state-overlay state-empty"><div style="color:var(--text-muted);font-size:12px;">暂无高危外发目标统计</div></div>
+        <div class="state-overlay state-zero"><div class="chart-box" id="zero-hbar"></div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">统计接口超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+
+      <!-- 2. 分组对比柱 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">分组对比柱 · 双系列对照</div>
+          <div class="chart-legend" id="gbar-legend">
+            <span class="legend-item" data-s="0"><i class="legend-dot" style="background:linear-gradient(180deg,#458FFF,#8FBFFF);"></i>本周</span>
+            <span class="legend-item" data-s="1"><i class="legend-dot" style="background:linear-gradient(180deg,#20CC94,#6EE6B6);"></i>上周</span>
+          </div>
+        </div>
+        <div class="state-normal"><div class="chart-box" id="chart-gbar"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:190px;"></div></div>
+        <div class="state-overlay state-empty"><div style="color:var(--text-muted);font-size:12px;">暂无对比周期数据</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">本期与上期告警数均为 <b class="num" style="color:var(--text-primary);">0</b></div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">对比聚合失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+
+      <!-- 3. 堆叠柱状图 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">堆叠柱状图 · 总量与等级构成 <span class="card-sub">仅顶段圆角</span></div>
+          <div class="chart-legend" id="sbar-legend">
+            <span class="legend-item" data-s="0"><i class="legend-dot" style="background:#F5654F;"></i>高危</span>
+            <span class="legend-item" data-s="1"><i class="legend-dot" style="background:#FFC145;"></i>中危</span>
+            <span class="legend-item" data-s="2"><i class="legend-dot" style="background:#458FFF;"></i>低危</span>
+          </div>
+        </div>
+        <div class="state-normal"><div class="chart-box" id="chart-sbar"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:190px;"></div></div>
+        <div class="state-overlay state-empty"><div style="color:var(--text-muted);font-size:12px;">近 7 天暂无分级告警</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">近 7 天各等级告警均上报为 <b class="num" style="color:var(--sem-ok-text);">0</b></div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">告警聚合服务异常</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+
+      <!-- 4. 带阈值参考线柱 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">阈值参考线柱 · 超基线红标 <span class="card-sub">安全水位 80 次</span></div>
+          <span class="pill pill-err">2 节点超阈值</span>
+        </div>
+        <div class="state-normal"><div class="chart-box" id="chart-mbar"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:190px;"></div></div>
+        <div class="state-overlay state-empty"><div style="color:var(--text-muted);font-size:12px;">暂无节点触发监测样本</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">所有节点当前值均为 <b class="num" style="color:var(--sem-ok-text);">0</b>（远低于基线 80）</div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">基线评估接口超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="viz-tooltip"></div>
+<div id="toast"></div>
+<script>
+(function() {
+  'use strict';
+  const ttEl = document.getElementById('viz-tooltip');
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  window.showToast = function(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  };
+  function showTT(e, html) {
+    ttEl.innerHTML = html; ttEl.classList.add('show');
+    let x = e.clientX + 14, y = e.clientY + 14;
+    const r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 12) x = e.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 12) y = e.clientY - r.height - 14;
+    ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-set-state') === st));
+  };
+  document.querySelectorAll('.state-btn').forEach(b => b.addEventListener('click', () => setGlobalState(b.getAttribute('data-set-state'))));
+
+  /* 1. 横向柱状图 */
+  (function renderHBar() {
+    const data = [
+      { name: 'pan.baidu.com/share', val: 312 },
+      { name: 'mail.163.com/attach', val: 248 },
+      { name: '10.20.8.31/smb-pub', val: 184 },
+      { name: 'github.com/ext-org', val: 126 },
+      { name: 'wx.qq.com/filehelper', val: 82 }
+    ];
+    const W = 520, H = 220, padL = 138, padR = 46, padT = 10, padB = 26, maxV = 360;
+    const plotW = W - padL - padR, plotH = H - padT - padB, step = plotH / data.length, barH = 10;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+      <defs>
+        <linearGradient id="hb-g" x1="1" y1="0" x2="0" y2="0"><stop offset="0%" stop-color="#458FFF"/><stop offset="100%" stop-color="#8FBFFF"/></linearGradient>
+      </defs>`;
+    for (let i = 0; i <= 4; i++) {
+      const v = i * 90, x = padL + (v / maxV) * plotW;
+      svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" stroke="#E1E5EB" stroke-width="1"/>`;
+      svg += `<text x="${x}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${v}</text>`;
+    }
+    data.forEach((d, i) => {
+      const cy = padT + step * i + step / 2, w = (d.val / maxV) * plotW, y = cy - barH / 2;
+      svg += `<g class="hb-row" data-i="${i}" style="cursor:pointer;transition:opacity 150ms;">
+        <rect x="0" y="${padT + step * i}" width="${W}" height="${step}" fill="transparent"/>
+        <text x="${padL - 10}" y="${cy + 4}" text-anchor="end" font-size="11.5" fill="#454C59">${d.name}</text>
+        <rect x="${padL}" y="${y}" width="${w}" height="${barH}" rx="1.5" fill="url(#hb-g)"/>
+        <text x="${padL + w + 8}" y="${cy + 4}" font-size="11.5" font-weight="600" fill="#2F3540" class="num">${d.val}</text>
+      </g>`;
+    });
+    svg += `</svg>`;
+    const mount = document.getElementById('chart-hbar');
+    mount.innerHTML = svg;
+    const rows = mount.querySelectorAll('.hb-row');
+    const tag = document.getElementById('hbar-tag');
+    let locked = -1;
+    const focus = idx => rows.forEach((r, i) => r.style.opacity = (idx === -1 || i === idx) ? '1' : '0.32');
+    rows.forEach((r, i) => {
+      r.addEventListener('mousemove', e => {
+        focus(i);
+        showTT(e, `<div class="tt-title">${data[i].name}</div><div class="tt-row"><span>敏感外发次数</span><span class="tt-val">${data[i].val} 次</span></div>`);
+      });
+      r.addEventListener('mouseleave', () => { focus(locked); hideTT(); });
+      r.addEventListener('click', () => {
+        locked = locked === i ? -1 : i; focus(locked);
+        tag.textContent = locked === -1 ? '点击筛选' : '已选：' + data[i].name;
+        tag.className = locked === -1 ? 'pill pill-mute' : 'pill pill-blue';
+      });
+    });
+    // 全零上报示意
+    document.getElementById('zero-hbar').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT+plotH}" stroke="#E1E5EB"/>
+      ${data.map((d, i) => {
+        const cy = padT + step * i + step / 2;
+        return `<text x="${padL-10}" y="${cy+4}" text-anchor="end" font-size="11.5" fill="#6F7785">${d.name}</text>
+          <rect x="${padL}" y="${cy-5}" width="2" height="10" fill="#CBD5E1"/>
+          <text x="${padL+8}" y="${cy+4}" font-size="11" fill="#94A0B2" class="num">0（已上报）</text>`;
+      }).join('')}
+    </svg>`;
+  })();
+
+  /* 2. 分组对比柱 */
+  (function renderGBar() {
+    const cats = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const series = [
+      { name: '本周', g1: '#458FFF', g2: '#8FBFFF', vals: [142, 168, 124, 196, 154, 88, 96], vis: true },
+      { name: '上周', g1: '#20CC94', g2: '#6EE6B6', vals: [118, 134, 148, 152, 138, 76, 82], vis: true }
+    ];
+    const W = 520, H = 220, padL = 38, padR = 14, padT = 16, padB = 28, maxV = 220;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const mount = document.getElementById('chart-gbar');
+    function draw() {
+      const step = plotW / cats.length, activeS = series.filter(s => s.vis);
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+        <defs>
+          <linearGradient id="gb-0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#458FFF"/><stop offset="100%" stop-color="#8FBFFF"/></linearGradient>
+          <linearGradient id="gb-1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#20CC94"/><stop offset="100%" stop-color="#6EE6B6"/></linearGradient>
+        </defs>`;
+      for (let i = 0; i <= 4; i++) {
+        const v = i * 55, y = padT + plotH - (v / maxV) * plotH;
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E1E5EB"/>`;
+        svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${v}</text>`;
+      }
+      cats.forEach((c, ci) => {
+        const cx = padL + step * ci + step / 2, bw = 8, gap = 4;
+        const totalW = activeS.length * bw + Math.max(0, activeS.length - 1) * gap;
+        svg += `<g class="gb-grp" data-i="${ci}" style="cursor:pointer;transition:opacity 150ms;">
+          <rect x="${padL + step * ci + 4}" y="${padT}" width="${step - 8}" height="${plotH}" fill="transparent"/>`;
+        let pos = 0;
+        series.forEach((s, si) => {
+          if (!s.vis) return;
+          const h = (s.vals[ci] / maxV) * plotH, x = cx - totalW / 2 + pos * (bw + gap), y = padT + plotH - h;
+          svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="1.5" fill="url(#gb-${si})"/>`;
+          pos += 1;
+        });
+        svg += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785">${c}</text></g>`;
+      });
+      svg += `</svg>`;
+      mount.innerHTML = svg;
+      const grps = mount.querySelectorAll('.gb-grp');
+      grps.forEach((g, ci) => {
+        g.addEventListener('mousemove', e => {
+          grps.forEach((el, j) => el.style.opacity = j === ci ? '1' : '0.32');
+          let rows = `<div class="tt-title">${cats[ci]}</div>`;
+          series.forEach(s => { if (s.vis) rows += `<div class="tt-row"><span><i style="display:inline-block;width:7px;height:7px;background:${s.g1};margin-right:6px;border-radius:1px;"></i>${s.name}</span><span class="tt-val">${s.vals[ci]} 次</span></div>`; });
+          showTT(e, rows);
+        });
+        g.addEventListener('mouseleave', () => { grps.forEach(el => el.style.opacity = '1'); hideTT(); });
+        g.addEventListener('click', () => showToast(`已联动筛选：${cats[ci]} 周期告警明细`));
+      });
+    }
+    draw();
+    document.querySelectorAll('#gbar-legend .legend-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const i = Number(el.getAttribute('data-s'));
+        series[i].vis = !series[i].vis; el.classList.toggle('muted', !series[i].vis); draw();
+      });
+    });
+  })();
+
+  /* 3. 堆叠柱状图 */
+  (function renderSBar() {
+    const cats = ['11-24', '11-25', '11-26', '11-27', '11-28', '11-29', '11-30'];
+    const series = [
+      { name: '高危', color: '#F5654F', vals: [18, 26, 14, 38, 22, 12, 16], vis: true },
+      { name: '中危', color: '#FFC145', vals: [42, 48, 36, 54, 46, 30, 34], vis: true },
+      { name: '低危', color: '#458FFF', vals: [64, 72, 58, 82, 68, 52, 60], vis: true }
+    ];
+    const W = 520, H = 220, padL = 38, padR = 14, padT = 16, padB = 28, maxV = 200;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const mount = document.getElementById('chart-sbar');
+    function draw() {
+      const step = plotW / cats.length, bw = 10;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">`;
+      for (let i = 0; i <= 4; i++) {
+        const v = i * 50, y = padT + plotH - (v / maxV) * plotH;
+        svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E1E5EB"/>`;
+        svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${v}</text>`;
+      }
+      cats.forEach((c, ci) => {
+        const cx = padL + step * ci + step / 2, x = cx - bw / 2;
+        const visList = series.filter(s => s.vis);
+        let curY = padT + plotH;
+        svg += `<g class="sb-col" data-i="${ci}" style="cursor:pointer;transition:opacity 150ms;">
+          <rect x="${padL + step * ci + 4}" y="${padT}" width="${step - 8}" height="${plotH}" fill="transparent"/>`;
+        // 从下往上：低危 -> 中危 -> 高危，仅最顶段圆角
+        [...visList].reverse().forEach((s, idx, arr) => {
+          const h = (s.vals[ci] / maxV) * plotH, y = curY - h;
+          const isTop = idx === arr.length - 1;
+          if (isTop && h > 2) {
+            const r = 1.5;
+            svg += `<path d="M ${x},${y+r} Q ${x},${y} ${x+r},${y} L ${x+bw-r},${y} Q ${x+bw},${y} ${x+bw},${y+r} L ${x+bw},${y+h} L ${x},${y+h} Z" fill="${s.color}"/>`;
+          } else {
+            svg += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${s.color}"/>`;
+          }
+          curY = y;
+        });
+        svg += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${c}</text></g>`;
+      });
+      svg += `</svg>`;
+      mount.innerHTML = svg;
+      const cols = mount.querySelectorAll('.sb-col');
+      cols.forEach((col, ci) => {
+        col.addEventListener('mousemove', e => {
+          cols.forEach((el, j) => el.style.opacity = j === ci ? '1' : '0.32');
+          const sum = series.reduce((a, s) => a + (s.vis ? s.vals[ci] : 0), 0);
+          let rows = `<div class="tt-title">${cats[ci]} · 合计 ${sum} 起</div>`;
+          series.forEach(s => { if (s.vis) rows += `<div class="tt-row"><span><i style="display:inline-block;width:7px;height:7px;background:${s.color};margin-right:6px;border-radius:1px;"></i>${s.name}</span><span class="tt-val">${s.vals[ci]} 起</span></div>`; });
+          showTT(e, rows);
+        });
+        col.addEventListener('mouseleave', () => { cols.forEach(el => el.style.opacity = '1'); hideTT(); });
+        col.addEventListener('click', () => showToast(`已下钻 ${cats[ci]} 分级告警列表`));
+      });
+    }
+    draw();
+    document.querySelectorAll('#sbar-legend .legend-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const i = Number(el.getAttribute('data-s'));
+        series[i].vis = !series[i].vis; el.classList.toggle('muted', !series[i].vis); draw();
+      });
+    });
+  })();
+
+  /* 4. 带阈值参考线柱 */
+  (function renderMBar() {
+    const data = [
+      { name: 'SZ-01', val: 52 }, { name: 'SH-02', val: 94 }, { name: 'BJ-01', val: 68 },
+      { name: 'GZ-03', val: 112 }, { name: 'CD-01', val: 46 }, { name: 'HK-02', val: 61 }
+    ];
+    const threshold = 80, W = 520, H = 220, padL = 38, padR = 18, padT = 18, padB = 28, maxV = 120;
+    const plotW = W - padL - padR, plotH = H - padT - padB, step = plotW / data.length, bw = 10;
+    const thY = padT + plotH - (threshold / maxV) * plotH;
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+      <defs>
+        <linearGradient id="mb-ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#458FFF"/><stop offset="100%" stop-color="#8FBFFF"/></linearGradient>
+        <linearGradient id="mb-err" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F5654F"/><stop offset="100%" stop-color="#FF957B"/></linearGradient>
+      </defs>`;
+    for (let i = 0; i <= 4; i++) {
+      const v = i * 30, y = padT + plotH - (v / maxV) * plotH;
+      svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E1E5EB"/>`;
+      svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${v}</text>`;
+    }
+    data.forEach((d, i) => {
+      const cx = padL + step * i + step / 2, h = (d.val / maxV) * plotH, y = padT + plotH - h, x = cx - bw / 2;
+      const over = d.val > threshold;
+      svg += `<g class="mb-col" data-i="${i}" style="cursor:pointer;transition:opacity 150ms;">
+        <rect x="${padL + step * i + 4}" y="${padT}" width="${step - 8}" height="${plotH}" fill="transparent"/>
+        <rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="1.5" fill="url(#${over ? 'mb-err' : 'mb-ok'})"/>
+        <text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="11" fill="${over ? '#D9363E' : '#6F7785'}" font-weight="${over ? '600' : '400'}">${d.name}</text>
+      </g>`;
+    });
+    svg += `<line x1="${padL}" y1="${thY}" x2="${W - padR}" y2="${thY}" stroke="#F5654F" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+    svg += `<rect x="${W - padR - 74}" y="${thY - 16}" width="72" height="16" rx="3" fill="#FFF1F0"/><text x="${W - padR - 38}" y="${thY - 4.5}" text-anchor="middle" font-size="10" font-weight="600" fill="#D9363E">阈值 ${threshold} 次</text></svg>`;
+    const mount = document.getElementById('chart-mbar');
+    mount.innerHTML = svg;
+    const cols = mount.querySelectorAll('.mb-col');
+    cols.forEach((col, i) => {
+      const d = data[i], over = d.val > threshold;
+      col.addEventListener('mousemove', e => {
+        cols.forEach((el, j) => el.style.opacity = j === i ? '1' : '0.32');
+        showTT(e, `<div class="tt-title">节点 ${d.name}</div><div class="tt-row"><span>触发次数</span><span class="tt-val" style="color:${over ? '#FF957B' : '#fff'};">${d.val} 次</span></div><div class="tt-row"><span>状态</span><span class="tt-val">${over ? '超阈值 +' + (d.val - threshold) : '正常'}</span></div>`);
+      });
+      col.addEventListener('mouseleave', () => { cols.forEach(el => el.style.opacity = '1'); hideTT(); });
+      col.addEventListener('click', () => showToast(`已定位节点 ${d.name} 告警日志`));
+    });
+  })();
+})();
+</script>
+</body>
+</html>

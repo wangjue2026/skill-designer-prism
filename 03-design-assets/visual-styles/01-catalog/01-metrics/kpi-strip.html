@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-KPI-STRIP · 顶部 KPI 指标概览条</title>
+<style>
+/* ==========================================================================
+   1. 企业公共全局样式 Token（100% 直接复用 global-styles/ & tokens-cheatsheet.md）
+   ========================================================================== */
+:root {
+  /* 品牌主色 */
+  --color-blue-l50: #E8F4FF;
+  --color-blue-l10: #4FA1FF;
+  --color-blue: #1C6EFF;
+  --color-blue-d10: #1458CC;
+
+  /* 语义状态三元组（浅底 / 深字 / 浅边） */
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;    --sem-ok-bd: #B7EB8F;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;  --sem-warn-bd: #FFE58F;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;   --sem-err-bd: #FFA39E;
+  --sem-info-text: #0BA7B5;  --sem-info-bg: #E6F8FA;  --sem-info-bd: #BAE6FD;
+  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;  --sem-mute-bd: #E2E8F0;
+
+  /* 石墨灰阶（三层微底色去框线） */
+  --bg-canvas: #F2F5F9;       /* 底层画布 */
+  --bg-surface: #FFFFFF;      /* 主卡片纯白表面 */
+  --bg-sub: #F7F9FC;          /* 卡内次级无框浅灰块 */
+  --bg-sub-hover: #EDF2F9;
+  --border-hairline: #E5E9F0;
+  --border-light: #EEF1F6;
+  --text-primary: #1E232B;
+  --text-secondary: #454C59;
+  --text-muted: #6F7785;
+  --text-weak: #94A0B2;
+
+  /* 字体与数字等宽 */
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* 动效 Token（直接继承 design-motion.md） */
+  --motion-dur-fast: 150ms;
+  --motion-dur-base: 220ms;
+  --motion-dur-slow: 280ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ========================================================================
+     2. 可视化专属增量层（00-foundation Overlay · 仅补企业全局未覆盖项）
+     ======================================================================== */
+  /* 多序列数据分类色板（8 色和谐序列，不与高危红混用） */
+  --viz-cat-1: #1C6EFF; /* 品牌蓝 */
+  --viz-cat-2: #0BA7B5; /* 科技青 */
+  --viz-cat-3: #6366F1; /* 靛蓝 */
+  --viz-cat-4: #12A679; /* 翠绿 */
+  --viz-cat-5: #F59E0B; /* 琥珀 */
+  --viz-cat-6: #8B5CF6; /* 柔紫 */
+  --viz-cat-7: #EC4899; /* 玫粉 */
+  --viz-cat-8: #64748B; /* 石墨灰 */
+
+  /* 列表分诊低饱和粉彩子卡底色（无硬边框） */
+  --viz-tint-blue: #EEF4FF;
+  --viz-tint-mint: #ECF9F4;
+  --viz-tint-peach: #FFF4EE;
+  --viz-tint-gray: #F3F5F8;
+
+  /* 轻投影（替代硬边框） */
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-card-hover: 0 6px 20px rgba(28, 110, 255, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   顶部导航壳（极简吸顶）
+   ========================================================================== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-light);
+  padding: 0 20px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1C6EFF 0%, #0BA7B5 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 2px 8px rgba(28, 110, 255, 0.28);
+}
+.brand-title { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+.brand-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+  font-weight: 500;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.nav-links a {
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  transition: background-color var(--motion-dur-fast) var(--motion-ease-std), color var(--motion-dur-fast) var(--motion-ease-std);
+}
+.nav-links a:hover, .nav-links a.active {
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+}
+
+/* 全局状态演练切换器 */
+.state-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg-sub);
+  padding: 3px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.state-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 0 6px;
+}
+.state-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active {
+  background: #fff;
+  color: var(--color-blue);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* ==========================================================================
+   主画布与章节骨架
+   ========================================================================== */
+.container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px 28px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.section {
+  scroll-margin-top: 74px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sec-hd {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sec-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sec-num {
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-blue);
+  background: var(--color-blue-l50);
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+.sec-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.sec-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: #fff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
+}
+.sec-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 通用纯白去框线卡片 */
+.card {
+  background: var(--bg-surface);
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+  position: relative;
+  transition: box-shadow var(--motion-dur-base) var(--motion-ease-std);
+}
+.card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  gap: 12px;
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-sub { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+
+/* 轻量分段切换控件 */
+.seg-tabs {
+  display: inline-flex;
+  background: var(--bg-sub);
+  padding: 2px;
+  border-radius: 4px;
+  gap: 2px;
+}
+.seg-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.seg-tab:hover { color: var(--text-primary); }
+.seg-tab.active {
+  background: #fff;
+  color: var(--color-blue);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15,23,42,.06);
+}
+
+/* 按钮 */
+.btn-ghost {
+  border: 1px solid var(--border-hairline);
+  background: #fff;
+  color: var(--text-secondary);
+  font-size: 12px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+/* 柔和语义胶囊 */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 3px;
+  line-height: 16px;
+}
+.pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.pill-ok { background: var(--sem-ok-bg); color: var(--sem-ok-text); }
+.pill-info { background: var(--sem-info-bg); color: var(--sem-info-text); }
+.pill-blue { background: var(--color-blue-l50); color: var(--color-blue); }
+.pill-mute { background: var(--sem-mute-bg); color: var(--sem-mute-text); }
+
+/* ==========================================================================
+   Section 00 · 增量基底展示
+   ========================================================================== */
+.foundation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 16px;
+}
+.swatch-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.swatch {
+  background: var(--bg-sub);
+  border-radius: 5px;
+  padding: 10px;
+  cursor: pointer;
+  transition: transform var(--motion-dur-fast) var(--motion-ease-out), background-color var(--motion-dur-fast);
+}
+.swatch:hover { transform: translateY(-2px); background: var(--bg-sub-hover); }
+.swatch-bar { height: 26px; border-radius: 4px; margin-bottom: 8px; }
+.swatch-name { font-size: 12px; font-weight: 500; color: var(--text-primary); }
+.swatch-hex { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+
+.surface-demo {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 12px;
+}
+.surface-layer {
+  flex: 1;
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 12px;
+}
+.token-kv-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.token-kv {
+  background: var(--bg-sub);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Section 01 · 样板 1：KPI 概览条
+   ========================================================================== */
+.kpi-triage-wrap {
+  display: grid;
+  grid-template-columns: 1.05fr 1.55fr;
+  gap: 14px;
+}
+.kpi-group-card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+}
+.kpi-group-hd {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kpi-triage-body {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+}
+.kpi-lead {
+  min-width: 108px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding-right: 12px;
+  border-right: 1px solid var(--border-light);
+}
+.kpi-lead-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.kpi-lead-label { font-size: 12px; color: var(--text-muted); }
+.kpi-lead-val { font-size: 26px; font-weight: 700; color: var(--text-primary); line-height: 1.15; }
+.kpi-lead-val .frac-err { color: var(--sem-err-text); }
+.kpi-lead-val .frac-den { font-size: 14px; font-weight: 500; color: var(--text-muted); margin-left: 2px; }
+
+.kpi-tints-3 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.kpi-tints-4 {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.tint-card {
+  border-radius: 6px;
+  padding: 11px 12px;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.tint-card.row-mode {
+  flex-direction: row;
+  align-items: center;
+  padding: 10px 14px;
+}
+.tint-card:hover { transform: translateY(-1px); filter: brightness(0.985); }
+.tint-card.selected {
+  border-color: var(--color-blue);
+  box-shadow: 0 0 0 3px rgba(28, 110, 255, 0.12);
+}
+.tint-blue { background: var(--viz-tint-blue); }
+.tint-mint { background: var(--viz-tint-mint); }
+.tint-gray { background: var(--viz-tint-gray); }
+.tint-peach { background: var(--viz-tint-peach); }
+.tint-label { font-size: 12px; color: var(--text-secondary); }
+.tint-val { font-size: 20px; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+.tint-card.row-mode .tint-val { margin-top: 0; font-size: 18px; }
+.tint-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.filter-feedback {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 变体 B：4 联 Sparkline KPI 条 */
+.kpi-strip-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.kpi-spark-card {
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px 12px;
+  transition: box-shadow var(--motion-dur-fast) var(--motion-ease-std);
+}
+.kpi-spark-card:hover { box-shadow: var(--shadow-card-hover); }
+.kpi-spark-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.kpi-spark-val-row { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.kpi-spark-num { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.kpi-spark-delta { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; }
+
+/* 变体 C：轻洗蓝渐变通栏指标条（VIZ-01-A 新审美重绘） */
+.kpi-wash-bar {
+  background: linear-gradient(180deg, #E8F2FF 0%, #F4F9FF 44%, #FFFFFF 100%);
+  border: 1px solid #DCEBFF;
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 18px 24px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.kpi-wash-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.kpi-wash-item:hover { background: rgba(255, 255, 255, 0.78); }
+.kpi-wash-item.selected {
+  background: #FFFFFF;
+  border-color: var(--color-blue);
+  box-shadow: 0 2px 10px rgba(28, 110, 255, 0.1);
+}
+.kpi-wash-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.kpi-wash-val { font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--text-primary); }
+.kpi-wash-label { font-size: 12px; color: var(--text-muted); }
+
+/* ==========================================================================
+   Section 02 · 样板 2：AI 研判洞察卡（细节拔高版）
+   ========================================================================== */
+.ai-card {
+  background:
+    radial-gradient(520px 180px at 0% 0%, rgba(28, 110, 255, 0.08), transparent 65%),
+    radial-gradient(420px 160px at 100% 0%, rgba(11, 167, 181, 0.08), transparent 65%),
+    #FFFFFF;
+  border: 1px solid #DCEBFF;
+  border-radius: 8px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 18px rgba(28, 110, 255, 0.06);
+}
+.ai-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ai-hd-left { display: flex; align-items: center; gap: 8px; }
+.ai-spark-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1C6EFF 0%, #0BA7B5 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-headline {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.8);
+  border-radius: 6px;
+  border-left: 3px solid var(--color-blue);
+}
+.entity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--bg-sub);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
+  cursor: pointer;
+  margin: 0 2px;
+  transition: all var(--motion-dur-fast) var(--motion-ease-std);
+}
+.entity-chip:hover { border-color: var(--color-blue); color: var(--color-blue); background: var(--color-blue-l50); }
+.entity-chip.danger { background: var(--sem-err-bg); border-color: #FFD0CE; color: var(--sem-err-text); font-weight: 600; }
+.entity-chip.danger:hover { border-color: var(--sem-err-text); }
+
+.ai-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.ai-pillar {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 12px 14px;
+  transition: background-color var(--motion-dur-fast);
+}
+.ai-pillar:hover { background: var(--bg-sub-hover); }
+.ai-pillar-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.ai-pillar-body { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+
+/* 变体 B：列表顶 AI 巡检条 */
+.ai-banner {
+  background: linear-gradient(90deg, #EDF5FF 0%, #EFFAF6 55%, #F4F7FF 100%);
+  border: 1px solid #DCEBFF;
+  border-radius: 6px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sem-ok-text);
+  box-shadow: 0 0 0 3px rgba(18, 166, 121, 0.22);
+  display: inline-block;
+}
+
+/* ==========================================================================
+   Section 03 · 样板 3：统计图表三件套
+   ========================================================================== */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 16px;
+}
+.chart-box {
+  width: 100%;
+  height: 224px;
+  position: relative;
+}
+.chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity var(--motion-dur-fast);
+}
+.legend-item.muted { opacity: 0.38; text-decoration: line-through; }
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+.donut-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 224px;
+  gap: 12px;
+}
+.donut-legend-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.donut-legend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  transition: background-color var(--motion-dur-fast);
+}
+.donut-legend-row:hover, .donut-legend-row.active { background: var(--bg-sub); }
+.donut-legend-left { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
+.donut-legend-right { display: flex; align-items: center; gap: 8px; }
+
+/* ==========================================================================
+   Section 04 · 样板 4：桑基流转图 & 精密攻击路径拓扑
+   ========================================================================== */
+.viz-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.viz-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.sankey-flow {
+  cursor: pointer;
+  transition: fill-opacity var(--motion-dur-fast) var(--motion-ease-std);
+}
+@keyframes topoFlow {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.topo-risk-pulse {
+  fill: none;
+  stroke: #FF957B;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 12;
+  animation: topoFlow 1.6s linear infinite;
+  pointer-events: none;
+}
+.sankey-node {
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast) var(--motion-ease-std);
+}
+.topo-node {
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast);
+}
+.topo-node:hover rect.node-box { stroke: #458FFF; stroke-width: 1.4; }
+.topo-node.active rect.node-box { stroke: #1C6EFF; stroke-width: 1.6; }
+
+.evidence-drawer-bar {
+  margin-top: 12px;
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1.2fr 1.8fr 1fr auto;
+  align-items: center;
+  gap: 14px;
+  border-left: 3px solid var(--color-blue);
+}
+.evidence-drawer-bar.risk { border-left-color: var(--sem-err-text); background: #FFF8F8; }
+
+/* ==========================================================================
+   Section 05 · 样板 5：对象分布图 & 条目摘要图
+   ========================================================================== */
+.dist-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+}
+.obj-dist-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.obj-dist-card {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 14px;
+}
+.obj-dist-hd {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.seg-bar {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.seg-bar-part {
+  height: 100%;
+  border-radius: 99px;
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+.seg-bar-part:hover { opacity: 0.8; transform: scaleY(1.25); }
+.obj-stat-chips {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.obj-stat-chip {
+  flex: 1;
+  background: #fff;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.obj-stat-chip:hover { color: var(--color-blue); box-shadow: 0 1px 4px rgba(28,110,255,.12); }
+
+/* 2px 左侧语义细竖条 Top 5 摘要榜 */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rank-row {
+  position: relative;
+  background: var(--bg-sub);
+  border-radius: 4px;
+  padding: 9px 12px 9px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color var(--motion-dur-fast);
+}
+.rank-row:hover { background: var(--bg-sub-hover); }
+.rank-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--row-accent, var(--color-blue));
+}
+.rank-bg-bar {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  background: var(--row-bg, rgba(28, 110, 255, 0.05));
+  pointer-events: none;
+}
+.rank-title { position: relative; z-index: 1; font-size: 12.5px; color: var(--text-primary); font-weight: 500; }
+.rank-meta { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+
+/* 2x3 共性特征聚类卡 */
+.cluster-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.cluster-item {
+  background: var(--bg-sub);
+  border-radius: 5px;
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color var(--motion-dur-fast);
+}
+.cluster-item:hover { background: var(--bg-sub-hover); }
+.cluster-tag {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #E6ECF5;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Section 06 · 附赠：大屏 Dark Tech 展示档
+   ========================================================================== */
+.dark-stage {
+  background: radial-gradient(700px 260px at 50% 0%, rgba(0, 212, 255, 0.14), transparent 70%), linear-gradient(180deg, #040D1A 0%, #07162B 100%);
+  border-radius: 8px;
+  padding: 20px 22px;
+  color: #E2EEFF;
+  box-shadow: 0 12px 32px rgba(3, 11, 23, 0.22);
+}
+.dark-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.dark-card {
+  background: rgba(10, 30, 58, 0.68);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 6px;
+  padding: 14px 16px;
+  position: relative;
+  overflow: hidden;
+}
+.dark-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 16px; right: 16px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.7), transparent);
+}
+.dark-title {
+  font-size: 12px;
+  color: #8DA6C4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.dark-title::before {
+  content: "";
+  width: 3px;
+  height: 11px;
+  background: #00D4FF;
+  border-radius: 1px;
+}
+.dark-val { font-size: 24px; font-weight: 700; color: #FFFFFF; line-height: 1.2; }
+
+/* ==========================================================================
+   全局五态通用覆盖层（骨架 / 空态 / 异常降级）
+   ========================================================================== */
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.skel {
+  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 4px;
+}
+.state-overlay {
+  display: none;
+  min-height: 140px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+  padding: 24px;
+}
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+/* 全局浮动 Tooltip + Toast */
+#viz-tooltip {
+  position: fixed;
+  z-index: 999;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94);
+  color: #F8FAFC;
+  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 5px;
+  box-shadow: var(--shadow-tooltip);
+  transition: opacity var(--motion-dur-fast) var(--motion-ease-out), transform var(--motion-dur-fast) var(--motion-ease-out);
+  min-width: 130px;
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #FFFFFF; }
+.tt-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #FFFFFF; font-family: var(--font-num); font-weight: 600; }
+
+#toast {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1000;
+  background: #1E232B;
+  color: #fff;
+  font-size: 12px;
+  padding: 8px 16px;
+  border-radius: 5px;
+  box-shadow: var(--shadow-tooltip);
+  transition: all var(--motion-dur-base) var(--motion-ease-out);
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@media (max-width: 1120px) {
+  .foundation-grid, .kpi-triage-wrap, .charts-grid, .dist-grid { grid-template-columns: 1fr; }
+  .kpi-strip-4, .dark-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.sample-bar {
+  max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+body { padding: 20px 24px 48px; }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-KPI-STRIP</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">顶部 KPI 指标概览条</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+<div class="sample-wrap" data-viz="VIZ2-KPI-STRIP">
+<section id="sec-01" class="section">
+    <div class="sec-hd">
+      <div class="sec-title-group">
+        <span class="sec-num">01</span>
+        <h2 class="sec-title">样板 1 · 顶部 KPI 指标概览条</h2>
+        <span class="sec-tag">适配场景：列表分诊页 / 统计类首页</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="seg-tabs" data-tab-group="kpi">
+          <button class="seg-tab active" data-tab="triage">变体 A · 列表分诊轻概览（可点筛选）</button>
+          <button class="seg-tab" data-tab="spark">变体 B · 统计首页总分指标条</button>
+          <button class="seg-tab" data-tab="wash">变体 C · 轻洗蓝渐变通栏（VIZ-01-A）</button>
+        </div>
+        <button class="btn-ghost" id="btn-toggle-kpi">隐藏概览</button>
+      </div>
+    </div>
+
+    <div id="kpi-collapsible">
+      <!-- 正常态 -->
+      <div class="state-normal">
+        <!-- 变体 A -->
+        <div data-pane-group="kpi" data-pane="triage">
+          <div class="kpi-triage-wrap">
+            <div class="kpi-group-card">
+              <div class="kpi-group-hd">
+                <span>安装的 Agent</span>
+                <span style="font-size:11px;color:var(--text-weak);font-weight:400;">点击子卡联动筛选下方列表</span>
+              </div>
+              <div class="kpi-triage-body">
+                <div class="kpi-lead">
+                  <div class="kpi-lead-icon" style="background:var(--color-blue-l50);color:var(--color-blue);">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>
+                  </div>
+                  <div class="kpi-lead-label">安装总数</div>
+                  <div class="kpi-lead-val num">1,345</div>
+                </div>
+                <div class="kpi-tints-3">
+                  <div class="tint-card tint-blue" data-kpi-filter="运行环境：AgentSpace (681)">
+                    <div class="tint-label">AgentSpace</div>
+                    <div class="tint-val num">681</div>
+                    <svg class="tint-watermark" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1C6EFF" stroke-width="1.6"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                  </div>
+                  <div class="tint-card tint-mint" data-kpi-filter="运行环境：本地桌面 (664)">
+                    <div class="tint-label">本地桌面</div>
+                    <div class="tint-val num">664</div>
+                    <svg class="tint-watermark" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#12A679" stroke-width="1.6"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+                  </div>
+                  <div class="tint-card tint-gray" data-kpi-filter="状态：从未运行 (32)">
+                    <div class="tint-label">从未运行</div>
+                    <div class="tint-val num">32</div>
+                    <svg class="tint-watermark" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-group-card">
+              <div class="kpi-group-hd">
+                <span>存在风险的 Agent</span>
+                <span class="pill pill-err">异常占比 25.6%</span>
+              </div>
+              <div class="kpi-triage-body">
+                <div class="kpi-lead">
+                  <div class="kpi-lead-icon" style="background:var(--sem-err-bg);color:var(--sem-err-text);">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L3 7v6c0 5 3.8 9.4 9 11 5.2-1.6 9-6 9-11V7l-9-5z"/><path d="M12 8v4m0 4h.01"/></svg>
+                  </div>
+                  <div class="kpi-lead-label">配置风险</div>
+                  <div class="kpi-lead-val num"><span class="frac-err">345</span><span class="frac-den">/1,345</span></div>
+                </div>
+                <div class="kpi-tints-4">
+                  <div class="tint-card tint-peach row-mode" data-kpi-filter="风险项：公网暴露 (223)">
+                    <span class="tint-label">公网暴露</span>
+                    <span class="tint-val num" style="color:var(--sem-err-text);">223</span>
+                  </div>
+                  <div class="tint-card tint-peach row-mode" data-kpi-filter="风险项：群聊回复无需 @提及 (618)">
+                    <span class="tint-label">群聊无需 @提及</span>
+                    <span class="tint-val num">618</span>
+                  </div>
+                  <div class="tint-card tint-peach row-mode" data-kpi-filter="风险项：未启用认证 (34)">
+                    <span class="tint-label">未启用认证</span>
+                    <span class="tint-val num" style="color:var(--color-blue);">34</span>
+                  </div>
+                  <div class="tint-card tint-peach row-mode" data-kpi-filter="风险项：Agent 沙箱关闭 (69)">
+                    <span class="tint-label">Agent 沙箱关闭</span>
+                    <span class="tint-val num">69</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 变体 B -->
+        <div data-pane-group="kpi" data-pane="spark" style="display:none;">
+          <div class="kpi-strip-4">
+            <div class="kpi-spark-card">
+              <div class="kpi-spark-top">
+                <span style="font-size:12px;color:var(--text-muted);">网络异常 / 应用总数</span>
+                <span class="pill pill-err">需关注</span>
+              </div>
+              <div class="kpi-spark-val-row">
+                <span class="kpi-spark-num num"><span style="color:var(--sem-err-text);">9</span><span style="font-size:15px;color:var(--text-muted);font-weight:500;"> / 554</span></span>
+                <span class="kpi-spark-delta pill-err">+2 较昨日</span>
+              </div>
+              <svg width="100%" height="36" viewBox="0 0 220 36" preserveAspectRatio="none">
+                <defs><linearGradient id="sp-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#D9363E" stop-opacity="0.22"/><stop offset="100%" stop-color="#D9363E" stop-opacity="0"/></linearGradient></defs>
+                <path d="M0,28 C30,26 50,24 80,25 C110,26 140,18 170,15 C195,12 205,8 220,6 L220,36 L0,36 Z" fill="url(#sp-r)"/>
+                <path d="M0,28 C30,26 50,24 80,25 C110,26 140,18 170,15 C195,12 205,8 220,6" fill="none" stroke="#D9363E" stroke-width="1.8"/>
+              </svg>
+            </div>
+            <div class="kpi-spark-card">
+              <div class="kpi-spark-top">
+                <span style="font-size:12px;color:var(--text-muted);">在线终端数</span>
+                <span class="pill pill-ok">在线率 99.1%</span>
+              </div>
+              <div class="kpi-spark-val-row">
+                <span class="kpi-spark-num num">2,300</span>
+                <span class="kpi-spark-delta pill-ok">+3.4%</span>
+              </div>
+              <svg width="100%" height="36" viewBox="0 0 220 36" preserveAspectRatio="none">
+                <defs><linearGradient id="sp-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#12A679" stop-opacity="0.2"/><stop offset="100%" stop-color="#12A679" stop-opacity="0"/></linearGradient></defs>
+                <path d="M0,24 C35,22 65,18 100,19 C135,20 165,12 220,9 L220,36 L0,36 Z" fill="url(#sp-g)"/>
+                <path d="M0,24 C35,22 65,18 100,19 C135,20 165,12 220,9" fill="none" stroke="#12A679" stroke-width="1.8"/>
+              </svg>
+            </div>
+            <div class="kpi-spark-card">
+              <div class="kpi-spark-top">
+                <span style="font-size:12px;color:var(--text-muted);">今日敏感外发拦截</span>
+                <span class="pill pill-blue">自动阻断</span>
+              </div>
+              <div class="kpi-spark-val-row">
+                <span class="kpi-spark-num num">3,412</span>
+                <span class="kpi-spark-delta pill-blue">-8.2%</span>
+              </div>
+              <svg width="100%" height="36" viewBox="0 0 220 36" preserveAspectRatio="none">
+                <defs><linearGradient id="sp-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1C6EFF" stop-opacity="0.2"/><stop offset="100%" stop-color="#1C6EFF" stop-opacity="0"/></linearGradient></defs>
+                <path d="M0,12 C40,14 70,22 110,17 C150,12 180,20 220,24 L220,36 L0,36 Z" fill="url(#sp-b)"/>
+                <path d="M0,12 C40,14 70,22 110,17 C150,12 180,20 220,24" fill="none" stroke="#1C6EFF" stroke-width="1.8"/>
+              </svg>
+            </div>
+            <div class="kpi-spark-card">
+              <div class="kpi-spark-top">
+                <span style="font-size:12px;color:var(--text-muted);">平均跨境访问时延</span>
+                <span class="pill pill-info">健康 &lt;80ms</span>
+              </div>
+              <div class="kpi-spark-val-row">
+                <span class="kpi-spark-num num">58<span style="font-size:13px;font-weight:500;color:var(--text-muted);margin-left:3px;">ms</span></span>
+                <span class="kpi-spark-delta pill-ok">-12ms</span>
+              </div>
+              <svg width="100%" height="36" viewBox="0 0 220 36" preserveAspectRatio="none">
+                <defs><linearGradient id="sp-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0BA7B5" stop-opacity="0.2"/><stop offset="100%" stop-color="#0BA7B5" stop-opacity="0"/></linearGradient></defs>
+                <path d="M0,16 C35,20 75,10 120,18 C160,25 185,15 220,14 L220,36 L0,36 Z" fill="url(#sp-c)"/>
+                <path d="M0,16 C35,20 75,10 120,18 C160,25 185,15 220,14" fill="none" stroke="#0BA7B5" stroke-width="1.8"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- 变体 C：轻洗蓝渐变通栏指标条（VIZ-01-A 新审美重绘） -->
+        <div data-pane-group="kpi" data-pane="wash" style="display:none;">
+          <div class="kpi-wash-bar">
+            <div class="kpi-wash-item" data-kpi-filter="状态：在线用户 (1,284)">
+              <span class="kpi-wash-icon" style="background:var(--sem-ok-bg);color:var(--sem-ok-text);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+              </span>
+              <div class="kpi-wash-val num">1,284</div>
+              <div class="kpi-wash-label">在线用户</div>
+            </div>
+            <div class="kpi-wash-item" data-kpi-filter="状态：在线终端 (3,568)">
+              <span class="kpi-wash-icon" style="background:var(--color-blue-l50);color:var(--color-blue);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              </span>
+              <div class="kpi-wash-val num">3,568</div>
+              <div class="kpi-wash-label">在线终端</div>
+            </div>
+            <div class="kpi-wash-item" data-kpi-filter="状态：异常终端 (59)">
+              <span class="kpi-wash-icon" style="background:var(--sem-err-bg);color:var(--sem-err-text);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 10v4m0 3h.01"/></svg>
+              </span>
+              <div class="kpi-wash-val num" style="color:var(--sem-err-text);">59</div>
+              <div class="kpi-wash-label">异常终端</div>
+            </div>
+            <div class="kpi-wash-item" data-kpi-filter="状态：离线终端 (31)">
+              <span class="kpi-wash-icon" style="background:var(--sem-mute-bg);color:var(--text-weak);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 2"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+              </span>
+              <div class="kpi-wash-val num" style="color:var(--text-weak);">31</div>
+              <div class="kpi-wash-label">离线终端</div>
+            </div>
+          </div>
+        </div>
+        <div id="kpi-filter-bar" class="filter-feedback" style="display:none;">
+          <span id="kpi-filter-text"></span>
+          <button class="btn-ghost" id="btn-clear-kpi" style="height:24px;font-size:11px;">清除联动筛选</button>
+        </div>
+      </div>
+
+      <!-- 骨架 / 空态 / 异常态 -->
+      <div class="card state-overlay state-loading">
+        <div style="width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;">
+          <div class="skel" style="height:86px;"></div>
+          <div class="skel" style="height:86px;"></div>
+          <div class="skel" style="height:86px;"></div>
+          <div class="skel" style="height:86px;"></div>
+        </div>
+      </div>
+      <div class="card state-overlay state-empty">
+        <div style="font-size:13px;font-weight:500;color:var(--text-secondary);">暂无 Agent 资产统计数据</div>
+        <div style="font-size:12px;color:var(--text-muted);">请确认终端已开启实时扫描或调整时间筛选范围</div>
+      </div>
+      <div class="card state-overlay state-error">
+        <span class="pill pill-warn">指标聚合服务响应超时</span>
+        <div style="font-size:12px;color:var(--text-muted);">概览数据加载失败，下方对象列表仍可正常查询与操作</div>
+        <button class="btn-ghost" onclick="setGlobalState('normal')">重新加载概览</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="viz-tooltip"></div>
+<div id="toast"></div>
+<script>
+(function() {
+  'use strict';
+/* ---------- 通用 Toast & Tooltip ---------- */
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  window.showToast = function(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  };
+
+  const ttEl = document.getElementById('viz-tooltip');
+  function showTT(evt, html) {
+    ttEl.innerHTML = html;
+    ttEl.classList.add('show');
+    const pad = 14;
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    const rect = ttEl.getBoundingClientRect();
+    if (x + rect.width > window.innerWidth - 12) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 12) y = evt.clientY - rect.height - pad;
+    ttEl.style.left = x + 'px';
+    ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  /* ---------- 全局五态切换 ---------- */
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => {
+      b.classList.toggle('active', b.getAttribute('data-set-state') === st);
+    });
+  };
+  document.querySelectorAll('.state-btn').forEach(btn => {
+    btn.addEventListener('click', () => setGlobalState(btn.getAttribute('data-set-state')));
+  });
+
+  /* ---------- 分段 Tab 切换 ---------- */
+  document.querySelectorAll('.seg-tabs').forEach(group => {
+    const gName = group.getAttribute('data-tab-group');
+    group.querySelectorAll('.seg-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        group.querySelectorAll('.seg-tab').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll(`[data-pane-group="${gName}"]`).forEach(p => {
+          p.style.display = p.getAttribute('data-pane') === target ? '' : 'none';
+        });
+      });
+    });
+  });
+
+  /* ---------- 色块复制 & 实体胶囊点击 ---------- */
+  document.querySelectorAll('.swatch[data-copy]').forEach(el => {
+    el.addEventListener('click', () => {
+      const hex = el.getAttribute('data-copy');
+      if (navigator.clipboard) navigator.clipboard.writeText(hex).catch(() => {});
+      showToast('已复制数据色值：' + hex);
+    });
+  });
+  document.querySelectorAll('.entity-chip').forEach(el => {
+    el.addEventListener('click', () => showToast('已定位至证据实体：' + el.getAttribute('data-entity')));
+  });
+
+  /* ---------- 样板 1：隐藏概览 & KPI 子卡联动 ---------- */
+  const btnToggleKpi = document.getElementById('btn-toggle-kpi');
+  const kpiWrap = document.getElementById('kpi-collapsible');
+  if (btnToggleKpi) btnToggleKpi.addEventListener('click', () => {
+    const hidden = kpiWrap.style.display === 'none';
+    kpiWrap.style.display = hidden ? '' : 'none';
+    btnToggleKpi.textContent = hidden ? '隐藏概览' : '展开概览';
+  });
+
+  const kpiFilterBar = document.getElementById('kpi-filter-bar');
+  const kpiFilterText = document.getElementById('kpi-filter-text');
+  document.querySelectorAll('.tint-card[data-kpi-filter], .kpi-wash-item[data-kpi-filter]').forEach(card => {
+    card.addEventListener('click', () => {
+      const wasSelected = card.classList.contains('selected');
+      document.querySelectorAll('.tint-card.selected, .kpi-wash-item.selected').forEach(c => c.classList.remove('selected'));
+      if (!wasSelected) {
+        card.classList.add('selected');
+        kpiFilterText.textContent = '已联动筛选下方对象列表 → ' + card.getAttribute('data-kpi-filter');
+        kpiFilterBar.style.display = 'flex';
+      } else {
+        kpiFilterBar.style.display = 'none';
+      }
+    });
+  });
+  const _bck = document.getElementById('btn-clear-kpi'); if (_bck) _bck.addEventListener('click', () => {
+    document.querySelectorAll('.tint-card.selected, .kpi-wash-item.selected').forEach(c => c.classList.remove('selected'));
+    kpiFilterBar.style.display = 'none';
+  });
+
+  
+
+})();
+</script>
+</body>
+</html>

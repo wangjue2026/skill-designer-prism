@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-CHART-MATRIX · 热力矩阵与行内微图 Sparkline</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF; --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679; --sem-ok-bg: #ECF9F4;
+  --sem-warn-text: #FA721B; --sem-warn-bg: #FFF7E6;
+  --sem-err-text: #D9363E; --sem-err-bg: #FFF1F0;
+  --bg-canvas: #F2F5F9; --bg-surface: #FFFFFF; --bg-sub: #F7F9FC;
+  --border-hairline: #E5E9F0; --border-light: #EEF1F6;
+  --text-primary: #1E232B; --text-secondary: #454C59; --text-muted: #6F7785; --text-weak: #94A0B2;
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --motion-dur-fast: 150ms; --shadow-card: 0 2px 10px rgba(15,23,42,.035), 0 1px 2px rgba(15,23,42,.02);
+  --shadow-tooltip: 0 8px 24px rgba(15,23,42,.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); font-size: 13px; line-height: 1.5; color: var(--text-primary); background: var(--bg-canvas); padding: 20px 24px 48px; -webkit-font-smoothing: antialiased; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.sample-bar { max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
+.state-switcher { display: flex; align-items: center; gap: 4px; background: var(--bg-sub); padding: 3px; border-radius: 6px; white-space: nowrap; }
+.state-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+.state-btn { border: none; background: transparent; color: var(--text-secondary); font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.state-btn:hover { color: var(--color-blue); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+.section { display: flex; flex-direction: column; gap: 14px; }
+.sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sec-title-group { display: flex; align-items: center; gap: 10px; }
+.sec-num { font-family: var(--font-num); font-size: 11px; font-weight: 700; color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px; }
+.sec-title { font-size: 16px; font-weight: 600; }
+.sec-tag { font-size: 11px; color: var(--text-muted); background: #fff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+.grid-2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; }
+.card { background: var(--bg-surface); border-radius: 6px; box-shadow: var(--shadow-card); padding: 18px 20px; }
+.card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+.card-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.card-sub { font-size: 11.5px; color: var(--text-weak); font-weight: 400; }
+.hm-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.hm-swatch { width: 12px; height: 12px; border-radius: 2px; cursor: pointer; border: 1px solid transparent; transition: transform var(--motion-dur-fast); }
+.hm-swatch:hover, .hm-swatch.active { transform: scale(1.2); border-color: var(--text-primary); }
+
+.spark-table { width: 100%; border-collapse: collapse; }
+.spark-table th { text-align: left; font-size: 11.5px; font-weight: 500; color: var(--text-muted); padding: 6px 10px; border-bottom: 1px solid var(--border-light); }
+.spark-table td { padding: 9px 10px; border-bottom: 1px solid var(--border-light); font-size: 12.5px; vertical-align: middle; }
+.spark-table tr:last-child td { border-bottom: none; }
+.spark-table tbody tr:hover { background: var(--bg-sub); }
+.pill { display: inline-flex; font-size: 11px; font-weight: 500; padding: 2px 7px; border-radius: 3px; }
+.pill-ok { background: var(--sem-ok-bg); color: var(--sem-ok-text); }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+.pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+.btn-ghost { border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary); font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel { background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px; }
+.state-overlay { display: none; min-height: 220px; align-items: center; justify-content: center; flex-direction: column; gap: 8px; text-align: center; }
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="zero"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="zero"] .state-zero { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
+  background: rgba(24, 30, 41, 0.94); color: #F8FAFC; font-size: 12px; padding: 8px 12px;
+  border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 136px;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 4px; color: #fff; }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
+.tt-val { color: #fff; font-family: var(--font-num); font-weight: 600; }
+@media (max-width: 1080px) { .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-CHART-MATRIX</span>
+    <span style="font-size:14px;font-weight:600;">热力矩阵与行内微图 Sparkline（100% 离线原生 SVG）</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">五态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="zero">全零上报</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-CHART-MATRIX">
+  <section class="section">
+    <div class="sec-hd">
+      <div class="sec-title-group">
+        <span class="sec-num">C4</span>
+        <h2 class="sec-title">现代高频补缺 · 7×24h 热力矩阵 & 表格行内 Sparkline 微图</h2>
+        <span class="sec-tag">00-foundation 蓝灰 5 档色阶 + 零轴线高密度行内微图</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- 1. 7×24h 热力矩阵 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">敏感外发时段热力矩阵 <span class="card-sub">7 天 × 12 双小时槽</span></div>
+          <div class="hm-legend" id="hm-legend">
+            <span>少</span>
+            <span class="hm-swatch" data-lv="0" style="background:#F1F5F9;" title="0 次"></span>
+            <span class="hm-swatch" data-lv="1" style="background:#DCEBFF;" title="1~5 次"></span>
+            <span class="hm-swatch" data-lv="2" style="background:#8FBFFF;" title="6~15 次"></span>
+            <span class="hm-swatch" data-lv="3" style="background:#458FFF;" title="16~30 次"></span>
+            <span class="hm-swatch" data-lv="4" style="background:#D9363E;" title=">30 异常峰值"></span>
+            <span>峰值</span>
+          </div>
+        </div>
+        <div class="state-normal"><div id="chart-heatmap" style="width:100%;"></div></div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:200px;"></div></div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">近 7 天暂无异常时段分布样本</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">7×24h 全部时段均上报为 <b class="num" style="color:var(--sem-ok-text);">0</b>（全格浅灰基线）</div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">热力聚合查询超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+
+      <!-- 2. 行内微图 Sparkline 表格 -->
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">表格行内微图 Sparkline <span class="card-sub">零轴线 · 面积 / 细柱 / 占比</span></div>
+          <span style="font-size:11px;color:var(--text-weak);">悬浮微图查看极值</span>
+        </div>
+        <div class="state-normal">
+          <table class="spark-table">
+            <thead>
+              <tr><th>核心应用</th><th>24h 时延走势</th><th>异常频次</th><th>当前状态</th></tr>
+            </thead>
+            <tbody id="spark-tbody"></tbody>
+          </table>
+        </div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:200px;"></div></div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">暂无已纳管核心应用</div></div>
+        <div class="state-overlay state-zero"><div style="font-size:12px;color:var(--text-muted);">全部应用 24h 异常频次为 <b class="num" style="color:var(--sem-ok-text);">0</b></div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">微图探针数据拉取失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="viz-tooltip"></div>
+<script>
+(function() {
+  'use strict';
+  const ttEl = document.getElementById('viz-tooltip');
+  function showTT(e, html) {
+    ttEl.innerHTML = html; ttEl.classList.add('show');
+    let x = e.clientX + 14, y = e.clientY + 14;
+    const r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 12) x = e.clientX - r.width - 14;
+    if (y + r.height > window.innerHeight - 12) y = e.clientY - r.height - 14;
+    ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  window.setGlobalState = function(st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-set-state') === st));
+  };
+  document.querySelectorAll('.state-btn').forEach(b => b.addEventListener('click', () => setGlobalState(b.getAttribute('data-set-state'))));
+
+  /* 1. 7×12 热力矩阵 */
+  (function renderHeatmap() {
+    const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const hours = ['00h', '02h', '04h', '06h', '08h', '10h', '12h', '14h', '16h', '18h', '20h', '22h'];
+    const grid = [
+      [0, 0, 2, 0, 4, 12, 8, 18, 22, 10, 3, 1],
+      [1, 0, 0, 1, 6, 16, 11, 24, 19, 14, 5, 2],
+      [0, 2, 34, 4, 5, 14, 9, 20, 26, 12, 4, 0],
+      [0, 0, 1, 0, 8, 22, 14, 28, 38, 16, 6, 2],
+      [1, 0, 0, 2, 7, 18, 10, 21, 15, 9, 3, 1],
+      [0, 0, 0, 0, 1, 3, 2, 4, 3, 2, 1, 0],
+      [0, 0, 1, 0, 0, 2, 1, 3, 2, 1, 0, 0]
+    ];
+    const colors = ['#F1F5F9', '#DCEBFF', '#8FBFFF', '#458FFF', '#D9363E'];
+    const levelOf = v => v === 0 ? 0 : v <= 5 ? 1 : v <= 15 ? 2 : v <= 30 ? 3 : 4;
+    const W = 560, H = 224, padL = 38, padT = 8, padB = 24, gap = 4;
+    const cw = (W - padL - 8 - gap * 11) / 12, ch = (H - padT - padB - gap * 6) / 7;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="auto" style="display:block;">`;
+    days.forEach((d, r) => {
+      const y = padT + r * (ch + gap);
+      svg += `<text class="hm-rlbl" data-r="${r}" x="${padL - 8}" y="${y + ch/2 + 4}" text-anchor="end" font-size="11" fill="#6F7785">${d}</text>`;
+      hours.forEach((h, c) => {
+        const x = padL + c * (cw + gap), v = grid[r][c], lv = levelOf(v);
+        svg += `<rect class="hm-cell" data-r="${r}" data-c="${c}" data-lv="${lv}" data-v="${v}" x="${x}" y="${y}" width="${cw}" height="${ch}" rx="3" fill="${colors[lv]}" style="cursor:pointer;transition:opacity 150ms;"/>`;
+      });
+    });
+    hours.forEach((h, c) => {
+      const x = padL + c * (cw + gap) + cw / 2;
+      svg += `<text class="hm-clbl" data-c="${c}" x="${x}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6F7785" class="num">${h}</text>`;
+    });
+    svg += `</svg>`;
+    const mount = document.getElementById('chart-heatmap');
+    mount.innerHTML = svg;
+
+    const cells = mount.querySelectorAll('.hm-cell');
+    const rLbls = mount.querySelectorAll('.hm-rlbl'), cLbls = mount.querySelectorAll('.hm-clbl');
+    let filterLv = -1;
+    function applyFilter() {
+      cells.forEach(cell => {
+        const lv = Number(cell.getAttribute('data-lv'));
+        cell.style.opacity = (filterLv === -1 || lv === filterLv) ? '1' : '0.18';
+      });
+    }
+    cells.forEach(cell => {
+      const r = Number(cell.getAttribute('data-r')), c = Number(cell.getAttribute('data-c')), v = Number(cell.getAttribute('data-v'));
+      cell.addEventListener('mousemove', e => {
+        rLbls.forEach((l, i) => { l.setAttribute('fill', i === r ? '#1C6EFF' : '#6F7785'); l.setAttribute('font-weight', i === r ? '600' : '400'); });
+        cLbls.forEach((l, i) => { l.setAttribute('fill', i === c ? '#1C6EFF' : '#6F7785'); l.setAttribute('font-weight', i === c ? '600' : '400'); });
+        showTT(e, `<div class="tt-title">${days[r]} · ${hours[c]} 窗口</div><div class="tt-row"><span>敏感外发事件</span><span class="tt-val">${v} 次</span></div>`);
+      });
+      cell.addEventListener('mouseleave', () => {
+        rLbls.forEach(l => { l.setAttribute('fill', '#6F7785'); l.setAttribute('font-weight', '400'); });
+        cLbls.forEach(l => { l.setAttribute('fill', '#6F7785'); l.setAttribute('font-weight', '400'); });
+        hideTT();
+      });
+    });
+    document.querySelectorAll('#hm-legend .hm-swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        const lv = Number(sw.getAttribute('data-lv'));
+        filterLv = filterLv === lv ? -1 : lv;
+        document.querySelectorAll('#hm-legend .hm-swatch').forEach(s => s.classList.toggle('active', Number(s.getAttribute('data-lv')) === filterLv));
+        applyFilter();
+      });
+    });
+  })();
+
+  /* 2. 行内微图 Sparkline */
+  (function renderSparkTable() {
+    const rows = [
+      { name: 'OA 审批系统', trend: [24, 28, 32, 86, 118, 92, 64, 58], bars: [1, 2, 1, 6, 9, 5, 3, 2], status: 'err', stTxt: '118ms 偏慢', color: '#D9363E' },
+      { name: 'GitLab 代码库', trend: [32, 34, 30, 36, 48, 42, 35, 33], bars: [0, 1, 0, 1, 3, 2, 1, 0], status: 'ok', stTxt: '33ms 正常', color: '#12A679' },
+      { name: 'ERP 核心财务', trend: [44, 48, 52, 68, 76, 62, 54, 50], bars: [1, 1, 2, 4, 5, 3, 2, 1], status: 'warn', stTxt: '50ms 波动', color: '#FA721B' },
+      { name: '企业邮箱门户', trend: [18, 20, 19, 22, 21, 19, 20, 18], bars: [0, 0, 1, 0, 0, 1, 0, 0], status: 'ok', stTxt: '18ms 正常', color: '#458FFF' }
+    ];
+    function sparkLineSVG(vals, color, id) {
+      const W = 112, H = 26, maxV = Math.max(...vals, 1), minV = Math.min(...vals);
+      const pts = vals.map((v, i) => [(i / (vals.length - 1)) * (W - 4) + 2, H - 3 - ((v - minV) / Math.max(1, maxV - minV)) * (H - 7)]);
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+      return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;cursor:pointer;" data-tip="峰值 ${maxV}ms · 最新 ${vals[vals.length-1]}ms">
+        <defs><linearGradient id="spg-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.22"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+        <path d="${d} L ${W-2},${H} L 2,${H} Z" fill="url(#spg-${id})"/>
+        <path d="${d}" fill="none" stroke="${color}" stroke-width="1.6"/>
+        <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="2.2" fill="${color}"/>
+      </svg>`;
+    }
+    function sparkBarSVG(vals, color) {
+      const W = 72, H = 24, maxV = Math.max(...vals, 1), bw = 5, gap = 4;
+      return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block;cursor:pointer;" data-tip="累计异常 ${vals.reduce((a,b)=>a+b,0)} 次">
+        ${vals.map((v, i) => {
+          const h = Math.max(2, (v / maxV) * (H - 4));
+          return `<rect x="${i * (bw + gap)}" y="${H - h - 1}" width="${bw}" height="${h}" rx="1" fill="${v > 0 ? color : '#E5E9F0'}" fill-opacity="${v > 0 ? '0.82' : '1'}"/>`;
+        }).join('')}
+      </svg>`;
+    }
+    const tbody = document.getElementById('spark-tbody');
+    tbody.innerHTML = rows.map((r, i) => `<tr>
+      <td><b>${r.name}</b></td>
+      <td>${sparkLineSVG(r.trend, r.color, i)}</td>
+      <td>${sparkBarSVG(r.bars, r.color)}</td>
+      <td><span class="pill pill-${r.status}">${r.stTxt}</span></td>
+    </tr>`).join('');
+    tbody.querySelectorAll('svg[data-tip]').forEach(el => {
+      el.addEventListener('mousemove', e => showTT(e, `<div class="tt-row"><span>${el.getAttribute('data-tip')}</span></div>`));
+      el.addEventListener('mouseleave', hideTT);
+    });
+  })();
+})();
+</script>
+</body>
+</html>

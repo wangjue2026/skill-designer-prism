@@ -1,0 +1,129 @@
+{
+  "version": "2.0.0",
+  "foundation": "../00-foundation/viz-overlay-tokens.json",
+  "refPolicy": "库外自创可视化走 data-viz=\"REF\" 一等公民通道，零惩罚、零强制映射，仅遵循 00-foundation 底层工艺。",
+  "items": [
+    {
+      "key": "VIZ2-KPI-STRIP",
+      "name": "顶部 KPI 指标概览条",
+      "category": "01-metrics",
+      "scenarios": ["列表分诊页", "统计类首页"],
+      "spec": "01-metrics/kpi-strip.md",
+      "template": "01-metrics/kpi-strip.html",
+      "legacyAliases": ["VIZ-01-A", "VIZ-01-A2", "VIZ-01-B2"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-AI-INSIGHT",
+      "name": "AI 研判洞察卡与轻量巡检条",
+      "category": "01-metrics",
+      "scenarios": ["详情页", "列表分诊页"],
+      "spec": "01-metrics/ai-insight-card.md",
+      "template": "01-metrics/ai-insight-card.html",
+      "legacyAliases": ["VIZ-11-A"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-OBJ-DIST",
+      "name": "对象分布图与条目摘要榜",
+      "category": "01-metrics",
+      "scenarios": ["列表分诊页", "统计类首页"],
+      "spec": "01-metrics/object-distribution.md",
+      "template": "01-metrics/object-distribution.html",
+      "legacyAliases": ["VIZ-09-A", "VIZ-09-B", "VIZ-09-C", "VIZ-10-A", "VIZ-10-B"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-OBJ-HEADER",
+      "name": "顶部对象信息卡",
+      "category": "01-metrics",
+      "scenarios": ["详情页"],
+      "spec": "01-metrics/object-header-card.md",
+      "template": "01-metrics/object-header-card.html",
+      "legacyAliases": ["VIZ-02"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-CHARTS-CORE",
+      "name": "现代统计图表三件套（柱 / 折 / 环）",
+      "category": "02-charts",
+      "scenarios": ["统计类首页", "详情页"],
+      "spec": "02-charts/standard-charts.md",
+      "template": "02-charts/standard-charts.html",
+      "legacyAliases": ["CHART-柱状图·基础-竖向", "CHART-折线图·面积", "CHART-饼图·环形带总数"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-CHART-BAR",
+      "name": "柱状图家族（横向 / 分组 / 堆叠 / 阈值线）",
+      "category": "02-charts",
+      "scenarios": ["统计类首页", "列表分诊页", "详情页"],
+      "spec": "02-charts/bar-charts.md",
+      "template": "02-charts/bar-charts.html",
+      "legacyAliases": ["CHART-柱状图·基础-横向", "CHART-柱状图·分组-竖向", "CHART-柱状图·堆叠-竖向", "CHART-柱状图·参考线"],
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-CHART-LINE",
+      "name": "折线图家族（多系列平滑 / 双 Y 轴趋势）",
+      "category": "02-charts",
+      "scenarios": ["统计类首页", "详情页"],
+      "spec": "02-charts/line-charts.md",
+      "template": "02-charts/line-charts.html",
+      "legacyAliases": ["CHART-折线图·基础", "CHART-折线图·平滑", "CHART-折线图·双Y轴"],
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-CHART-PIE",
+      "name": "饼/环图家族（带数值占比环 / 南丁格尔玫瑰图）",
+      "category": "02-charts",
+      "scenarios": ["统计类首页", "详情页"],
+      "spec": "02-charts/pie-charts.md",
+      "template": "02-charts/pie-charts.html",
+      "legacyAliases": ["CHART-饼图·环形", "CHART-饼图·图例带数值百分比", "CHART-饼图·玫瑰"],
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-CHART-MATRIX",
+      "name": "热力矩阵与行内微图 Sparkline",
+      "category": "02-charts",
+      "scenarios": ["统计类首页", "列表分诊页"],
+      "spec": "02-charts/matrix-sparkline.md",
+      "template": "02-charts/matrix-sparkline.html",
+      "legacyAliases": ["CHART-热力矩阵", "CHART-行内微图"],
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-SANKEY",
+      "name": "极简桑基流转图",
+      "category": "03-topology",
+      "scenarios": ["列表分诊页", "统计类首页"],
+      "spec": "03-topology/sankey-flow.md",
+      "template": "03-topology/sankey-flow.html",
+      "engine": "tools/viz-engine.js#renderSankeySVG",
+      "legacyAliases": [],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-ATTACK-PATH",
+      "name": "详情页精密攻击路径拓扑",
+      "category": "03-topology",
+      "scenarios": ["详情页"],
+      "spec": "03-topology/attack-path.md",
+      "template": "03-topology/attack-path.html",
+      "engine": "tools/viz-engine.js#renderLayeredTopoSVG",
+      "legacyAliases": ["VIZ-08-B", "VIZ-08-E"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-LINK-SEGMENTS",
+      "name": "端到端链路分段态拓扑",
+      "category": "03-topology",
+      "scenarios": ["详情页", "列表分诊页"],
+      "spec": "03-topology/link-segments.md",
+      "template": "03-topology/link-segments.html",
+      "legacyAliases": ["VIZ-08-C"],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    }
+  ]
+}
