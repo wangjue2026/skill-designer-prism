@@ -1,6 +1,6 @@
 # 可视化样式资产库 v2.0（`visual-styles/`）
 
-> **当前状态**：`v2.0 正式版`（2026-11-30 已完成 Phase 2B 统一切换；原 v1 历史测绘过程账已归档至 [`_archive/visual-styles-v1/`](../_archive/visual-styles-v1/README.md)）。
+> **当前状态**：`v2.0 正式版`（2026-11-30 已完成 Phase 2B 统一切换与 Phase 3 图表全家族离线补完，旧 v1 过程稿已彻底清退）。
 > **一句话定位**：不建锁死创新的静态模板牢笼，而是提供 **「底层审美工艺（Foundation） + 高频黄金样板（Catalog） + 精密数学绘图引擎（Engines）」** 的三层解耦体系。
 
 ---
