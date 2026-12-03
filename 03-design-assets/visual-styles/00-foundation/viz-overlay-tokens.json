@@ -14,6 +14,19 @@
     "aiCardBorder": "#DCEBFF",
     "aiCardShadow": "0 4px 18px rgba(28, 110, 255, 0.06)"
   },
+  "detailSpec": {
+    "headerComponent": "IxHead",
+    "freezeTopOverviewScope": ["part2", "part3", "detail-tuning"],
+    "part1AllowHeaderExploration": true,
+    "cardGapPx": 8,
+    "cardRadiusPx": 2,
+    "drawerContainerRule": "open-layout-no-nested-cards",
+    "detailGradients": [
+      { "name": "冰蓝渐白", "from": "#E8F4FF", "to": "#FFFFFF" },
+      { "name": "冰蓝渐青", "from": "#E8F4FF", "to": "#E8FAFF" },
+      { "name": "靛蓝渐紫", "from": "#F0F3FF", "to": "#F8F0FF" }
+    ]
+  },
   "triageTints": {
     "blue": "#EEF4FF",
     "mint": "#ECF9F4",

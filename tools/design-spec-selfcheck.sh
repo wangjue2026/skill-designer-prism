@@ -234,7 +234,7 @@ WF_RESULT=$(node -e '
   const labelRe = /<div class="wf-form-label"[^>]*>([\s\S]*?)<\/div>/g;
   const labels = [];
   while ((m = labelRe.exec(spec)) !== null) labels.push(m[1]);
-  const hasRequired = labels.some(l => /class="req"|#F52727|#D9363E/.test(l) && /\*/.test(l));
+  const hasRequired = labels.some(l => /class="req"|#F52727|#D9363E|#CF171D/.test(l) && /\*/.test(l));
   if (hasRequired) {
     const seen = new Set();
     for (const l of labels) {

@@ -35,7 +35,7 @@ function styleLine(item) {
   return [
     '现代精密 B 端风（v2.0 · 复用 global-styles + 00-foundation）',
     '画布 #F2F5F9 ／ 主卡 #FFFFFF（无硬边框，轻投影 0 2px 10px rgba(15,23,42,0.035)）／ 内嵌浅灰 #F7F9FC',
-    '主色 #1C6EFF ／ 语义色 正常 #12A679 · 告警 #FA721B · 高危 #D9363E ／ 动效 150ms/220ms',
+    '主色 #1C6EFF ／ 语义色 安全 #12A679 · 中低危 #FDAA1D · 中危 #FA721B · 高危 #CF171D · 失陷 #82010E ／ 动效 150ms/220ms',
     '单件代码真源：03-design-assets/visual-styles/01-catalog/' + item.template,
   ].join(' ｜ ');
 }

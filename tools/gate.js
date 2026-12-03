@@ -1595,12 +1595,14 @@ function runSP() {
   if (tabLack.length) bad('SP-W-09', '多视图页面面板缺失或空壳：' + tabLack.join('；') + '（每个 Tab 面板都要有线框内容并挂 wf-pane-label 或 data-wf-pane，缺一个就会在 Demo 里变成空白页）');
   else ok('SP-W-09', '多视图页面面板齐：所有页内 Tab 均有对应线框面板且有实际结构');
 
-  /* SP-W-10 有特征物必有决策域经验（支持 D0x-OVERRIDE / 经验已审视放弃 合法出口） */
+  /* SP-W-10 有特征物必有决策域经验 + 高频结构类 EP 档位↔线框硬校验（支持 D0x-OVERRIDE / 经验已审视放弃 合法出口） */
   const domLack = [];
+  const interactEpsReferenced = new Set();
   noStyle.split(/<h5[^>]*id="page-/).slice(1).forEach((s) => {
     const body = s.split(/<h5[^>]*id="page-/)[0];
     const idM = body.match(/(Page-\d+)/);
     const pid = idM ? idM[1] : '某页';
+    const headingLine = (body.split(/<\/h5>/)[0] || '');
     const i = body.indexOf('<div class="wf-container"');
     const j = body.indexOf('<div class="wf-annotation"', i);
     const wf = i >= 0 ? body.slice(i, j > i ? j : undefined) : '';
@@ -1619,7 +1621,13 @@ function runSP() {
       new RegExp('经验已审视放弃[（(][^）)]*' + c).test(scope)
     );
     const isListPage = /page-(table|dashboard|list)/.test(body);
+    const hasTable = /<table|wf-table/.test(wf);
     const need = [];
+    // 收集本页映射表中引用的动态交互类 EP（D04/D05/D06/D07，排除 OVERRIDE），供 SP-D-02 交互表对账
+    (scope.match(/<tr>[\s\S]*?<\/tr>/g) || []).forEach((tr) => {
+      if (/OVERRIDE|经验已审视放弃/.test(tr)) return;
+      (tr.match(/D0[4567]-EP\d{2}/g) || []).forEach((ep) => interactEpsReferenced.add(ep));
+    });
     // ① 筛选控件 → D-09（至少 2 条，或含 D09-OVERRIDE 显式审视放弃）
     const hasFilter = /wf-datefilter|wf-prosearch|wf-basic-search/.test(wf) || (isListPage && /wf-select/.test(wf));
     if (hasFilter) {
@@ -1627,16 +1635,49 @@ function runSP() {
       const hasOverride = /D09-OVERRIDE|经验已审视放弃[（(][^）)]*D09/.test(scope);
       if (n.size < 2 && !hasOverride) need.push('有筛选控件但本页只有 ' + n.size + ' 条 D09-EPxx（至少 2 条：壳 + 触发/回显/排序，或标注 D09-OVERRIDE）');
     }
-    // ①b 引用了 D09-EP02（非放弃）就必须写档位，且线框结构与档位一致
-    const m02 = scope.match(/D09-EP02[^<]{0,48}/);
-    if (m02 && !/经验已审视放弃|OVERRIDE/.test(m02[0])) {
-      const tier = (m02[0].match(/[①②③④⑤⑥⑦]/) || [''])[0];
+    // ①b 高频结构类 EP 档位 ↔ 线框 DOM 硬校验（治「表里写一套、图里画一套」）
+    // D09-EP02：多条件筛选壳选型
+    const m0902 = scope.match(/D09-EP02[^<]{0,48}/);
+    if (m0902 && !/经验已审视放弃|OVERRIDE/.test(m0902[0])) {
+      const tier = (m0902[0].match(/[①②③④⑤⑥⑦]/) || [''])[0];
       if (!tier) need.push('引用 D09-EP02 但没写档位（①②③…⑦），无法核对线框是否照档位落地');
       else if (/[④⑤]/.test(tier) && !/wf-prosearch/.test(wf)) need.push('声明 D09-EP02 ' + tier + '（复合搜索框）但线框里没有 wf-prosearch');
       else if (/[②③]/.test(tier) && (wf.match(/wf-select/g) || []).length < 2) need.push('声明 D09-EP02 ' + tier + '（行内平铺）但线框平铺下拉不足 2 个');
     }
+    // D02-EP01：主列表 / 台账壳选型（① 左树+表格 / ⑥ 单列卡片流）
+    const m0201 = scope.match(/D02-EP01[^<]{0,48}/);
+    if (m0201 && !/经验已审视放弃|OVERRIDE/.test(m0201[0])) {
+      const tier = (m0201[0].match(/[①②③④⑤⑥]/) || [''])[0];
+      if (tier === '①') {
+        const hasTree = /wf-tree|tree|左树|分组树|分类树|资产组|组织架构|目录树/.test(wf);
+        if (!hasTree || !hasTable) need.push('声明 D02-EP01 ①（左树+高密表格）但线框缺少左树结构或表格');
+      } else if (tier === '⑥' && !/wf-card|card-list/.test(wf)) {
+        need.push('声明 D02-EP01 ⑥（单列卡片流）但线框里没有 wf-card 卡片流结构');
+      }
+    }
+    // D02-EP02：新增 / 编辑容器选型（①③ 弹窗 → wf-modal / ② 抽屉 → wf-drawer；仅在非纯列表页或浮层/表单页校验）
+    const isOverlayOrFormPage = !isListPage || /弹窗|抽屉|新增|编辑|新建|配置/.test(headingLine);
+    const m0202 = scope.match(/D02-EP02[^<]{0,48}/);
+    if (isOverlayOrFormPage && m0202 && !/经验已审视放弃|OVERRIDE/.test(m0202[0])) {
+      const tier = (m0202[0].match(/[①②③④]/) || [''])[0];
+      if (/[①③]/.test(tier) && !/wf-modal/.test(wf)) need.push('声明 D02-EP02 ' + tier + '（居中弹窗）但线框里没有 wf-modal 弹窗容器');
+      else if (tier === '②' && !/wf-drawer/.test(wf)) need.push('声明 D02-EP02 ②（右侧抽屉）但线框里没有 wf-drawer 抽屉容器');
+    }
+    // D03-EP01：台账列表分页（排除 ② 局部滚动 / Top N 小表例外）
+    const m0301 = scope.match(/D03-EP01[^<]{0,60}/);
+    if (hasTable && m0301 && !/经验已审视放弃|OVERRIDE|②|局部滚动|Top\s*N|小表|不挂分页/.test(m0301[0])) {
+      const hasPagination = /wf-pagination|wf-pg-num|共\s*[\d,]+\s*[条项]|每页\s*\d+|前往第/.test(wf);
+      if (!hasPagination) need.push('声明 D03-EP01（台账分页）但线框缺少分页器（wf-pagination 或共 N 条/每页）');
+    }
+    // D10-EP02：批量操作（行内勾选 + 顶部批量栏）
+    const m1002 = scope.match(/D10-EP02[^<]{0,48}/);
+    if (hasTable && m1002 && !/经验已审视放弃|OVERRIDE/.test(m1002[0])) {
+      const hasCheckbox = /type=["']checkbox["']|☐|☑|□|wf-checkbox/.test(wf);
+      const hasBatchBar = /wf-toolbar|已选|批量|wf-btn-disabled|disabled/.test(wf);
+      if (!hasCheckbox || !hasBatchBar) need.push('声明 D10-EP02（行内勾选+顶部批量栏）但线框缺少首列勾选框或顶部批量工具栏');
+    }
     // ② 表格 → D-02 或 D-03
-    if (/<table|wf-table/.test(wf) && !hasDom(['D02', 'D03'])) need.push('有表格但缺 D-02 / D-03（壳选型或密度）');
+    if (hasTable && !hasDom(['D02', 'D03'])) need.push('有表格但缺 D-02 / D-03（壳选型或密度）');
     // ③ 表单录入 → D-07
     if (/wf-form-item|wf-form-title|wf-textarea/.test(wf) && !hasDom(['D07'])) need.push('有表单录入但缺 D-07（控件选型）');
     // ④ 批量 / 导入导出 → D-10（仅扫可见文案，避免误命中 HTML 属性）
@@ -1651,8 +1692,8 @@ function runSP() {
     if (/wf-tabs|wf-pane-label|data-wf-pane=/.test(wf) && !hasDom(['D06', 'D01'])) need.push('有页内 Tab 但缺 D-06 / D-01（层级与动线）');
     if (need.length) domLack.push(pid + '：' + need.join('；'));
   });
-  if (domLack.length) bad('SP-W-10', '有特征物却没有对应决策域经验（= 没学习就自由发挥）：' + domLack.join(' ｜ ') + '（按桥协议 Step 2.5 补扫并写 D0x-EPxx + 档位；经审视认为经验错误/不适用可写 D0x-OVERRIDE + 放弃理由）');
-  else ok('SP-W-10', '每页特征物均有对应决策域经验编号或显式审视放弃（D0x-OVERRIDE）');
+  if (domLack.length) bad('SP-W-10', '特征物缺经验或结构与声明档位不符：' + domLack.join(' ｜ ') + '（按桥协议 Step 2.5 补扫并照档位还原；经审视放弃写 D0x-OVERRIDE + 理由）');
+  else ok('SP-W-10', '每页特征物经验齐备，且高频结构类 EP（D02/D03/D09/D10）档位与线框结构一致');
 
   /* SP-W-11 跨页动线闭合：每页批注写清「进入 / 去向」，提到的页面必须真实存在 */
   const flowLack = [];
@@ -1753,21 +1794,32 @@ function runSP() {
   const miss = NEED.filter((x) => !x[1].test(html)).map((x) => x[2]);
   if (miss.length) bad('SP-D-01', '缺编码契约：' + miss.join('、'));
   else ok('SP-D-01', '六节编码契约齐备');
-  // SP-D-02 机检增强：Part3 交互与动效供给校验（要求结构化交互表覆盖页面 + 动效声明）
+  // SP-D-02 机检增强：Part3 交互与动效供给校验（要求结构化交互表覆盖页面 + 交互类 EP 对账 + 动效声明）
   const spTailIdx = html.search(/交互逻辑与状态机/);
   const spTail = spTailIdx >= 0 ? html.slice(spTailIdx) : '';
-  const hasInteractTable = /<table[^>]*>[\s\S]*?(触发元素|交互动作|系统响应|联动目标)[\s\S]*?<\/table>/i.test(spTail);
+  const interactSecEnd = spTail.search(/数据口径与演示数据集/);
+  const interactSec = interactSecEnd > 0 ? spTail.slice(0, interactSecEnd) : spTail;
+  const hasInteractTable = /<table[^>]*>[\s\S]*?(触发元素|交互动作|系统响应|联动目标)[\s\S]*?<\/table>/i.test(interactSec);
   const pageIdsInSpec = Array.from(new Set((html.match(/id="(page-\d+)"/gi) || []).map((m) => m.match(/page-\d+/i)[0].toUpperCase())));
   const missingPageInInteract = hasInteractTable
-    ? pageIdsInSpec.filter((pid) => !new RegExp(pid.replace('-', '[-_]?'), 'i').test(spTail))
+    ? pageIdsInSpec.filter((pid) => !new RegExp(pid.replace('-', '[-_]?'), 'i').test(interactSec))
+    : [];
+  const missingInteractEps = hasInteractTable
+    ? Array.from(interactEpsReferenced).filter((ep) => !new RegExp(ep, 'i').test(interactSec))
     : [];
   const hasMotionSpec = /(design-motion|motion-dur|动效|transition|translateX|cubic-bezier|\d+ms)/i.test(spTail);
   if (!hasInteractTable) {
     bad('SP-D-02', '① 交互逻辑与状态机缺少结构化交互行为表（<table> 需含触发元素/交互动作/系统响应与联动目标列，供 Part3 Demo 直接还原）');
-  } else if (missingPageInInteract.length) {
-    bad('SP-D-02', '交互行为表漏覆盖页面：' + missingPageInInteract.join('、') + '（每页均须有交互与联动条目）');
+  } else if (missingPageInInteract.length || missingInteractEps.length) {
+    if (missingPageInInteract.length) {
+      bad('SP-D-02', '交互行为表漏覆盖页面：' + missingPageInInteract.join('、') + '（每页均须有交互与联动条目）');
+    }
+    if (missingInteractEps.length) {
+      bad('SP-D-02', '动态交互类经验未承接到 ① 交互逻辑与状态机表：' + missingInteractEps.join('、') + '（静态线框无法还原 D04~D07 动态契约，须在交互行为表中标注对应 D0x-EPxx 的触发与响应，供 Part3 Demo 落地）');
+    }
   } else {
-    ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面`);
+    const epNote = interactEpsReferenced.size ? `，已承接全部 ${interactEpsReferenced.size} 条动态交互经验（D04~D07）` : '';
+    ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面${epNote}`);
   }
   if (!hasMotionSpec) {
     bad('SP-D-03', '③ 组件、Token 与全局样式缺少动效微契约（须引用 design-motion.md 并声明抽屉/弹窗/Tab/Toast 等动效时长与过渡）');

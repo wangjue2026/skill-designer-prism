@@ -31,11 +31,13 @@
 
 | 业务状态 / 风险等级 | 语义深色 (Deep Text / Icon) | 浅色背景 (Light Bg) | 浅色边框 (Border) | 标准组件应用 Class 示例 |
 | :--- | :--- | :--- | :--- | :--- |
-| **正常 / 优 / 运行中 / 低危** | `#12A679` (或 `#52C41A`) | `#F6FFED` (或 `#E6F8F2`) | `#B7EB8F` | `bg-[#F6FFED] text-[#12A679] border-[#B7EB8F]` |
-| **一般 / 关注 / 告警 / 中危** | `#FA721B` (或 `#FA8C16`) | `#FFFBE6` (或 `#FEFCE8`) | `#FFE58F` | `bg-[#FFFBE6] text-[#FA8C16] border-[#FFE58F]` |
-| **差 / 异常 / 阻塞 / 高危 / 阻断** | `#D9363E` (或 `#F52727`) | `#FFF1F0` (或 `#FFF1F2`) | `#FFA39E` | `bg-[#FFF1F0] text-[#D9363E] border-[#FFA39E]` |
-| **信息 / 提示 / 专有节点** | `#0BA7B5` (或 `#0EA5E9`) | `#E0F2FE` | `#BAE6FD` | `bg-[#E0F2FE] text-[#0BA7B5] border-[#BAE6FD]` |
-| **未配置 / 禁用 / 离线 / 占位** | `#64748B` (或 `#8A92A1`) | `#F1F5F9` | `#E2E8F0` | `bg-[#F1F5F9] text-[#64748B] border-[#E2E8F0]` |
+| **正常 / 安全 / 在线 / 低危** | `#12A679` (`turquoise-d10`) | `#F5FFFA` (或 `#E6F8F2`) | `#9BF2CC` | `bg-[#F5FFFA] text-[#12A679] border-[#9BF2CC]` |
+| **警告 / 中低危 / 未接入** | `#FDAA1D` (`brown`) | `#FFFAE8` | `#FFE396` | `bg-[#FFFAE8] text-[#FDAA1D] border-[#FFE396]` |
+| **中危 / 告警 / 关注** | `#FA721B` (`orange`) | `#FFF5E8` | `#FFC996` | `bg-[#FFF5E8] text-[#FA721B] border-[#FFC996]` |
+| **高危 / 错误 / 故障 / 阻断** | `#CF171D` (`red-d10`) | `#FFF7F5` (或 `#FFF1F0`) | `#FFACA3` | `bg-[#FFF7F5] text-[#CF171D] border-[#FFACA3]` |
+| **失陷 / 致命（最高危）** | `#82010E` (`red-d30`) | `#FFF7F5` | `#FF837A` | `bg-[#FFF7F5] text-[#82010E] border-[#FF837A]` |
+| **信息 / 提示 / 专有节点** | `#0BA7B5` (`cyan-d10`) | `#E8FFFC` | `#96FFFA` | `bg-[#E8FFFC] text-[#0BA7B5] border-[#96FFFA]` |
+| **未配置 / 禁用 / 离线 / 占位** | `#6F7785` (`graphite-d10`) | `#F7F9FC` | `#E1E5EB` | `bg-[#F7F9FC] text-[#6F7785] border-[#E1E5EB]` |
 
 ---
 
@@ -83,6 +85,7 @@
 * **`12px` (1.5x)**：`gap-3`, `p-3` —— 卡片内子模块间隔、表格单元格纵向内边距；
 * **`16px` (2x)**：`gap-4`, `p-4` —— **标准卡片默认 padding、多卡片之间的标准网格间距**；
 * **`24px` (3x)**：`gap-6`, `p-6` —— 大模块纵向间隔、页面外层边距、抽屉内边距。
+* **详情页 / 详情抽屉专项覆盖**：同级内容卡片的水平与垂直间距统一为 **`8px`**（优先于通用卡片 `16px` 间距规则；卡片内部及章节间距按内容疏密灵活编排，其他页面不受影响）。
 
 ### 2. 容器高度标准
 * **紧凑型控件 (Compact Control)**：高度统一为 `32px` (`h-8`)；
@@ -93,8 +96,8 @@
 ---
 
 ## 四、 圆角与投影层级 (Radius & Elevation)
-* **`2px` (紧凑控件)**：`rounded-[2px]` —— 按钮、输入框、下拉框、Tab、小 Tag；
-* **`4px` / `6px` (内容容器)**：`rounded-sm` / `rounded-md` —— 内容卡片（Card）、看板容器；
+* **`2px` (紧凑控件 & 详情类内容卡片)**：`rounded-[2px]` —— 按钮、输入框、下拉框、Tab、小 Tag；**以及详情页/详情抽屉的内容卡片与卡片形强调区**（专项覆盖，优先于下方通用卡片圆角）；
+* **`4px` / `6px` (通用内容容器)**：`rounded-sm` / `rounded-md` —— 非详情类页面的内容卡片（Card）、看板容器；
 * **`8px` (顶层浮层)**：`rounded-lg` —— 模态弹窗（Modal）、通知 Toast、右侧抽屉（Drawer）；
 * **`9999px` (全圆角胶囊)**：`rounded-full` —— 状态指示圆点、同环比上升下降胶囊。
 
