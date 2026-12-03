@@ -124,6 +124,37 @@
       "template": "03-topology/link-segments.html",
       "legacyAliases": ["VIZ-08-C"],
       "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-AGG-TOPO",
+      "name": "多关系聚合链路拓扑（多对 1 / 1 对多 / 多对多）",
+      "category": "03-topology",
+      "scenarios": ["详情页", "列表分诊页", "统计类首页"],
+      "spec": "03-topology/aggregated-link-topo.md",
+      "template": "03-topology/aggregated-link-topo.html",
+      "engine": "tools/viz-engine.js#renderAggTopoSVG",
+      "legacyAliases": [],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-TIME-SLICE",
+      "name": "时间切片探针轴（定时探测 / 心跳连通性）",
+      "category": "04-timeline",
+      "scenarios": ["详情页", "列表分诊页"],
+      "spec": "04-timeline/time-slice-bar.md",
+      "template": "04-timeline/time-slice-bar.html",
+      "legacyAliases": [],
+      "states": ["normal", "loading", "empty", "error_degraded"]
+    },
+    {
+      "key": "VIZ2-STATUS-TIMELINE",
+      "name": "定性状态区间时间线（三档状态带）",
+      "category": "04-timeline",
+      "scenarios": ["详情页", "统计类首页"],
+      "spec": "04-timeline/status-band-timeline.md",
+      "template": "04-timeline/status-band-timeline.html",
+      "legacyAliases": [],
+      "states": ["normal", "loading", "empty", "error_degraded"]
     }
   ]
 }

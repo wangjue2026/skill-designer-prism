@@ -1148,13 +1148,13 @@ body { padding: 20px 24px 48px; }
     };
 
     const layers = [
-      { title: '① 初始触发', nodes: [{ id: 'n1', icon: 'mail', iconBg: '#F1F5F9', label: '钓鱼工单邮件', sub: '外部攻击投递', accent: '#64748B', risk: false, path: 'Mail: invoice_2026.zip → 钓鱼附件打开', status: '源头已阻断', statusClass: 'pill-mute' }] },
-      { title: '② 合法进程白利用', nodes: [{ id: 'n2', icon: 'proc', iconBg: '#FFF7E6', label: 'vmtoolsd.exe', sub: '07:04:48 · LOLBins', accent: '#FA721B', risk: false, badge: '白利用', badgeBg: '#FFF7E6', badgeText: '#FA721B', path: 'C:\\Program Files\\VMware\\VMware Tools\\vmtoolsd.exe -n vmusr', status: '受控白进程', statusClass: 'pill-warn' }] },
+      { title: '① 初始触发', nodes: [{ id: 'n1', icon: 'mail', iconBg: '#F1F5F9', label: '钓鱼工单邮件', sub: '外部攻击投递', accent: '#64748B', border: '#DCE3EE', risk: false, path: 'Mail: invoice_2026.zip → 钓鱼附件打开', status: '源头已阻断', statusClass: 'pill-mute' }] },
+      { title: '② 合法进程白利用', nodes: [{ id: 'n2', icon: 'proc', iconBg: '#FFF7E6', label: 'vmtoolsd.exe', sub: '07:04:48 · LOLBins', accent: '#FA721B', border: '#FFD591', risk: false, badge: '白利用', badgeBg: '#FFF7E6', badgeText: '#FA721B', path: 'C:\\Program Files\\VMware\\VMware Tools\\vmtoolsd.exe -n vmusr', status: '受控白进程', statusClass: 'pill-warn' }] },
       { title: '③ 恶意载荷落地', nodes: [
-        { id: 'n3', icon: 'malware', iconBg: '#FFF1F0', label: '65.exe', sub: '银狐木马变种', accent: '#F5654F', risk: true, badge: '恶意', badgeBg: '#FFF1F0', badgeText: '#D9363E', path: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\vmware-Admin\\65.exe', status: '终端已自动隔离', statusClass: 'pill-ok' },
-        { id: 'n4', icon: 'file', iconBg: '#F1F5F9', label: 'ins_setup.0.14.exe', sub: '伴生释放文件', accent: '#64748B', risk: false, path: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ins_setup.0.14.exe', status: '已隔离观察', statusClass: 'pill-mute' }
+        { id: 'n3', icon: 'malware', iconBg: '#FFF1F0', label: '65.exe', sub: '银狐木马变种', accent: '#F5654F', border: '#FFA39E', risk: true, badge: '恶意', badgeBg: '#FFF1F0', badgeText: '#D9363E', path: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\vmware-Admin\\65.exe', status: '终端已自动隔离', statusClass: 'pill-ok' },
+        { id: 'n4', icon: 'file', iconBg: '#F1F5F9', label: 'ins_setup.0.14.exe', sub: '伴生释放文件', accent: '#64748B', border: '#DCE3EE', risk: false, path: 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\ins_setup.0.14.exe', status: '已隔离观察', statusClass: 'pill-mute' }
       ]},
-      { title: '④ 持久化驻留', nodes: [{ id: 'n5', icon: 'reg', iconBg: '#FFF1F0', label: 'PendingFileRename', sub: '07:04:49 · 注册表项', accent: '#F5654F', risk: true, badge: '待清理', badgeBg: '#FFF1F0', badgeText: '#D9363E', path: 'HKLM\\SYSTEM\\ControlSet001\\Control\\Session Manager\\PendingFileRenameOperations', status: '高危残留 · 待处置', statusClass: 'pill-err' }] }
+      { title: '④ 持久化驻留', nodes: [{ id: 'n5', icon: 'reg', iconBg: '#FFF1F0', label: 'PendingFileRename', sub: '07:04:49 · 注册表项', accent: '#F5654F', border: '#FFA39E', risk: true, badge: '待清理', badgeBg: '#FFF1F0', badgeText: '#D9363E', path: 'HKLM\\SYSTEM\\ControlSet001\\Control\\Session Manager\\PendingFileRenameOperations', status: '高危残留 · 待处置', statusClass: 'pill-err' }] }
     ];
     const edges = [
       { from: 'n1', to: 'n2', label: '诱导执行', risk: false },
@@ -1211,8 +1211,7 @@ body { padding: 20px 24px 48px; }
     Object.values(pos).forEach(p => {
       const ix = p.x + 12, iy = p.y + 14;
       svg += `<g class="topo-node${p.id === 'n3' ? ' active' : ''}" data-id="${p.id}">
-        <rect class="node-box" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="6" fill="${p.risk ? '#FFFDFD' : '#FFFFFF'}" stroke="${p.risk ? '#FFD0CE' : '#E5E9F0'}" stroke-width="1" filter="url(#tsh)"/>
-        <rect x="${p.x}" y="${p.y + 11}" width="2.5" height="${p.h - 22}" rx="1.5" fill="${p.accent}"/>
+        <rect class="node-box" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="6" fill="${p.risk ? '#FFFDFD' : '#FFFFFF'}" stroke="${p.border || (p.risk ? '#FFA39E' : '#DCE3EE')}" stroke-width="1" filter="url(#tsh)"/>
         <rect x="${ix}" y="${iy}" width="28" height="28" rx="6" fill="${p.iconBg}"/>
         <g transform="translate(${ix + 4}, ${iy + 4}) scale(0.83)" style="color:${p.accent};">${ICONS[p.icon]}</g>
         <text x="${p.x + 48}" y="${p.y + 24}" font-size="11.5" font-weight="600" fill="#1E232B">${p.label}</text>

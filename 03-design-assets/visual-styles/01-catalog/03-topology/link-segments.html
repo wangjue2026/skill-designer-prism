@@ -189,14 +189,78 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 
 #viz-tooltip {
   position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
-  background: rgba(24, 30, 41, 0.94); color: #F8FAFC; font-size: 12px; padding: 8px 12px;
-  border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 140px;
+  background: #FFFFFF; color: #1E232B; border: 1px solid #E2E8F0; font-size: 12px; padding: 8px 12px;
+  border-radius: 5px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05); min-width: 152px;
   transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
 }
 #viz-tooltip.show { opacity: 1; transform: translateY(0); }
-.tt-title { font-weight: 600; margin-bottom: 4px; color: #fff; }
-.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #CBD5E1; margin-top: 2px; }
-.tt-val { color: #fff; font-family: var(--font-num); font-weight: 600; }
+.tt-title { font-weight: 600; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #EEF1F6; color: #1E232B; }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #6F7785; margin-top: 2px; }
+.tt-val { color: #1E232B; font-family: var(--font-num); font-weight: 600; }
+
+/* 变体切换 Tab 与 变体 B（极简线性单链路） */
+.seg-tabs { display: inline-flex; background: var(--bg-sub); padding: 3px; border-radius: 6px; gap: 2px; }
+.seg-tab {
+  border: none; background: transparent; color: var(--text-muted); font-size: 12px;
+  padding: 4px 11px; border-radius: 4px; cursor: pointer; font-family: inherit;
+  transition: all var(--motion-dur-fast);
+}
+.seg-tab:hover { color: var(--text-primary); }
+.seg-tab.active { background: #FFFFFF; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+
+.linear-track {
+  min-width: 720px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 12px 4px;
+}
+.lin-node {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  flex-shrink: 0; cursor: pointer; user-select: none;
+}
+.lin-circle {
+  width: 52px; height: 52px; border-radius: 50%;
+  background: #FFFFFF; border: 2px solid #CBD5E1; color: #64748B;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform var(--motion-dur-fast) var(--motion-ease-out), box-shadow var(--motion-dur-fast);
+}
+.lin-node.role-blue .lin-circle { border-color: #7DB4FF; color: #1C6EFF; }
+.lin-node.role-ok .lin-circle { border-color: #12A679; color: #12A679; }
+.lin-node.role-mute .lin-circle { border-color: #CBD5E1; color: #64748B; }
+.lin-node:hover .lin-circle { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(15,23,42,.08); }
+.lin-node.active .lin-circle { box-shadow: 0 0 0 4px rgba(28, 110, 255, 0.16); }
+.lin-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+
+.lin-seg {
+  flex: 1; min-width: 140px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 6px 14px 0; cursor: pointer;
+}
+.lin-metric {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 500; white-space: nowrap;
+  padding: 2px 6px; border-radius: 4px;
+  transition: background-color var(--motion-dur-fast);
+}
+.lin-seg:hover .lin-metric { background: rgba(255,255,255,0.85); }
+.lin-seg.active .lin-metric { background: #FFFFFF; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+.lin-seg.is-ok .lin-metric { color: var(--text-secondary); }
+.lin-seg.is-err .lin-metric { color: var(--sem-err-text); }
+.lin-ic {
+  width: 16px; height: 16px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.lin-seg.is-ok .lin-ic { background: #ECF9F4; border: 1px solid #95DE64; color: #12A679; }
+.lin-seg.is-err .lin-ic { background: #FFF1F0; border: 1px solid #FFA39E; color: #D9363E; }
+.lin-line-wrap { width: 100%; display: flex; align-items: center; height: 10px; }
+.lin-line { flex: 1; height: 2px; border-radius: 2px; transition: height var(--motion-dur-fast); }
+.lin-seg.is-ok .lin-line { background: #12A679; }
+.lin-seg.is-err .lin-line { background: #D9363E; }
+.lin-seg:hover .lin-line { height: 3px; }
+.lin-arrow { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.lin-seg.is-ok .lin-arrow { border-left: 8px solid #12A679; }
+.lin-seg.is-err .lin-arrow { border-left: 8px solid #D9363E; }
 </style>
 </head>
 <body data-demo-state="normal">
@@ -220,7 +284,11 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       <div class="sec-title-group">
         <span class="sec-num">08</span>
         <h2 class="sec-title">端到端链路分段态拓扑（VIZ-08-C 新审美重绘）</h2>
-        <span class="sec-tag">适配场景：DEM 卡慢分段定界 / 接入路径质量诊断</span>
+        <span class="sec-tag">适配场景：DEM 卡慢分段定界 / 单一线性访问路径诊断</span>
+      </div>
+      <div class="seg-tabs" id="link-variant-tabs">
+        <button class="seg-tab active" data-variant="linear">变体 A · 极简线性单链路（无分叉单行指标）</button>
+        <button class="seg-tab" data-variant="capsule">变体 B · 双胶囊精细诊断版</button>
       </div>
     </div>
 
@@ -231,7 +299,65 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       </div>
 
       <div class="state-normal">
-        <div class="link-stage">
+        <!-- 变体 A：极简线性单链路（无分叉 · 单行状态图标+复合指标） -->
+        <div class="link-stage" data-variant-pane="linear">
+          <div class="linear-track">
+            <div class="lin-node role-blue" data-info="终端 · 局域网/Wi-Fi 接入正常 · 客户端版本 v4.2">
+              <div class="lin-circle">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              </div>
+              <span class="lin-name">终端</span>
+            </div>
+
+            <div class="lin-seg is-err active" data-lseg="0" data-tip="终端 → 全球加速骨干网|时延:132ms|丢包率:5.1%|抖动:28ms">
+              <div class="lin-metric">
+                <span class="lin-ic"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l6 6M9 3l-6 6"/></svg></span>
+                <span class="num">时延 132ms · 丢包 5.1%</span>
+              </div>
+              <div class="lin-line-wrap"><span class="lin-line"></span><span class="lin-arrow"></span></div>
+            </div>
+
+            <div class="lin-node role-ok" data-info="全球加速骨干网 · 跨境隧道在线 · 当前负载 46%">
+              <div class="lin-circle">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              </div>
+              <span class="lin-name">全球加速骨干网</span>
+            </div>
+
+            <div class="lin-seg is-ok" data-lseg="1" data-tip="全球加速骨干网 → 代理网关|时延:18ms|丢包率:0.0%|抖动:1.4ms">
+              <div class="lin-metric">
+                <span class="lin-ic"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2L5 8.7L9.5 3.5"/></svg></span>
+                <span class="num">时延 18ms · 丢包 0.0%</span>
+              </div>
+              <div class="lin-line-wrap"><span class="lin-line"></span><span class="lin-arrow"></span></div>
+            </div>
+
+            <div class="lin-node role-blue" data-info="代理网关 · 转发延迟 1.6ms · TLS 握手正常">
+              <div class="lin-circle">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 9.5l3 2.5-3 2.5M13 14.5h3"/></svg>
+              </div>
+              <span class="lin-name">代理网关</span>
+            </div>
+
+            <div class="lin-seg is-ok" data-lseg="2" data-tip="代理网关 → OA系统|时延:22ms|丢包率:0.0%|抖动:0.8ms">
+              <div class="lin-metric">
+                <span class="lin-ic"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2L5 8.7L9.5 3.5"/></svg></span>
+                <span class="num">时延 22ms · 丢包 0.0%</span>
+              </div>
+              <div class="lin-line-wrap"><span class="lin-line"></span><span class="lin-arrow"></span></div>
+            </div>
+
+            <div class="lin-node role-mute" data-info="OA系统 · HTTP 200 · 服务端响应健康">
+              <div class="lin-circle">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/></svg>
+              </div>
+              <span class="lin-name">OA系统</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 变体 B：双胶囊精细诊断版（原 VIZ-08-C） -->
+        <div class="link-stage" data-variant-pane="capsule" style="display:none;">
           <div class="link-track">
             <div class="link-node is-ok" data-info="终端 PC-DEV-001 · Wi-Fi 信号良 · CPU 28%">
               <div class="link-node-circle">
@@ -287,7 +413,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 
         <div id="seg-detail" class="seg-detail-bar">
           <div style="font-size:12.5px;color:var(--text-primary);">
-            <b>定界焦点：</b><span class="mono">GW-SZ-01 → PX-02</span> 分段 P95 时延飙升至 <b class="num" style="color:var(--sem-err-text);">180ms</b>（基线 35ms），伴随 <b>3.4%</b> 丢包，建议切换备用 POP 隧道。
+            <b>定界焦点：</b><span class="mono">终端 → 全球加速骨干网</span> 分段时延飙升至 <b class="num" style="color:var(--sem-err-text);">132ms</b>，伴随 <b>5.1%</b> 丢包，疑似终端本地运营商出口拥塞。
           </div>
           <span class="pill pill-err">主瓶颈段</span>
         </div>
@@ -345,6 +471,53 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
     { ok: false, html: '<b>定界焦点：</b><span class="mono">GW-SZ-01 → PX-02</span> 分段 P95 时延飙升至 <b class="num" style="color:var(--sem-err-text);">180ms</b>（基线 35ms），伴随 <b>3.4%</b> 丢包，建议切换备用 POP 隧道。', badge: '<span class="pill pill-err">主瓶颈段</span>' },
     { ok: true, html: '<b>内网直连健康：</b><span class="mono">PX-02 → OA 系统</span> P95 时延 <b class="num" style="color:var(--sem-ok-text);">4ms</b>，应用侧响应稳定。', badge: '<span class="pill pill-ok">健康段</span>' }
   ];
+
+  const linearSegDetails = [
+    { ok: false, html: '<b>定界焦点：</b><span class="mono">终端 → 全球加速骨干网</span> 分段时延飙升至 <b class="num" style="color:var(--sem-err-text);">132ms</b>，伴随 <b>5.1%</b> 丢包，疑似终端本地运营商出口拥塞。', badge: '<span class="pill pill-err">主瓶颈段</span>' },
+    { ok: true,  html: '<b>骨干转发正常：</b><span class="mono">全球加速骨干网 → 代理网关</span> 时延 <b class="num" style="color:var(--sem-ok-text);">18ms</b>，丢包 0.0%，跨境链路稳定。', badge: '<span class="pill pill-ok">健康段</span>' },
+    { ok: true,  html: '<b>内网直连健康：</b><span class="mono">代理网关 → OA系统</span> 时延 <b class="num" style="color:var(--sem-ok-text);">22ms</b>，丢包 0.0%，应用响应稳定。', badge: '<span class="pill pill-ok">健康段</span>' }
+  ];
+
+  document.querySelectorAll('#link-variant-tabs .seg-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.getAttribute('data-variant');
+      document.querySelectorAll('#link-variant-tabs .seg-tab').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('[data-variant-pane]').forEach(p => {
+        p.style.display = p.getAttribute('data-variant-pane') === v ? '' : 'none';
+      });
+      const def = v === 'linear' ? linearSegDetails[0] : segDetails[1];
+      detailEl.className = 'seg-detail-bar' + (def.ok ? ' is-ok' : '');
+      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);">${def.html}</div>${def.badge}`;
+    });
+  });
+
+  document.querySelectorAll('.lin-seg').forEach(seg => {
+    seg.addEventListener('mousemove', e => {
+      const parts = seg.getAttribute('data-tip').split('|');
+      const rows = parts.slice(1).map(p => {
+        const kv = p.split(':');
+        return `<div class="tt-row"><span>${kv[0]}</span><span class="tt-val">${kv[1]}</span></div>`;
+      }).join('');
+      showTT(e, `<div class="tt-title">${parts[0]}</div>${rows}`);
+    });
+    seg.addEventListener('mouseleave', hideTT);
+    seg.addEventListener('click', () => {
+      document.querySelectorAll('.lin-seg.active, .lin-node.active').forEach(el => el.classList.remove('active'));
+      seg.classList.add('active');
+      const d = linearSegDetails[Number(seg.getAttribute('data-lseg'))];
+      detailEl.className = 'seg-detail-bar' + (d.ok ? ' is-ok' : '');
+      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);">${d.html}</div>${d.badge}`;
+    });
+  });
+
+  document.querySelectorAll('.lin-node').forEach(node => {
+    node.addEventListener('click', () => {
+      document.querySelectorAll('.lin-seg.active, .lin-node.active').forEach(el => el.classList.remove('active'));
+      node.classList.add('active');
+      detailEl.className = 'seg-detail-bar is-ok';
+      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);"><b>节点探针：</b>${node.getAttribute('data-info')}</div><span class="pill pill-ok">节点正常</span>`;
+    });
+  });
 
   document.querySelectorAll('.link-seg').forEach(seg => {
     seg.addEventListener('mousemove', e => {

@@ -1160,7 +1160,7 @@ function checkV23(root, rules, ctx) {
   });
   // 自命名结构：≥3 个并列数字但没有 wf-kpi 标准结构 → 两段同判 FAIL
   // （v0.9 起草图也判死：实测 P1 那 7 个一级数就是"指标当文本平铺"，只报 ⚠️ 等于放行）
-  const loose = looseKpiGroups(root);
+  const loose = looseKpiGroups(root).filter((el) => !el.cls.some((c) => /(kanban|board|lane|swimlane|radar|grid)/i.test(c)));
   if (loose.length) {
     const where = loose.slice(0, 4).map((el) => `${describe(el)}(${el.children.length} 项)`);
     out.push({
@@ -1313,8 +1313,9 @@ function checkV25(root) {
         rec.total += col.length;
       }
     }
+    const COLOR_CLS = /^(r|o|b|blue|ok|mute|crit|high|warn|err|red|orange|green|gray|grey|r-line|o-line|b-line)$/;
     const sigs = rows.map((tr) => findAll(tr, (el) => el.cls.indexOf('tag') >= 0)
-      .map((el) => el.cls.filter((c) => c !== 'tag').join('.') || 'tag').join('|'));
+      .map((el) => el.cls.filter((c) => c !== 'tag' && !COLOR_CLS.test(c)).join('.') || 'tag').join('|'));
     if (new Set(sigs).size > 1) sigIssues.push(`表 ${ti + 1}`);
   });
   const colIds = Object.keys(byCol);

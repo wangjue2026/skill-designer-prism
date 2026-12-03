@@ -93,13 +93,12 @@ function renderLayeredTopoSVG(spec) {
   layers.forEach((layer) => {
     (layer.nodes || []).forEach((nd) => {
       const p = pos[nd.id];
-      const accent = nd.accent || (nd.risk ? '#CF171D' : '#1C6EFF');
-      const border = nd.risk ? '#FCA5A5' : '#E2E8F0';
-      const fill = nd.risk ? '#FFFBFB' : '#FFFFFF';
+      const accent = nd.accent || (nd.risk ? '#D9363E' : '#1C6EFF');
+      const border = nd.border || (nd.risk ? '#FFA39E' : '#DCE3EE');
+      const fill = nd.risk ? '#FFFDFD' : '#FFFFFF';
       const goAttr = nd.go ? ` data-go="${esc(nd.go)}" data-act="node-${esc(nd.id)}"` : '';
       parts.push(`<g class="svg-node"${goAttr} data-node="${esc(nd.id)}">`);
-      parts.push(`  <rect x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" width="${p.w}" height="${p.h}" rx="8" fill="${fill}" stroke="${border}" stroke-width="${nd.risk ? 1.5 : 1}" filter="url(#viz-sh)"/>`);
-      parts.push(`  <rect x="${p.x.toFixed(1)}" y="${(p.y + 8).toFixed(1)}" width="4" height="${p.h - 16}" rx="2" fill="${accent}"/>`);
+      parts.push(`  <rect x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" width="${p.w}" height="${p.h}" rx="6" fill="${fill}" stroke="${border}" stroke-width="${nd.risk ? 1.25 : 1}" filter="url(#viz-sh)"/>`);
       parts.push(`  <text x="${(p.x + 14).toFixed(1)}" y="${(p.y + 23).toFixed(1)}" font-size="12" font-weight="600" fill="#1E293B">${esc(nd.label)}</text>`);
       if (nd.sub) {
         parts.push(`  <text x="${(p.x + 14).toFixed(1)}" y="${(p.y + 41).toFixed(1)}" font-size="12" fill="#64748B">${esc(nd.sub)}</text>`);
@@ -209,6 +208,101 @@ function renderWaterfallHTML(spec) {
   </div>`;
 }
 
+/**
+ * 多列聚合链路拓扑 SVG 渲染器（天然支持 多对1 / 1对多 / 多对多 关系）
+ * spec = {
+ *   width?: 1040, rowGap?: 66, cardH?: 48, topPad?: 40, bottomPad?: 28,
+ *   columns: [{ title: '源入口', width?: 180, nodes: [{ id, label, sub?, badge?, status?: 'ok'|'warn'|'err' }] }],
+ *   links: [{ from, to, status?: 'ok'|'warn'|'err', label? }]
+ * }
+ */
+function renderAggTopoSVG(spec) {
+  const cols = spec.columns || [];
+  const W = spec.width || 1040;
+  const rowGap = spec.rowGap || 66;
+  const cardH = spec.cardH || 48;
+  const topPad = spec.topPad || 40;
+  const bottomPad = spec.bottomPad || 28;
+  const padX = 24;
+
+  const maxRows = Math.max(1, ...cols.map((c) => (c.nodes || []).length));
+  const contentH = (maxRows - 1) * rowGap + cardH;
+  const H = topPad + contentH + bottomPad;
+
+  const colWidths = cols.map((c) => c.width || 168);
+  const sumW = colWidths.reduce((a, b) => a + b, 0);
+  const gapX = cols.length > 1 ? Math.max(60, (W - padX * 2 - sumW) / (cols.length - 1)) : 0;
+
+  const pos = {};
+  const colMeta = [];
+  let curX = padX;
+  cols.forEach((col, ci) => {
+    const cw = colWidths[ci];
+    const nodes = col.nodes || [];
+    const colContentH = (Math.max(1, nodes.length) - 1) * rowGap + cardH;
+    const startY = topPad + (contentH - colContentH) / 2;
+    colMeta.push({ x: curX, w: cw, title: col.title || '' });
+    nodes.forEach((n, ni) => {
+      const y = startY + ni * rowGap;
+      pos[n.id] = { x: curX, y, w: cw, h: cardH, cx: curX + cw / 2, cy: y + cardH / 2, node: n };
+    });
+    curX += cw + gapX;
+  });
+
+  const defs = `<defs>
+    <marker id="agg-arr-ok" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#12A679" fill-opacity="0.45"/></marker>
+    <marker id="agg-arr-warn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#FA721B"/></marker>
+    <marker id="agg-arr-err" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#D9363E"/></marker>
+  </defs>`;
+
+  const colTitles = colMeta.map((c) => c.title
+    ? `<text x="${c.x}" y="22" font-size="11" font-weight="600" fill="#6F7785">${esc(c.title)}</text>`
+    : '').join('');
+
+  const linkSvg = (spec.links || []).map((l) => {
+    const a = pos[l.from];
+    const b = pos[l.to];
+    if (!a || !b) return '';
+    const x1 = a.x + a.w;
+    const y1 = a.cy;
+    const x2 = b.x - 4;
+    const y2 = b.cy;
+    const mx = (x1 + x2) / 2;
+    const d = Math.abs(y1 - y2) < 1 ? `M ${x1} ${y1} L ${x2} ${y2}` : `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+    const st = l.status || 'ok';
+    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#12A679');
+    const sw = st === 'err' ? 2.4 : (st === 'warn' ? 1.8 : 1.2);
+    const op = st === 'err' ? 0.96 : (st === 'warn' ? 0.85 : 0.26);
+    const dash = st === 'err' ? ' stroke-dasharray="5 3"' : '';
+    const arr = st === 'err' ? 'url(#agg-arr-err)' : (st === 'warn' ? 'url(#agg-arr-warn)' : 'url(#agg-arr-ok)');
+    return `<g data-link-from="${esc(l.from)}" data-link-to="${esc(l.to)}" data-link-status="${st}">
+      <path d="${d}" fill="none" stroke="transparent" stroke-width="14"/>
+      <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${op}"${dash} marker-end="${arr}"/>
+    </g>`;
+  }).join('\n');
+
+  const nodeSvg = Object.values(pos).map((p) => {
+    const n = p.node;
+    const st = n.status || 'ok';
+    const fill = st === 'err' ? '#FFF1F0' : (st === 'warn' ? '#FFF7E6' : '#FFFFFF');
+    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#DCE3EE');
+    const accent = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#1C6EFF');
+    const badge = n.badge
+      ? `<rect x="${p.w - 44}" y="${p.h - 20}" width="36" height="14" rx="2" fill="${st === 'err' ? '#FFE4E2' : '#E8F4FF'}"/><text x="${p.w - 26}" y="${p.h - 10}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${accent}">${esc(n.badge)}</text>`
+      : '';
+    const dotCy = n.sub ? 16 : p.h / 2;
+    return `<g data-node-id="${esc(n.id)}" transform="translate(${p.x},${p.y})">
+      <rect x="0" y="0" width="${p.w}" height="${p.h}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${st === 'err' ? 1.5 : 1}"/>
+      <circle cx="14" cy="${dotCy}" r="3.5" fill="${st === 'ok' ? '#12A679' : accent}"/>
+      <text x="25" y="${n.sub ? 20 : 28}" font-size="12" font-weight="600" fill="#1E232B">${esc(n.label)}</text>
+      ${n.sub ? `<text x="25" y="36" font-size="10.5" fill="#6F7785">${esc(n.sub)}</text>` : ''}
+      ${badge}
+    </g>`;
+  }).join('\n');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;">${defs}${colTitles}<g>${linkSvg}</g><g>${nodeSvg}</g></svg>`;
+}
+
 if (require.main === module && process.argv.indexOf('--selftest') >= 0) {
   const topo = renderLayeredTopoSVG({
     layers: [
@@ -222,11 +316,19 @@ if (require.main === module && process.argv.indexOf('--selftest') >= 0) {
     flows: [{ from: 'a', to: 'b', value: 80, risk: true }]
   });
   const wf = renderWaterfallHTML({ totalMs: 500, spans: [{ label: 'query_db', startMs: 120, durMs: 340, risk: true }] });
-  if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/<path/.test(sankey) || !/340ms/.test(wf)) {
+  const agg = renderAggTopoSVG({
+    columns: [
+      { title: '源入口', nodes: [{ id: 'g1', label: '华东入口', sub: '1,240人' }, { id: 'g2', label: '海外入口', sub: '680人', status: 'err' }] },
+      { title: '汇聚节点', nodes: [{ id: 'p1', label: '深圳POP', status: 'err' }] },
+      { title: '目标服务', nodes: [{ id: 'a1', label: 'OA系统' }] }
+    ],
+    links: [{ from: 'g1', to: 'p1', status: 'ok' }, { from: 'g2', to: 'p1', status: 'err' }, { from: 'p1', to: 'a1', status: 'ok' }]
+  });
+  if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/<path/.test(sankey) || !/340ms/.test(wf) || !/agg-arr-err/.test(agg)) {
     console.error('❌ viz-engine selftest failed');
     process.exit(1);
   }
-  console.log('✅ viz-engine selftest passed (topo + sankey + waterfall)');
+  console.log('✅ viz-engine selftest passed (topo + sankey + waterfall + aggTopo)');
 }
 
-module.exports = { renderLayeredTopoSVG, renderSankeySVG, renderWaterfallHTML };
+module.exports = { renderLayeredTopoSVG, renderSankeySVG, renderWaterfallHTML, renderAggTopoSVG };

@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-AGG-TOPO · 多关系聚合链路拓扑</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF;
+  --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;
+  --bg-canvas: #F2F5F9;
+  --bg-surface: #FFFFFF;
+  --bg-sub: #F7F9FC;
+  --bg-sub-hover: #EDF2F9;
+  --border-light: #EEF1F6;
+  --border-hairline: #E5E9F0;
+  --text-primary: #1E232B;
+  --text-secondary: #454C59;
+  --text-muted: #6F7785;
+  --text-weak: #94A0B2;
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --motion-dur-fast: 150ms;
+  --motion-dur-base: 220ms;
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
+  color: var(--text-primary); background: var(--bg-canvas); -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.sample-bar {
+  position: sticky; top: 0; z-index: 90;
+  background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-light);
+  padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.state-switcher {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: var(--bg-sub); padding: 3px; border-radius: 6px;
+}
+.state-label { font-size: 11px; color: var(--text-weak); padding: 0 8px; }
+.state-btn {
+  border: none; background: transparent; color: var(--text-muted);
+  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.state-btn:hover { color: var(--text-primary); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+
+.sample-wrap { max-width: 1180px; margin: 22px auto 48px; padding: 0 24px; }
+.card {
+  background: var(--bg-surface); border-radius: 8px; padding: 18px 20px; box-shadow: var(--shadow-card);
+}
+.card-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+.card-title-group { display: flex; align-items: center; gap: 8px; }
+.title-bar { width: 3px; height: 14px; border-radius: 2px; background: var(--color-blue); }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.card-sub { font-size: 12px; color: var(--text-weak); }
+
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg-tabs { display: inline-flex; background: var(--bg-sub); padding: 3px; border-radius: 6px; gap: 2px; }
+.seg-tab {
+  border: none; background: transparent; color: var(--text-muted);
+  font-size: 12px; padding: 4px 11px; border-radius: 4px; cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.seg-tab:hover { color: var(--text-primary); }
+.seg-tab.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.07); }
+
+.filter-toggle {
+  border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary);
+  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.filter-toggle:hover { border-color: var(--color-blue); color: var(--color-blue); }
+.filter-toggle.active { background: var(--sem-err-bg); border-color: #FFA39E; color: var(--sem-err-text); font-weight: 600; }
+
+/* 拓扑画布区 */
+.topo-stage {
+  background: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 50%, #F8FAFC 100%);
+  border-radius: 6px;
+  overflow-x: auto;
+  padding: 6px 0;
+  user-select: none;
+}
+.topo-trans { transition: opacity var(--motion-dur-base) ease; }
+.topo-dim { opacity: 0.15 !important; }
+.topo-node { cursor: pointer; }
+.topo-link { cursor: pointer; }
+
+@keyframes topo-flow-dash {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+.topo-line-flow { animation: topo-flow-dash 1.2s linear infinite; }
+
+/* 底部联动筛选条 */
+.focus-bar {
+  margin-top: 12px;
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.focus-bar.show { display: flex; }
+.focus-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.focus-badge {
+  background: var(--color-blue-l50); color: var(--color-blue);
+  padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 11px;
+}
+.focus-clear {
+  border: none; background: transparent; color: var(--color-blue);
+  font-size: 12px; cursor: pointer; font-weight: 500;
+}
+.focus-clear:hover { text-decoration: underline; }
+
+.legend-foot {
+  margin-top: 10px; display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; color: var(--text-weak); flex-wrap: wrap; gap: 10px;
+}
+.legend-items { display: flex; align-items: center; gap: 14px; }
+.legend-line { display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 5px; }
+
+/* 五态控制 */
+.state-overlay { display: none; padding: 36px 16px; text-align: center; background: var(--bg-sub); border-radius: 6px; }
+body[data-demo-state="loading"] .state-normal { display: none; }
+body[data-demo-state="loading"] .state-loading { display: block; }
+body[data-demo-state="empty"] .state-normal { display: none; }
+body[data-demo-state="empty"] .state-empty { display: block; }
+body[data-demo-state="error"] .state-normal { display: none; }
+body[data-demo-state="error"] .state-error { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+.skel-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; padding: 10px 16px; }
+.skel-col { display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.skel-box {
+  height: 46px; border-radius: 5px;
+  background: linear-gradient(90deg, #E8EDF4 25%, #F4F7FB 50%, #E8EDF4 75%);
+  background-size: 200% 100%; animation: skel 1.4s infinite linear;
+}
+@keyframes skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.btn-ghost { border: 1px solid var(--border-hairline); background: #fff; color: var(--text-primary); padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none;
+  background: #FFFFFF; color: #1E232B;
+  border: 1px solid #E2E8F0;
+  padding: 9px 12px; border-radius: 5px; font-size: 11px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05);
+  opacity: 0; transition: opacity 100ms;
+  min-width: 204px;
+}
+#viz-tooltip.show { opacity: 1; }
+.tt-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid #EEF1F6; font-weight: 600; color: #1E232B; }
+.tt-row { display: flex; justify-content: space-between; gap: 12px; color: #6F7785; line-height: 1.65; }
+.tt-row b { color: #1E232B; }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span class="mono" style="font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-AGG-TOPO</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">多关系聚合链路拓扑</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="状态演练">
+    <span class="state-label">状态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-AGG-TOPO">
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title-group">
+        <span class="title-bar"></span>
+        <span class="card-title">全网访问链路聚合拓扑</span>
+        <span class="card-sub">支持 N:1 汇聚 / 1:N 扇出 / M:N 网状 · 点击节点或连线聚焦整条通路</span>
+      </div>
+      <div class="toolbar">
+        <div class="seg-tabs" id="topo-mode-tabs">
+          <button class="seg-tab active" data-mode="n21">多对 1（汇聚型）</button>
+          <button class="seg-tab" data-mode="12n">1 对多（扇出型）</button>
+          <button class="seg-tab" data-mode="m2n">多对多（网状分层）</button>
+        </div>
+        <button class="filter-toggle" id="btn-only-err">仅看异常链路</button>
+      </div>
+    </div>
+
+    <div class="state-normal">
+      <div class="topo-stage" id="topo-stage"></div>
+
+      <div class="focus-bar" id="focus-bar">
+        <div class="focus-left">
+          <span class="focus-badge">通路聚焦</span>
+          <span id="focus-text" style="color:var(--text-primary);font-weight:500;"></span>
+        </div>
+        <button class="focus-clear" id="btn-clear-focus">清除聚焦并恢复全景</button>
+      </div>
+
+      <div class="legend-foot">
+        <div class="legend-items">
+          <span><span class="legend-line" style="background:#12A679;opacity:0.45;"></span>正常链路（退底降噪）</span>
+          <span><span class="legend-line" style="background:#FA721B;"></span>抖动链路</span>
+          <span><span class="legend-line" style="border-top:2px dashed #D9363E;height:0;"></span>异常链路（动态高亮）</span>
+        </div>
+        <span>点击画布空白处或“清除聚焦”可复位视图</span>
+      </div>
+    </div>
+
+    <div class="state-overlay state-loading">
+      <div class="skel-cols">
+        <div class="skel-col"><div class="skel-box"></div><div class="skel-box"></div><div class="skel-box"></div></div>
+        <div class="skel-col"><div class="skel-box"></div><div class="skel-box"></div></div>
+        <div class="skel-col"><div class="skel-box"></div></div>
+        <div class="skel-col"><div class="skel-box"></div></div>
+      </div>
+    </div>
+    <div class="state-overlay state-empty">
+      <div style="font-size:12px;color:var(--text-muted);">当前时间窗口及筛选条件下暂无聚合访问链路</div>
+    </div>
+    <div class="state-overlay state-error">
+      <span class="pill-warn">拓扑聚合计算超时，请稍后重试</span>
+      <button class="btn-ghost" onclick="setGlobalState('normal')">重新加载</button>
+    </div>
+  </div>
+</div>
+
+<div id="viz-tooltip"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  window.setGlobalState = function (st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-set-state') === st);
+    });
+  };
+  document.querySelectorAll('.state-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setGlobalState(btn.getAttribute('data-set-state')); });
+  });
+
+  /* 三种泛化拓扑场景数据集（脱敏） */
+  var PRESETS = {
+    n21: {
+      columns: [
+        {
+          title: '访问来源地区（Top 5）', width: 196,
+          nodes: [
+            { id: 'g_sh', label: '中国 · 上海', sub: '1,734人 · 1分支', badge: '27.5%', status: 'ok' },
+            { id: 'g_tyo', label: '海外 · 东京', sub: '999人 · 1分支', badge: '15.8%', status: 'err' },
+            { id: 'g_cd', label: '中国 · 成都', sub: '580人 · 1分支', badge: '7.2%', status: 'err' },
+            { id: 'g_bj', label: '中国 · 北京', sub: '850人 · 1分支', badge: '12.4%', status: 'ok' },
+            { id: 'g_gz', label: '中国 · 广州', sub: '720人 · 1分支', badge: '9.8%', status: 'ok' }
+          ],
+          extraNodes: [
+            { id: 'g_hz', label: '中国 · 杭州', sub: '650人 · 1分支', badge: '8.5%', status: 'ok' },
+            { id: 'g_wh', label: '中国 · 武汉', sub: '520人 · 1分支', badge: '6.5%', status: 'ok' }
+          ]
+        },
+        {
+          title: '接入 POP 节点', width: 128,
+          nodes: [
+            { id: 'p_sh', label: '上海 POP', sub: '华东主节点', status: 'ok' },
+            { id: 'p_sz', label: '深圳 POP', sub: '专线丢包告警', status: 'err' },
+            { id: 'p_bj', label: '北京 POP', sub: '华北主节点', status: 'ok' },
+            { id: 'p_gz', label: '广州 POP', sub: '华南备节点', status: 'ok' }
+          ]
+        },
+        {
+          title: '汇聚连接器', width: 176,
+          nodes: [
+            { id: 'c_hq', label: '总部 01 连接器', sub: '10.23.22.23 · 100%连通', status: 'ok' }
+          ]
+        },
+        {
+          title: '目标业务应用', width: 158,
+          nodes: [
+            { id: 'a_oa', label: 'OA 协同办公', sub: 'oa.corp.internal', status: 'ok' }
+          ]
+        }
+      ],
+      links: [
+        { from: 'g_sh', to: 'p_sh', status: 'ok',  users: '1,734人', loss: '0.0%', ttfb: '18ms' },
+        { from: 'g_sh', to: 'p_sz', status: 'err', users: '412人',   loss: '5.2%', ttfb: '142ms' },
+        { from: 'g_tyo', to: 'p_sz', status: 'err', users: '999人',  loss: '4.8%', ttfb: '168ms' },
+        { from: 'g_cd', to: 'p_sz', status: 'err', users: '580人',   loss: '6.1%', ttfb: '156ms' },
+        { from: 'g_bj', to: 'p_bj', status: 'ok',  users: '850人',   loss: '0.0%', ttfb: '14ms' },
+        { from: 'g_gz', to: 'p_gz', status: 'ok',  users: '720人',   loss: '0.0%', ttfb: '15ms' },
+        { from: 'g_hz', to: 'p_sh', status: 'ok',  users: '650人',   loss: '0.0%', ttfb: '16ms' },
+        { from: 'g_wh', to: 'p_gz', status: 'ok',  users: '520人',   loss: '0.0%', ttfb: '22ms' },
+        { from: 'p_sh', to: 'c_hq', status: 'ok',  users: '2,384人', loss: '0.0%', ttfb: '19ms' },
+        { from: 'p_sz', to: 'c_hq', status: 'err', users: '1,991人', loss: '5.0%', ttfb: '165ms' },
+        { from: 'p_bj', to: 'c_hq', status: 'ok',  users: '850人',   loss: '0.0%', ttfb: '22ms' },
+        { from: 'p_gz', to: 'c_hq', status: 'ok',  users: '1,240人', loss: '0.0%', ttfb: '20ms' },
+        { from: 'c_hq', to: 'a_oa', status: 'ok',  users: '6,465人', loss: '0.0%', ttfb: '12ms' }
+      ]
+    },
+    '12n': {
+      columns: [
+        {
+          title: '单源分支 / 用户', width: 186,
+          nodes: [
+            { id: 'b_mnl', label: '马尼拉办事处', sub: '142人 · 海外分支', status: 'warn' }
+          ]
+        },
+        {
+          title: '中转网关 / POP', width: 158,
+          nodes: [
+            { id: 'p_hk', label: '香港 POP 网关', sub: '跨境专线拥塞', status: 'err' },
+            { id: 'p_sg', label: '新加坡 POP 网关', sub: '运行正常', status: 'ok' }
+          ]
+        },
+        {
+          title: '访问目标应用（1 对多）', width: 196,
+          nodes: [
+            { id: 'app_erp', label: '核心 ERP 系统', sub: 'erp.corp.internal', badge: '慢', status: 'err' },
+            { id: 'app_git', label: '研发代码仓库', sub: 'git.corp.internal', badge: '慢', status: 'err' },
+            { id: 'app_oa',  label: 'OA 审批门户', sub: 'oa.corp.internal', status: 'ok' },
+            { id: 'app_bi',  label: '经营分析 BI', sub: 'bi.corp.internal', status: 'ok' },
+            { id: 'app_im',  label: '企业即时通讯', sub: 'im.corp.internal', status: 'ok' }
+          ]
+        }
+      ],
+      links: [
+        { from: 'b_mnl', to: 'p_hk', status: 'err', users: '96人', loss: '4.4%', ttfb: '178ms' },
+        { from: 'b_mnl', to: 'p_sg', status: 'ok',  users: '46人', loss: '0.0%', ttfb: '26ms' },
+        { from: 'p_hk', to: 'app_erp', status: 'err', users: '54人', loss: '5.1%', ttfb: '214ms' },
+        { from: 'p_hk', to: 'app_git', status: 'err', users: '42人', loss: '3.9%', ttfb: '190ms' },
+        { from: 'p_hk', to: 'app_oa',  status: 'warn', users: '38人', loss: '1.1%', ttfb: '88ms' },
+        { from: 'p_sg', to: 'app_bi',  status: 'ok', users: '28人', loss: '0.0%', ttfb: '31ms' },
+        { from: 'p_sg', to: 'app_im',  status: 'ok', users: '46人', loss: '0.0%', ttfb: '22ms' }
+      ]
+    },
+    m2n: {
+      columns: [
+        {
+          title: '业务源部门', width: 176,
+          nodes: [
+            { id: 'd_rd',  label: '研发中心', sub: '820 终端', status: 'ok' },
+            { id: 'd_fin', label: '财务共享中心', sub: '190 终端', status: 'err' },
+            { id: 'd_ops', label: '全球运维部', sub: '260 终端', status: 'ok' }
+          ]
+        },
+        {
+          title: '零信任代理层', width: 162,
+          nodes: [
+            { id: 'z_east', label: '华东代理集群', sub: '负载 42%', status: 'ok' },
+            { id: 'z_south', label: '华南代理集群', sub: '证书握手超时', status: 'err' },
+            { id: 'z_north', label: '华北代理集群', sub: '负载 35%', status: 'ok' }
+          ]
+        },
+        {
+          title: '核心服务集群（多对多）', width: 186,
+          nodes: [
+            { id: 's_db',  label: '核心账务库集群', sub: 'db-fin-01', status: 'err' },
+            { id: 's_ci',  label: 'CI/CD 构建平台', sub: 'ci-prod-02', status: 'ok' },
+            { id: 's_api', label: '开放 API 网关', sub: 'api-gw-01', status: 'ok' },
+            { id: 's_log', label: '审计日志中心', sub: 'siem-log-03', status: 'ok' }
+          ]
+        }
+      ],
+      links: [
+        { from: 'd_rd',  to: 'z_east',  status: 'ok',  users: '540终端', loss: '0.0%', ttfb: '16ms' },
+        { from: 'd_rd',  to: 'z_north', status: 'ok',  users: '280终端', loss: '0.0%', ttfb: '20ms' },
+        { from: 'd_fin', to: 'z_south', status: 'err', users: '190终端', loss: '4.2%', ttfb: '240ms' },
+        { from: 'd_ops', to: 'z_east',  status: 'ok',  users: '150终端', loss: '0.0%', ttfb: '15ms' },
+        { from: 'd_ops', to: 'z_south', status: 'warn', users: '110终端', loss: '1.3%', ttfb: '82ms' },
+        { from: 'z_east',  to: 's_ci',  status: 'ok',  users: '510终端', loss: '0.0%', ttfb: '19ms' },
+        { from: 'z_east',  to: 's_api', status: 'ok',  users: '340终端', loss: '0.0%', ttfb: '14ms' },
+        { from: 'z_south', to: 's_db',  status: 'err', users: '190终端', loss: '4.8%', ttfb: '268ms' },
+        { from: 'z_south', to: 's_log', status: 'ok',  users: '110终端', loss: '0.0%', ttfb: '24ms' },
+        { from: 'z_north', to: 's_api', status: 'ok',  users: '220终端', loss: '0.0%', ttfb: '18ms' },
+        { from: 'z_north', to: 's_log', status: 'ok',  users: '140终端', loss: '0.0%', ttfb: '21ms' }
+      ]
+    }
+  };
+
+  var currentMode = 'n21';
+  var onlyErr = false;
+  var expandedCol0 = false;
+  var focused = null; // { type: 'node'|'link', id, activeNodes: Set, activeLinks: Set, desc }
+
+  var stageEl = document.getElementById('topo-stage');
+  var focusBar = document.getElementById('focus-bar');
+  var focusText = document.getElementById('focus-text');
+  var ttEl = document.getElementById('viz-tooltip');
+
+  function showTT(evt, link, nameMap) {
+    var stLabel = link.status === 'err' ? '异常体验' : (link.status === 'warn' ? '体验抖动' : '正常体验');
+    var stColor = link.status === 'err' ? '#D9363E' : (link.status === 'warn' ? '#FA721B' : '#12A679');
+    var stBg = link.status === 'err' ? '#FFF1F0' : (link.status === 'warn' ? '#FFF7E6' : '#ECF9F4');
+    ttEl.innerHTML =
+      '<div class="tt-hd"><span>' + nameMap[link.from] + ' → ' + nameMap[link.to] + '</span><span style="color:' + stColor + ';background:' + stBg + ';padding:1px 6px;border-radius:3px;font-size:10px;">' + stLabel + '</span></div>' +
+      '<div class="tt-row"><span>承载流量</span><b class="num">' + link.users + '</b></div>' +
+      '<div class="tt-row"><span>丢包 / TTFB</span><b class="num" style="color:' + stColor + ';">' + link.loss + ' · ' + link.ttfb + '</b></div>';
+    ttEl.classList.add('show');
+    var pad = 12, x = evt.clientX + pad, y = evt.clientY - 76;
+    var r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 10) x = evt.clientX - r.width - pad;
+    if (y < 10) y = evt.clientY + pad;
+    ttEl.style.left = x + 'px';
+    ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  function computeConnected(startId, links) {
+    var activeNodes = new Set([startId]);
+    var activeLinks = new Set();
+    var changed = true;
+    /* 向前 + 向后追踪完整通路 */
+    var up = new Set([startId]), down = new Set([startId]);
+    while (changed) {
+      changed = false;
+      links.forEach(function (l) {
+        var key = l.from + '->' + l.to;
+        if (down.has(l.from) && !down.has(l.to)) { down.add(l.to); activeNodes.add(l.to); activeLinks.add(key); changed = true; }
+        else if (down.has(l.from) && down.has(l.to)) { activeLinks.add(key); }
+        if (up.has(l.to) && !up.has(l.from)) { up.add(l.from); activeNodes.add(l.from); activeLinks.add(key); changed = true; }
+        else if (up.has(l.to) && up.has(l.from)) { activeLinks.add(key); }
+      });
+    }
+    return { activeNodes: activeNodes, activeLinks: activeLinks };
+  }
+
+  function render() {
+    var preset = PRESETS[currentMode];
+    var cols = preset.columns.map(function (c, idx) {
+      var list = c.nodes.slice();
+      if (idx === 0 && c.extraNodes && expandedCol0) list = list.concat(c.extraNodes);
+      return { title: c.title, width: c.width, nodes: list, hasExtra: idx === 0 && !!(c.extraNodes && c.extraNodes.length) };
+    });
+
+    var nodeIds = new Set();
+    var nameMap = {};
+    cols.forEach(function (c) {
+      c.nodes.forEach(function (n) { nodeIds.add(n.id); nameMap[n.id] = n.label; });
+    });
+
+    var links = preset.links.filter(function (l) {
+      if (!nodeIds.has(l.from) || !nodeIds.has(l.to)) return false;
+      if (onlyErr && l.status === 'ok') return false;
+      return true;
+    });
+
+    var W = 1040, rowGap = 64, cardH = 48, topPad = 42, bottomPad = 44, padX = 24;
+    var maxRows = Math.max.apply(null, cols.map(function (c) { return Math.max(1, c.nodes.length); }));
+    var contentH = (maxRows - 1) * rowGap + cardH;
+    var H = topPad + contentH + bottomPad;
+
+    var sumW = cols.reduce(function (acc, c) { return acc + c.width; }, 0);
+    var gapX = cols.length > 1 ? Math.max(64, (W - padX * 2 - sumW) / (cols.length - 1)) : 0;
+
+    var pos = {};
+    var curX = padX;
+    var titlesSvg = '';
+    var expandBtnSvg = '';
+
+    cols.forEach(function (col) {
+      var colH = (Math.max(1, col.nodes.length) - 1) * rowGap + cardH;
+      var startY = topPad + (contentH - colH) / 2;
+      titlesSvg += '<text x="' + curX + '" y="22" font-size="11.5" font-weight="600" fill="#6F7785">' + col.title + '</text>';
+      col.nodes.forEach(function (n, ni) {
+        var y = startY + ni * rowGap;
+        pos[n.id] = { x: curX, y: y, w: col.width, h: cardH, cy: y + cardH / 2, node: n };
+      });
+      if (col.hasExtra) {
+        var btnY = startY + col.nodes.length * rowGap - 6;
+        if (btnY + 26 > H - 8) H = btnY + 34;
+        expandBtnSvg = '<g id="btn-expand-col0" style="cursor:pointer;" transform="translate(' + curX + ',' + btnY + ')">' +
+          '<rect x="0" y="0" width="' + col.width + '" height="26" rx="4" fill="#F1F5F9" stroke="#CBD5E1" stroke-dasharray="4 3" stroke-width="1"/>' +
+          '<text x="' + (col.width / 2) + '" y="17" text-anchor="middle" font-size="11" fill="#454C59">' + (expandedCol0 ? '▴ 收起更多' : '▾ 加载更多（+2）') + '</text></g>';
+      }
+      curX += col.width + gapX;
+    });
+
+    var linksSvg = links.map(function (l, i) {
+      var a = pos[l.from], b = pos[l.to];
+      var x1 = a.x + a.w, y1 = a.cy, x2 = b.x - 4, y2 = b.cy;
+      var mx = (x1 + x2) / 2;
+      var d = Math.abs(y1 - y2) < 1 ? ('M ' + x1 + ' ' + y1 + ' L ' + x2 + ' ' + y2) : ('M ' + x1 + ' ' + y1 + ' C ' + mx + ' ' + y1 + ', ' + mx + ' ' + y2 + ', ' + x2 + ' ' + y2);
+      var key = l.from + '->' + l.to;
+      var isDim = focused && !focused.activeLinks.has(key);
+      var isAct = focused && focused.activeLinks.has(key);
+      var stroke = l.status === 'err' ? '#D9363E' : (l.status === 'warn' ? '#FA721B' : '#12A679');
+      var sw = l.status === 'err' ? (isAct ? 3.2 : 2.4) : (isAct ? 2.2 : 1.2);
+      var op = l.status === 'err' ? 0.96 : (l.status === 'warn' ? 0.85 : (isAct ? 0.88 : 0.24));
+      var dash = l.status === 'err' ? ' stroke-dasharray="5 3"' : '';
+      var clsFlow = l.status === 'err' ? ' class="topo-line-flow"' : '';
+      var arr = l.status === 'err' ? 'url(#arr-err)' : (l.status === 'warn' ? 'url(#arr-warn)' : 'url(#arr-ok)');
+      return '<g class="topo-link topo-trans' + (isDim ? ' topo-dim' : '') + '" data-link-idx="' + i + '">' +
+        '<path d="' + d + '" fill="none" stroke="transparent" stroke-width="16"/>' +
+        '<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-opacity="' + op + '"' + dash + clsFlow + ' marker-end="' + arr + '"/>' +
+        '</g>';
+    }).join('');
+
+    var nodesSvg = Object.keys(pos).map(function (id) {
+      var p = pos[id], n = p.node;
+      var isDim = focused && !focused.activeNodes.has(id);
+      var isSel = focused && focused.type === 'node' && focused.id === id;
+      var fill = n.status === 'err' ? '#FFF1F0' : (n.status === 'warn' ? '#FFF7E6' : '#FFFFFF');
+      var stroke = isSel ? '#1C6EFF' : (n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#DCE3EE'));
+      var sw = isSel ? 2 : (n.status === 'err' ? 1.5 : 1);
+      var dot = n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#12A679');
+      var badge = n.badge
+        ? '<rect x="' + (p.w - 44) + '" y="26" width="36" height="15" rx="2" fill="' + (n.status === 'err' ? '#FFE4E2' : '#E8F4FF') + '"/>' +
+          '<text x="' + (p.w - 26) + '" y="37" text-anchor="middle" font-size="9.5" font-weight="600" fill="' + (n.status === 'err' ? '#D9363E' : '#1C6EFF') + '">' + n.badge + '</text>'
+        : '';
+      return '<g class="topo-node topo-trans' + (isDim ? ' topo-dim' : '') + '" data-node-id="' + id + '" transform="translate(' + p.x + ',' + p.y + ')">' +
+        '<rect x="0" y="0" width="' + p.w + '" height="' + p.h + '" rx="5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>' +
+        '<circle cx="14" cy="16" r="3.5" fill="' + dot + '"/>' +
+        '<text x="25" y="20" font-size="12" font-weight="600" fill="#1E232B">' + n.label + '</text>' +
+        '<text x="25" y="36" font-size="10.5" fill="#6F7785">' + n.sub + '</text>' +
+        badge + '</g>';
+    }).join('');
+
+    stageEl.innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;min-width:860px;height:' + H + 'px;display:block;" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' +
+        '<marker id="arr-ok" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#12A679" fill-opacity="0.45"/></marker>' +
+        '<marker id="arr-warn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#FA721B"/></marker>' +
+        '<marker id="arr-err" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#D9363E"/></marker>' +
+      '</defs>' +
+      titlesSvg + '<g>' + linksSvg + '</g><g>' + nodesSvg + '</g>' + expandBtnSvg + '</svg>';
+
+    /* 绑定事件 */
+    stageEl.querySelectorAll('.topo-link').forEach(function (el) {
+      var l = links[Number(el.getAttribute('data-link-idx'))];
+      el.addEventListener('mousemove', function (e) { showTT(e, l, nameMap); });
+      el.addEventListener('mouseleave', hideTT);
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var key = l.from + '->' + l.to;
+        if (focused && focused.type === 'link' && focused.id === key) {
+          focused = null;
+        } else {
+          focused = {
+            type: 'link', id: key,
+            activeNodes: new Set([l.from, l.to]),
+            activeLinks: new Set([key]),
+            desc: '已联动筛选链路：【' + nameMap[l.from] + ' → ' + nameMap[l.to] + '】（承载 ' + l.users + ' · 丢包 ' + l.loss + ' · TTFB ' + l.ttfb + '）'
+          };
+        }
+        syncFocusBar();
+        render();
+      });
+    });
+
+    stageEl.querySelectorAll('.topo-node').forEach(function (el) {
+      var id = el.getAttribute('data-node-id');
+      el.addEventListener('click', function (e) {
+        e.stopPropagation();
+        if (focused && focused.type === 'node' && focused.id === id) {
+          focused = null;
+        } else {
+          var conn = computeConnected(id, links);
+          focused = {
+            type: 'node', id: id,
+            activeNodes: conn.activeNodes,
+            activeLinks: conn.activeLinks,
+            desc: '已聚焦节点：【' + nameMap[id] + '】关联的 ' + conn.activeLinks.size + ' 条上下游链路，已自动同步过滤下方明细列表'
+          };
+        }
+        syncFocusBar();
+        render();
+      });
+    });
+
+    var expBtn = document.getElementById('btn-expand-col0');
+    if (expBtn) {
+      expBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        expandedCol0 = !expandedCol0;
+        render();
+      });
+    }
+  }
+
+  function syncFocusBar() {
+    if (focused) {
+      focusText.textContent = focused.desc;
+      focusBar.classList.add('show');
+    } else {
+      focusBar.classList.remove('show');
+    }
+  }
+
+  stageEl.addEventListener('click', function () {
+    if (focused) { focused = null; syncFocusBar(); render(); }
+  });
+  document.getElementById('btn-clear-focus').addEventListener('click', function () {
+    focused = null; syncFocusBar(); render();
+  });
+
+  document.querySelectorAll('#topo-mode-tabs .seg-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#topo-mode-tabs .seg-tab').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      currentMode = btn.getAttribute('data-mode');
+      focused = null;
+      expandedCol0 = false;
+      syncFocusBar();
+      render();
+    });
+  });
+
+  document.getElementById('btn-only-err').addEventListener('click', function (e) {
+    onlyErr = !onlyErr;
+    e.currentTarget.classList.toggle('active', onlyErr);
+    focused = null;
+    syncFocusBar();
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

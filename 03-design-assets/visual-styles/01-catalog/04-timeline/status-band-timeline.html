@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-STATUS-TIMELINE · 定性状态区间时间线</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF;
+  --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;
+  --bg-canvas: #F2F5F9;
+  --bg-surface: #FFFFFF;
+  --bg-sub: #F7F9FC;
+  --bg-sub-hover: #EDF2F9;
+  --border-light: #EEF1F6;
+  --border-hairline: #E5E9F0;
+  --text-primary: #1E232B;
+  --text-secondary: #454C59;
+  --text-muted: #6F7785;
+  --text-weak: #94A0B2;
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --motion-dur-fast: 150ms;
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
+  color: var(--text-primary); background: var(--bg-canvas); -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.sample-bar {
+  position: sticky; top: 0; z-index: 90;
+  background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-light);
+  padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.state-switcher {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: var(--bg-sub); padding: 3px; border-radius: 6px;
+}
+.state-label { font-size: 11px; color: var(--text-weak); padding: 0 8px; }
+.state-btn {
+  border: none; background: transparent; color: var(--text-muted);
+  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.state-btn:hover { color: var(--text-primary); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+
+.sample-wrap { max-width: 1160px; margin: 22px auto 48px; padding: 0 24px; }
+.card {
+  background: var(--bg-surface); border-radius: 8px; padding: 18px 20px; box-shadow: var(--shadow-card);
+}
+.card-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+.card-title-group { display: flex; align-items: center; gap: 8px; }
+.title-bar { width: 3px; height: 14px; border-radius: 2px; background: var(--color-blue); }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.card-sub { font-size: 12px; color: var(--text-weak); }
+.hd-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.legend { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--text-muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.legend-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+.mode-tabs { display: inline-flex; background: var(--bg-sub); padding: 2px; border-radius: 5px; }
+.mode-tab {
+  border: none; background: transparent; font-size: 11px; color: var(--text-muted);
+  padding: 3px 9px; border-radius: 4px; cursor: pointer; transition: all var(--motion-dur-fast);
+}
+.mode-tab.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+
+/* 三区定性图画布 */
+.band-stage {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 14px 14px 10px;
+}
+.band-canvas {
+  position: relative;
+  width: 100%;
+  height: 148px;
+  user-select: none;
+}
+.band-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+.y-axis-labels {
+  position: absolute; left: 4px; top: 8px; height: 108px; width: 36px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  pointer-events: none; font-size: 11px; font-weight: 500; color: var(--text-muted);
+}
+.y-axis-labels > div { height: 36px; display: flex; align-items: center; justify-content: center; }
+
+.x-axis-labels {
+  position: absolute; left: 48px; right: 20px; top: 124px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; color: var(--text-muted); pointer-events: none;
+}
+
+/* 垂直选中标尺 */
+.ruler-line {
+  position: absolute; top: 4px; height: 112px; transform: translateX(-50%);
+  pointer-events: none; z-index: 10; display: flex; flex-direction: column; align-items: center;
+  transition: left var(--motion-dur-fast) ease-out;
+}
+.ruler-tri {
+  width: 0; height: 0;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-top: 5px solid var(--ruler-color, #D9363E);
+}
+.ruler-dash {
+  flex: 1; width: 0; border-right: 1.5px dashed var(--ruler-color, #D9363E);
+}
+
+/* 交互散点层 */
+.pt-hit {
+  position: absolute; width: 18px; height: 18px;
+  transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 20;
+}
+.pt-dot {
+  border-radius: 50%; border: 1.5px solid #FFFFFF;
+  transition: transform var(--motion-dur-fast), box-shadow var(--motion-dur-fast);
+}
+.pt-hit.st-ok .pt-dot   { width: 6px; height: 6px; background: #12A679; opacity: 0.78; }
+.pt-hit.st-warn .pt-dot { width: 7px; height: 7px; background: #FA721B; opacity: 0.9; }
+.pt-hit.st-err .pt-dot  { width: 9px; height: 9px; background: #D9363E; box-shadow: 0 0 0 3px rgba(217,54,62,0.18); }
+.pt-hit:hover .pt-dot   { transform: scale(1.45); opacity: 1; }
+.pt-hit.selected .pt-dot {
+  width: 11px; height: 11px; opacity: 1;
+  box-shadow: 0 0 0 3px rgba(217,54,62,0.24);
+}
+.pt-hit.selected.st-ok .pt-dot { box-shadow: 0 0 0 3px rgba(18,166,121,0.24); }
+.pt-hit.selected.st-warn .pt-dot { box-shadow: 0 0 0 3px rgba(250,114,27,0.26); }
+
+/* 联动摘要条 */
+.summary-bar {
+  margin-top: 12px;
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 10px 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap; font-size: 12px;
+}
+.summary-group { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.kv { display: inline-flex; align-items: baseline; gap: 5px; }
+.kv-k { color: var(--text-muted); }
+.kv-v { font-weight: 600; color: var(--text-primary); }
+.kv-sep { width: 1px; height: 12px; background: var(--border-hairline); }
+.status-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+}
+
+/* 五态控制 */
+.state-overlay { display: none; padding: 28px 16px; text-align: center; background: var(--bg-sub); border-radius: 6px; }
+body[data-demo-state="loading"] .state-normal { display: none; }
+body[data-demo-state="loading"] .state-loading { display: block; }
+body[data-demo-state="empty"] .state-normal { display: none; }
+body[data-demo-state="empty"] .state-empty { display: block; }
+body[data-demo-state="error"] .state-normal { display: none; }
+body[data-demo-state="error"] .state-error { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+.skel-band {
+  height: 34px; border-radius: 4px; margin-bottom: 6px;
+  background: linear-gradient(90deg, #E8EDF4 25%, #F4F7FB 50%, #E8EDF4 75%);
+  background-size: 200% 100%; animation: skel 1.4s infinite linear;
+}
+@keyframes skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.btn-ghost { border: 1px solid var(--border-hairline); background: #fff; color: var(--text-primary); padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none;
+  background: #FFFFFF; color: #1E232B;
+  border: 1px solid #E2E8F0;
+  padding: 8px 11px; border-radius: 5px; font-size: 11px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05);
+  opacity: 0; transition: opacity 100ms;
+  min-width: 170px;
+}
+#viz-tooltip.show { opacity: 1; }
+.tt-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #EEF1F6; font-weight: 600; color: #1E232B; }
+.tt-row { display: flex; justify-content: space-between; gap: 12px; color: #6F7785; line-height: 1.65; }
+.tt-row b { color: #1E232B; }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span class="mono" style="font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-STATUS-TIMELINE</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">定性状态区间时间线</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">状态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-STATUS-TIMELINE">
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title-group">
+        <span class="title-bar"></span>
+        <span class="card-title">全网应用访问质量时间线</span>
+        <span class="card-sub">纵轴隐藏原始分值映射为三档状态 · 点击采样点联动下钻</span>
+      </div>
+      <div class="hd-right">
+        <div class="legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#12A679;"></span>正常</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#FA721B;"></span>一般</span>
+          <span class="legend-item"><span class="legend-dot" style="background:#D9363E;"></span>差</span>
+        </div>
+        <div class="mode-tabs" id="mode-tabs">
+          <button class="mode-tab active" data-mode="fault">含连续恶化段</button>
+          <button class="mode-tab" data-mode="healthy">全时段健康</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="state-normal">
+      <div class="band-stage">
+        <div class="band-canvas" id="band-canvas">
+          <svg class="band-svg" viewBox="0 0 1000 148" preserveAspectRatio="none">
+            <!-- 三段定性背景区域 -->
+            <rect x="44" y="8"  width="938" height="36" fill="#12A679" fill-opacity="0.06" rx="2"/>
+            <line x1="44" y1="44" x2="982" y2="44" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>
+            <rect x="44" y="44" width="938" height="36" fill="#FA721B" fill-opacity="0.05" rx="2"/>
+            <line x1="44" y1="80" x2="982" y2="80" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3"/>
+            <rect x="44" y="80" width="938" height="36" fill="#D9363E" fill-opacity="0.05" rx="2"/>
+            <line x1="44" y1="116" x2="982" y2="116" stroke="#CBD5E1" stroke-width="1"/>
+            <!-- 折线层 -->
+            <polyline id="line-base" fill="none" stroke="#12A679" stroke-width="1.5" stroke-linejoin="round" opacity="0.82" points=""/>
+            <polyline id="line-poor" fill="none" stroke="#D9363E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.96" points=""/>
+          </svg>
+
+          <div class="y-axis-labels">
+            <div>正常</div>
+            <div>一般</div>
+            <div>差</div>
+          </div>
+
+          <div class="ruler-line" id="ruler-line">
+            <div class="ruler-tri"></div>
+            <div class="ruler-dash"></div>
+          </div>
+
+          <div id="points-layer"></div>
+
+          <div class="x-axis-labels mono">
+            <span>08:00</span>
+            <span>10:00</span>
+            <span>12:00</span>
+            <span>14:00</span>
+            <span id="axis-hl">15:20（故障段）</span>
+            <span>16:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-bar" id="summary-bar"></div>
+    </div>
+
+    <div class="state-overlay state-loading">
+      <div class="skel-band"></div>
+      <div class="skel-band"></div>
+      <div class="skel-band"></div>
+    </div>
+    <div class="state-overlay state-empty">
+      <div style="font-size:12px;color:var(--text-muted);">当前时间窗口暂无应用质量采样数据</div>
+    </div>
+    <div class="state-overlay state-error">
+      <span class="pill-warn">质量时间线数据加载异常</span>
+      <button class="btn-ghost" onclick="setGlobalState('normal')">重试</button>
+    </div>
+  </div>
+</div>
+
+<div id="viz-tooltip"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  window.setGlobalState = function (st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-set-state') === st);
+    });
+  };
+  document.querySelectorAll('.state-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setGlobalState(btn.getAttribute('data-set-state')); });
+  });
+
+  function buildData(mode) {
+    var list = [];
+    var idx = 0;
+    for (var mTotal = 0; mTotal <= 480; mTotal += 10) {
+      var h = 8 + Math.floor(mTotal / 60);
+      var m = mTotal % 60;
+      var pTotal = Math.max(0, mTotal - 10);
+      var ph = 8 + Math.floor(pTotal / 60);
+      var pm = pTotal % 60;
+      var time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      var prev = String(ph).padStart(2, '0') + ':' + String(pm).padStart(2, '0');
+
+      var status = 'ok', label = '正常', score = 92 + (idx % 5);
+      var ttfb = (42 + (idx % 4) * 2) + 'ms', sr = '99.8%';
+      var dns = '12ms', tcp = '18ms', tls = '15ms', http = '28ms';
+
+      if (mode === 'fault') {
+        if (mTotal >= 440 && mTotal <= 470) {
+          status = 'err'; label = '差'; score = 28 + (idx % 4) * 4;
+          ttfb = (76 + (idx % 3) * 6) + 'ms'; sr = '94.2%';
+          dns = '24ms'; tcp = '186ms'; tls = '210ms'; http = '1,240ms';
+        } else if (time === '09:00' || time === '10:20') {
+          status = 'err'; label = '差'; score = 34;
+          ttfb = '82ms'; sr = '93.6%';
+          dns = '20ms'; tcp = '164ms'; tls = '190ms'; http = '980ms';
+        } else if (time === '11:30' || time === '14:10') {
+          status = 'warn'; label = '一般'; score = 70;
+          ttfb = '58ms'; sr = '97.5%';
+          dns = '16ms'; tcp = '45ms'; tls = '32ms'; http = '120ms';
+        }
+      }
+
+      var x = 52 + (mTotal / 480) * 922;
+      var y = status === 'ok'
+        ? 38 - ((score - 80) / 20) * 22
+        : (status === 'warn' ? 74 - ((score - 60) / 20) * 22 : 110 - (score / 60) * 22);
+
+      list.push({
+        time: time, range: prev + '~' + time, minute: mTotal,
+        status: status, label: label,
+        ttfb: ttfb, sr: sr, dns: dns, tcp: tcp, tls: tls, http: http,
+        x: Number(x.toFixed(1)), y: Number(y.toFixed(1))
+      });
+      idx++;
+    }
+    return list;
+  }
+
+  var currentMode = 'fault';
+  var data = buildData(currentMode);
+  var selectedTime = '15:20';
+
+  var lineBase = document.getElementById('line-base');
+  var linePoor = document.getElementById('line-poor');
+  var pointsLayer = document.getElementById('points-layer');
+  var rulerEl = document.getElementById('ruler-line');
+  var summaryEl = document.getElementById('summary-bar');
+  var axisHl = document.getElementById('axis-hl');
+  var ttEl = document.getElementById('viz-tooltip');
+
+  var colorMap = {
+    ok:   { fg: '#12A679', bg: '#ECF9F4' },
+    warn: { fg: '#FA721B', bg: '#FFF7E6' },
+    err:  { fg: '#D9363E', bg: '#FFF1F0' }
+  };
+
+  function showTT(evt, pt) {
+    var c = colorMap[pt.status];
+    ttEl.innerHTML =
+      '<div class="tt-hd"><span class="mono">' + pt.time + '</span><span style="color:' + c.fg + ';">' + pt.label + '</span></div>' +
+      '<div class="tt-row"><span>平均 TTFB</span><b class="num">' + pt.ttfb + '</b></div>' +
+      '<div class="tt-row"><span>请求成功率</span><b class="num">' + pt.sr + '</b></div>';
+    ttEl.classList.add('show');
+    var pad = 12, x = evt.clientX + pad, y = evt.clientY - 70;
+    var r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 10) x = evt.clientX - r.width - pad;
+    if (y < 10) y = evt.clientY + pad;
+    ttEl.style.left = x + 'px';
+    ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  function render() {
+    lineBase.setAttribute('points', data.map(function (p) { return p.x + ',' + p.y; }).join(' '));
+    var poorSeg = data.filter(function (p) { return p.minute >= 440 && p.minute <= 470 && p.status === 'err'; });
+    linePoor.setAttribute('points', poorSeg.map(function (p) { return p.x + ',' + p.y; }).join(' '));
+
+    axisHl.textContent = currentMode === 'fault' ? '15:20（故障段）' : '15:00';
+    axisHl.style.color = currentMode === 'fault' ? '#D9363E' : 'var(--text-muted)';
+    axisHl.style.fontWeight = currentMode === 'fault' ? '600' : '400';
+
+    pointsLayer.innerHTML = data.map(function (pt, idx) {
+      var isSel = pt.time === selectedTime;
+      return '<div class="pt-hit st-' + pt.status + (isSel ? ' selected' : '') + '" data-idx="' + idx + '" ' +
+             'style="left:' + (pt.x / 1000 * 100).toFixed(2) + '%;top:' + (pt.y / 148 * 100).toFixed(2) + '%;">' +
+             '<div class="pt-dot"></div></div>';
+    }).join('');
+
+    pointsLayer.querySelectorAll('.pt-hit').forEach(function (el) {
+      var pt = data[Number(el.getAttribute('data-idx'))];
+      el.addEventListener('mousemove', function (e) { showTT(e, pt); });
+      el.addEventListener('mouseleave', hideTT);
+      el.addEventListener('click', function () {
+        selectedTime = pt.time;
+        render();
+      });
+    });
+
+    var sel = data.find(function (p) { return p.time === selectedTime; }) || data[0];
+    var c = colorMap[sel.status];
+    rulerEl.style.left = (sel.x / 1000 * 100).toFixed(2) + '%';
+    rulerEl.style.setProperty('--ruler-color', c.fg);
+
+    summaryEl.innerHTML =
+      '<div class="summary-group">' +
+        '<span class="kv"><span class="kv-k">选中时刻：</span><span class="kv-v mono">' + sel.time + '</span></span>' +
+        '<span class="kv-sep"></span>' +
+        '<span class="kv"><span class="kv-k">采样窗口：</span><span class="kv-v mono">' + sel.range + '</span></span>' +
+        '<span class="status-chip" style="color:' + c.fg + ';background:' + c.bg + ';">' + sel.label + '</span>' +
+      '</div>' +
+      '<div class="summary-group">' +
+        '<span class="kv"><span class="kv-k">TTFB：</span><span class="kv-v num" style="color:' + c.fg + ';">' + sel.ttfb + '</span></span>' +
+        '<span class="kv-sep"></span>' +
+        '<span class="kv"><span class="kv-k">DNS：</span><span class="kv-v num">' + sel.dns + '</span></span>' +
+        '<span class="kv-sep"></span>' +
+        '<span class="kv"><span class="kv-k">TCP：</span><span class="kv-v num">' + sel.tcp + '</span></span>' +
+        '<span class="kv-sep"></span>' +
+        '<span class="kv"><span class="kv-k">TLS：</span><span class="kv-v num">' + sel.tls + '</span></span>' +
+        '<span class="kv-sep"></span>' +
+        '<span class="kv"><span class="kv-k">HTTP：</span><span class="kv-v num" style="color:' + (sel.status === 'err' ? '#D9363E' : 'var(--text-primary)') + ';">' + sel.http + '</span></span>' +
+      '</div>';
+  }
+
+  document.querySelectorAll('#mode-tabs .mode-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#mode-tabs .mode-tab').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      currentMode = btn.getAttribute('data-mode');
+      data = buildData(currentMode);
+      selectedTime = currentMode === 'fault' ? '15:20' : '12:00';
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

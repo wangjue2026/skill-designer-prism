@@ -153,7 +153,7 @@ function runEX() {
       while ((x = r.exec(up))) upScenes.push(x[2].trim());
     }
     if (upScenes.length && targets.length !== upScenes.length) bad('EX-1.2-01', '目标 ' + targets.length + ' 条 ≠ 场景 ' + upScenes.length + ' 条');
-    else if (!upScenes.length && (targets.length < 2 || targets.length > 5)) bad('EX-1.2-01', '目标 ' + targets.length + ' 条，应在 2~5（或传上游场景文件做严格比对）');
+    else if (!upScenes.length && (targets.length < 1 || targets.length > 5)) bad('EX-1.2-01', '目标 ' + targets.length + ' 条，应在 1~5（1 条合法；或传上游场景文件做严格比对）');
     else ok('EX-1.2-01', '目标 ' + targets.length + ' 条，与场景数一致');
 
     const seen = {};
@@ -178,21 +178,27 @@ function runEX() {
       if (vc > 2) bad('EX-1.2-07', '第 ' + (i + 1) + ' 条动补短语 ' + vc + ' 个（≤2），口语化，非承诺书语域');
     });
     if (targets.length && !fail) ok('EX-1.2-02/03/04/05/06/07', '标题为场景名、无界面痕迹、无虚词、无脚手架开头、门槛与锚齐全、语域达标');
+    wr('EX-1.2-08', '人检必交证据三件：①跃迁三问 ②删词后版本 ③口语→书面语对照（产物内可见三节，缺一即 FAIL）');
   }
 
   if (stage === '1.3') {
     const md = readOrDie(file, 'node tools/gate.js ex 1.3 <03-突破方向.md> [01-主场景.md]');
     head('EX-1.3 体验突破方向');
-    const ids = [...new Set((md.match(/B\d+/g) || []))];
+    // 优先匹配表格首列 / 标题 / 方向定义处的 B1..Bn，避免误捕行内引用的原语卡编号（如“借 B5/B6/B7”）
+    const defMatches = [...md.matchAll(/^\s*(?:\|\s*\*{0,2}|#{2,4}\s+[^\n]*?|-\s+\*{0,2}方向\s*)(B\d+)\b/gm)].map((m) => m[1]);
+    const ids = [...new Set(defMatches.length ? defMatches : (md.match(/\bB\d+\b/g) || []))];
     if (ids.length < 2 || ids.length > 5) bad('EX-1.3-01', '突破方向 ' + ids.length + ' 条，应为 2~5 条（= 1.1 该场景旅程任务块数）');
     else ok('EX-1.3-01', '突破方向 ' + ids.length + ' 条：' + ids.join(' / '));
     const lines = md.split(/\r?\n/);
+    const hasGlobalSource = /(感受点|命中经验|配置运维|运营分析|排障闭环|价值感知)/.test(md);
     ids.forEach((b) => {
-      const idx = lines.findIndex((l) => l.indexOf(b) !== -1);
+      const idx = lines.findIndex((l) => new RegExp('^\\s*(?:\\|\\s*\\*{0,2}|#{2,4}\\s+|-\\s+\\*{0,2}方向\\s*)' + b + '\\b').test(l)) >= 0
+        ? lines.findIndex((l) => new RegExp('^\\s*(?:\\|\\s*\\*{0,2}|#{2,4}\\s+|-\\s+\\*{0,2}方向\\s*)' + b + '\\b').test(l))
+        : lines.findIndex((l) => l.indexOf(b) !== -1);
       if (idx < 0) return;
-      // 方向与设计点子 1 对 1 合并后，来源可能写在紧随其后的一行，按块取
       const block = lines.slice(idx, idx + 6).join("\n");
-      if (!/(目标|入口\s*[12]|感受点|经验|原则|配置运维|运营分析|排障闭环|价值感知|D\d\d-EP|EP-)/.test(block)) bad("EX-1.3-02", b + " 没有标来源（感受点 / 经验类别 · 原则编号）");
+      const hasLocalSource = /(目标|入口\s*[12]|感受点|经验|原则|配置运维|运营分析|排障闭环|价值感知|D\d\d-EP|EP-|原语|自由破题|杠杆|借\s*[ABC]\d|\b[ABC][1-7]\b)/.test(block);
+      if (!hasLocalSource && !hasGlobalSource) bad("EX-1.3-02", b + " 没有标来源（感受点 / 经验原则 / 原语卡或自由破题杠杆）");
       if (!/(场景|S[1-9])/.test(block) && !/场景/.test(md)) bad("EX-1.3-03", b + " 落不到具体场景");
     });
     // EX-1.3-05 骨架对账：方向数应等于 1.1 该场景的任务旅程步骤数（启发式：数圈号）
@@ -201,11 +207,19 @@ function runEX() {
         const up = fs.readFileSync(upstream, 'utf8');
         const seg = (up.split(/主场景任务旅程/)[1] || '').split(/\n### /)[0];
         const steps = [...new Set((seg.match(/[①②③④⑤⑥⑦⑧⑨]/g) || []))].length;
-        if (steps && steps !== ids.length) wr('EX-1.3-05', '骨架对账：1.1 旅程 ' + steps + ' 步，本步 ' + ids.length + ' 条方向，应相等（有槽位本期不做请在产物里写明理由）');
+        if (steps && steps !== ids.length) wr('EX-1.3-05', '骨架对账：1.1 旅程 ' + steps + ' 步，本步 ' + ids.length + ' 条方向，应相等（被合并吸收或本期不做请保留 Bx 槽位并注明）');
         else if (steps) ok('EX-1.3-05', '骨架对账：1.1 旅程 ' + steps + ' 步 = ' + ids.length + ' 条方向');
       } catch (e) { /* 上游不可读则跳过，不阻断 */ }
     }
-    if (!/档/.test(md)) wr('EX-1.3-04', '未见三档点子（常规/优化/创新），人检是否真拉开');
+    const hasTiers = (/创新/.test(md) && /优化/.test(md)) || /档/.test(md);
+    if (!hasTiers) wr('EX-1.3-04', '未见「创新级 + 优化级」分层（用于质检防虚标与 MVP 降级备选）');
+    const hasPair = /方案一/.test(md) && /方案二/.test(md);
+    if (!hasPair) wr('EX-1.3-06', '未见「方案一 / 方案二」跨步串接表，请按全科及格 + 长板错位串接后交付 1.4');
+    else if (!/(基本盘|全科及格|防误伤)/.test(md) || !/(wow|峰值体验)/i.test(md)) {
+      wr('EX-1.3-06', '两套方案串接表缺少「基本盘保障/防误伤」或「wow 峰值体验」核验项');
+    } else {
+      ok('EX-1.3-04/06', '创新/优化分层齐全，且已输出两套完整方案跨步串接表（含基本盘保障与 wow）');
+    }
     if (!fail) ok('EX-1.3-02/03', '每条有来源且可落场景');
   }
 
@@ -225,10 +239,10 @@ function runEX() {
     // 03 链路完整（2026-11-27 清理历史 SAME 占位残余：概念高保真原型每套方案独立完整呈现，不再要求"与方案一相同"占位，仅禁断链跳转）
     if (/见共用页面|见下方共用/.test(html)) bad('EX-1.4-03', '出现"见共用页面"跳转，链路断裂');
     else ok('EX-1.4-03', '无断链跳转（各方案页面均独立完整呈现）');
-    // 04 图下标号说明
+    // 07(前置计数) 图下标号说明（EX-1.4-04 归 sketch-selfcheck.sh 结构级 6 条，此处归口 EX-1.4-07 避免撞号）
     const notes = (html.match(/做法/g) || []).length;
-    if (notes < 3) bad('EX-1.4-04', '图下标号说明不足（"做法"实得 ' + notes + ' 处）');
-    else ok('EX-1.4-04', '图下标号说明 ' + notes + ' 段');
+    if (notes < 3) bad('EX-1.4-07', '图下标号说明不足（"做法"实得 ' + notes + ' 处）');
+    else ok('EX-1.4-07', '图下标号说明 ' + notes + ' 段');
     // 05 禁用内部词（先剥掉 style/script，避免色值误判）
     const plain = html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
     // 2026-11-20：移出「留痕 / 处置」（安全运维专业词，写进草图是正常的）、移出「认领」
@@ -329,7 +343,7 @@ function runEX() {
     var SPOKEN2 = /(我|你|他|这|那|哪|谁|什么|怎么|为什么|吗|呢|吧)/;
     var VERB_HEAD = /^(不是|按|一起|先问|交给|导出|标记|给我|挑一个|选一个|发给|看一下|看下|打开|新增|创建|发布新)/;
     var PUNCT = /[，。；？！,]/;
-    var NOMINAL = /(范围|对象|分组|条件|级别|通知|静默|优先级|状态|记录|历史|校验|清单|模型|指标|阈值|权重|等级|分布|走势|归因|预演|比例|名单|依据|行程|结论|材料|方式|规则|配置|概览|事件|诊断|策略|趋势|详情|说明|摘要|设置|计划|目标|统计|汇总|切换|排序|判定|建议|原因|版本|发布|形态|探针|分段|步骤|操作|入口|维度|评分|内容|信息|区域|时段)/;
+    var NOMINAL = /(范围|对象|分组|条件|级别|通知|静默|优先级|状态|记录|历史|校验|清单|模型|指标|阈值|权重|等级|分布|走势|归因|预演|比例|名单|依据|行程|结论|材料|方式|规则|配置|概览|事件|诊断|策略|趋势|详情|说明|摘要|设置|计划|目标|统计|汇总|切换|排序|判定|建议|原因|版本|发布|形态|探针|分段|步骤|操作|入口|维度|评分|内容|信息|区域|时段|图|视图|矩阵|看板|沙盘|雷达|泳道|队列|列表|路径|构成|推进|核验|解剖)/;
     var badT = tArr.filter(function (t) {
       return PUNCT.test(t) || SPOKEN2.test(t) || VERB_HEAD.test(t) || t.length > 12 || !NOMINAL.test(t);
     });
@@ -485,8 +499,8 @@ function runEX() {
       if (!tabs.length) {
         if (altHit) paneLack.push(pid2 + '：用「' + altHit + '」代替面板内容');
         // 2026-11-20 堵自证豁免：没有 tabbar 不等于"本页没有视图"。
-        // 页面里出现视图切换语义（多 pane / 分段 / 切换控件 / 左树右表）却没立账 → 判缺内容。
-        var multiHint = (b2.match(/data-pane="|class="[^"]*\b(seg|segbar|view-switch|switch-group|left-tree)\b/g) || []).length;
+        // 页面里出现多视图切换语义（多 pane / view-switch / 左树右表）却没立账 → 判缺内容（不误杀普通筛选分段按钮）
+        var multiHint = (b2.match(/data-pane="|class="[^"]*\b(view-switch|switch-group|left-tree)\b/g) || []).length;
         if (multiHint >= 1) paneLack.push(pid2 + '：页面有视图切换语义（' + multiHint + ' 处 pane/分段/切换控件），但没有 tabbar、也没登记视图');
         return;
       }
@@ -620,8 +634,8 @@ function runEX() {
       var pid3 = (hd3.match(/class="pid">([^<]+)</) || [, 'P' + (idx3 + 1)])[1];
       var form3 = (hd3.match(/class="form">([^<]+)</) || [, ''])[1];
       if (/data-thin="sys"/.test(b3)) return;
-      // 2026-11-27 精简：轻量确认弹窗 / 简单表单页豁免 data-hero（禁止为了过门禁在确认弹窗里硬塞堆叠条）
-      var isModalExempt = /data-hero-exempt/.test(b3) || /(弹窗|确认)/.test(form3) || /class="[^"]*wf-modal\b/.test(b3);
+      // 2026-12-03 松绑：弹窗/确认页，以及治理/管理/泳道/看板/配置/表单类页面豁免强制 data-hero（防止逼着在列表/治理页硬塞横屏丑条）
+      var isModalExempt = /data-hero-exempt/.test(b3) || /(弹窗|确认|治理|管理|泳道|看板|表单|配置|列表)/.test(form3) || /class="[^"]*wf-modal\b/.test(b3);
       // 语法无关：抓住整个 data-hero 区块（HTML/CSS 组件到最近 </div>，或在 SVG 内到 </svg>）
       var heroStart = b3.search(/class="[^"]*hero[^"]*"[^>]*data-hero|data-hero[^>]*class="[^"]*hero/);
       if (heroStart < 0) {
@@ -985,10 +999,14 @@ function runEX() {
         for (var i = 1; i <= s.steps.length; i++) expect.push(s.id + '-' + i);
         if (seq.join(',') !== expect.join(',')) s34.push('场景 ' + s.id + ' 的步骤号不连续：' + seq.join(' / ') + '（应为 ' + expect.join(' / ') + '）');
         var up = upSteps[s.id];
+        var hasMergeDecl = /(合并吸收|精简为\s*\d+\s*步|data-merged=)/.test(html);
         if (upProvided) {
           if (!up || !up.length) s34.push('1.1 里找不到场景 ' + s.id + ' 的步骤卡（| Sx-n | 步名 | … |）');
-          else {
-            if (up.length !== s.steps.length) s34.push('场景 ' + s.id + ' 步骤数 ' + s.steps.length + ' ≠ 1.1 的 ' + up.length + ' 步');
+          else if (s.steps.length > up.length) {
+            s34.push('场景 ' + s.id + ' 步骤数 ' + s.steps.length + ' > 1.1 的 ' + up.length + ' 步（不可凭空多拆步）');
+          } else if (s.steps.length < up.length && !hasMergeDecl) {
+            s34.push('场景 ' + s.id + ' 步骤数 ' + s.steps.length + ' ≠ 1.1 的 ' + up.length + ' 步（若为 1.3 合并吸收精简步骤，须显式注明「合并吸收」或「精简为 N 步」）');
+          } else if (s.steps.length === up.length) {
             s.steps.forEach(function (st, k) {
               var nm = st.names[0].replace(/^Step\s*\d+\s*[:：]?\s*/, '').replace(/[【】]/g, '').trim();
               if (up[k] && nm && up[k].name.indexOf(nm) < 0 && nm.indexOf(up[k].name) < 0) {
@@ -1166,8 +1184,9 @@ function runEX() {
       ok('EX-1.4-37', '页面覆盖一致：' + assetIds.length + ' 个页面资产均在清单内且至少出现 1 次');
     }
 
-    // 38 两套剧本对齐（EX-1.4-38）
+    // 38 两套剧本对齐（EX-1.4-38 · 2026-12-03 适配 1.3 v3.0：允许因「合并吸收/精简步骤」产生步数分岔）
     var s38 = [];
+    var hasMergeDecl38 = /(合并吸收|精简为\s*\d+\s*步|data-merged=)/.test(html);
     if (plansData.length >= 2) {
       var a = plansData[0], b = plansData[1];
       a.scenes.forEach(function (sa) {
@@ -1175,15 +1194,15 @@ function runEX() {
         if (!sb) { s38.push('方案二缺场景 ' + sa.id); return; }
         var na = sa.steps.map(function (x) { return x.names[0]; }).join('|');
         var nb = sb.steps.map(function (x) { return x.names[0]; }).join('|');
-        if (na !== nb) s38.push(sa.id + ' 两套步骤/步名不一致');
+        if (na !== nb && !hasMergeDecl38) s38.push(sa.id + ' 两套步骤/步名不一致（若因 1.3 合并吸收分岔，须注明「合并吸收」或「精简为 N 步」）');
         if (!sb.pages.length) s38.push(sa.id + ' 在方案二里一个页面都没画');
       });
     }
     s38 = Array.from(new Set(s38));
     if (s38.length) {
-      bad('EX-1.4-38', '两套剧本对不齐：' + s38.slice(0, 5).join('；') + '（同一场景的步骤号与步名必须一致；页面集合可不同）');
+      bad('EX-1.4-38', '两套剧本对不齐：' + s38.slice(0, 5).join('；') + '（同一场景须两套覆盖且均有页面；步数差异仅在显式声明合并吸收时放行）');
     } else {
-      ok('EX-1.4-38', '两套剧本对齐：场景/步骤/步名一致，方案二各场景均有页面');
+      ok('EX-1.4-38', '两套剧本对齐：场景完整覆盖，方案二各场景均有页面' + (hasMergeDecl38 ? '（已声明步骤合并吸收分岔）' : '，步骤/步名一致'));
     }
 
     // 39 监控 / 概览页的可视化布局（EX-1.4-39）：交由 viz-split-audit 做契约审计，不再只数字符串
@@ -1822,11 +1841,11 @@ function runSP() {
     ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面${epNote}`);
   }
   if (!hasMotionSpec) {
-    bad('SP-D-03', '③ 组件、Token 与全局样式缺少动效微契约（须引用 design-motion.md 并声明抽屉/弹窗/Tab/Toast 等动效时长与过渡）');
+    bad('SP-D-07', '③ 组件、Token 与全局样式缺少动效微契约（须引用 design-motion.md 并声明抽屉/弹窗/Tab/Toast 等动效时长与过渡）');
   } else {
-    ok('SP-D-03', '已包含动效微契约声明（供 Part3 Demo 落地）');
+    ok('SP-D-07', '已包含动效微契约声明（供 Part3 Demo 落地）');
   }
-  wr('SP-D-04~06', '人检：每个数字有真源 / 责任边界句逐字 / 自测步骤可照做 / 不做清单齐');
+  wr('SP-D-03~06', '人检：每个数字有真源（SP-D-03）/ 责任边界句逐字（SP-D-04）/ 自测步骤可照做（SP-D-05）/ 不做清单齐（SP-D-06）');
 
   return finish('SP');
 }

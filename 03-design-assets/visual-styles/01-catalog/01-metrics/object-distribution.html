@@ -751,21 +751,26 @@ body {
 .obj-dist-card {
   background: var(--bg-sub);
   border-radius: 6px;
-  padding: 14px;
+  padding: 16px 14px 14px;
 }
 .obj-dist-hd {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+}
+.obj-dist-bad {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 400;
 }
 .seg-bar {
   display: flex;
   height: 6px;
-  gap: 2px;
+  gap: 3px;
   border-radius: 99px;
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .seg-bar-part {
   height: 100%;
@@ -773,27 +778,98 @@ body {
   cursor: pointer;
   transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
 }
-.seg-bar-part:hover { opacity: 0.8; transform: scaleY(1.25); }
+.seg-bar-part:hover { opacity: 0.85; transform: scaleY(1.25); }
 .obj-stat-chips {
   display: flex;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
 }
 .obj-stat-chip {
   flex: 1;
-  background: #fff;
+  background: #EDF1F7;
   border-radius: 4px;
-  padding: 4px 6px;
+  padding: 5px 6px;
   font-size: 11px;
   color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
   transition: all var(--motion-dur-fast);
 }
-.obj-stat-chip:hover { color: var(--color-blue); box-shadow: 0 1px 4px rgba(28,110,255,.12); }
+.obj-stat-chip .chip-lbl { color: var(--text-muted); }
+.obj-stat-chip .chip-val { font-weight: 600; color: var(--text-primary); }
+.obj-stat-chip:hover { background: #FFFFFF; color: var(--color-blue); box-shadow: 0 1px 4px rgba(28,110,255,.12); }
+.obj-stat-chip.active { background: var(--color-blue-l50); color: var(--color-blue); }
+.obj-stat-chip.active .chip-lbl, .obj-stat-chip.active .chip-val { color: var(--color-blue); }
+
+/* 变体 C：紧凑多类微卡分布（有限空间无描边去重版） */
+.compact-dist-demo-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+}
+.compact-dist-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.compact-dist-card {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 12px 12px 10px;
+  cursor: pointer;
+  transition: background-color var(--motion-dur-fast), transform var(--motion-dur-fast);
+  min-width: 0;
+}
+.compact-dist-card:hover {
+  background: var(--bg-sub-hover);
+  transform: translateY(-1px);
+}
+.compact-dist-card.active {
+  background: var(--viz-tint-blue);
+}
+.compact-dist-name {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
+}
+.compact-dist-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 8px;
+  white-space: nowrap;
+}
+.compact-dist-pct {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.compact-dist-cnt {
+  font-size: 11px;
+  color: var(--text-weak);
+}
+.compact-dist-track {
+  height: 3px;
+  border-radius: 99px;
+  background: #E5E9F0;
+  overflow: hidden;
+}
+.compact-dist-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width var(--motion-dur-base) var(--motion-ease-out);
+}
+@media (max-width: 960px) {
+  .compact-dist-demo-grid { grid-template-columns: 1fr; }
+  .compact-dist-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* 2px 左侧语义细竖条 Top 5 摘要榜 */
 .rank-list {
@@ -1106,46 +1182,59 @@ body { padding: 20px 24px 48px; }
       </div>
       <div class="seg-tabs" data-tab-group="dist">
         <button class="seg-tab active" data-tab="triage">变体 A · 三色分布 + 2px 细竖条榜</button>
-        <button class="seg-tab" data-tab="gridrank">变体 B · 多列网格分布（VIZ-09-B）+ 名次排行卡（VIZ-09-C）</button>
+        <button class="seg-tab" data-tab="gridrank">变体 B · 多列网格分布 + 名次排行卡</button>
+        <button class="seg-tab" data-tab="compact">变体 C · 紧凑多类微卡（窄空间无描边）</button>
       </div>
     </div>
 
     <div data-pane-group="dist" data-pane="triage">
     <div class="dist-grid">
-      <!-- 左：三色分段对象分布 + 共性特征聚类 -->
-      <div class="card">
-        <div class="card-hd">
-          <div class="card-title">监控对象体验质量分布</div>
-          <span style="font-size:11px;color:var(--text-weak);">点击状态胶囊联动下钻</span>
-        </div>
-        <div class="state-normal">
-          <div class="obj-dist-3" id="obj-dist-mount"></div>
-          <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin:14px 0 8px;display:flex;justify-content:space-between;">
-            <span>异常共性特征识别（TOP 4）</span>
-            <span style="font-weight:400;color:var(--text-weak);">自动聚类</span>
+      <!-- 左列：拆分为两张独立可复用卡片（三色分段分布卡 + 共性特征聚类微卡） -->
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <!-- 独立件 1：三色分段对象分布卡 -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">监控对象体验质量分布 <span class="card-sub">独立件 · 三色分段分布</span></div>
+            <span style="font-size:11px;color:var(--text-weak);">点击状态胶囊联动下钻</span>
           </div>
-          <div class="cluster-grid">
-            <div class="cluster-item" onclick="showToast('已筛选：同地区 · 广州（6人 / 2分支）')">
-              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同地区</span><b>广州</b></div>
-              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">6人</b> / 2分支</span>
-            </div>
-            <div class="cluster-item" onclick="showToast('已筛选：同 POP · 广州POP02（5人 / 2分支）')">
-              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同POP</span><b>广州POP02</b></div>
-              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">5人</b> / 2分支</span>
-            </div>
-            <div class="cluster-item" onclick="showToast('已筛选：同链路 · 马尼拉→深圳代理（4人 / 1分支）')">
-              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同链路</span><b>马尼拉→深圳</b></div>
-              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">4人</b> / 1分支</span>
-            </div>
-            <div class="cluster-item" onclick="showToast('已筛选：同应用 · OA 审批系统（9人 / 3分支）')">
-              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同应用</span><b>OA 审批系统</b></div>
-              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">9人</b> / 3分支</span>
+          <div class="state-normal">
+            <div class="obj-dist-3" id="obj-dist-mount" style="margin-bottom:0;"></div>
+          </div>
+          <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:110px;"></div></div>
+          <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">全网对象体验均正常，暂无异常分布</div></div>
+          <div class="state-overlay state-error"><span class="pill pill-warn">分布统计不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+        </div>
+
+        <!-- 独立件 2：异常共性特征聚类卡 -->
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">异常共性特征识别（TOP 4） <span class="card-sub">独立件 · 共性归因聚类</span></div>
+            <span style="font-size:11px;color:var(--text-weak);">自动聚类</span>
+          </div>
+          <div class="state-normal">
+            <div class="cluster-grid">
+              <div class="cluster-item" onclick="showToast('已筛选：同地区 · 广州（6人 / 2分支）')">
+                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同地区</span><b>广州</b></div>
+                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">6人</b> / 2分支</span>
+              </div>
+              <div class="cluster-item" onclick="showToast('已筛选：同 POP · 广州POP02（5人 / 2分支）')">
+                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同POP</span><b>广州POP02</b></div>
+                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">5人</b> / 2分支</span>
+              </div>
+              <div class="cluster-item" onclick="showToast('已筛选：同链路 · 马尼拉→深圳代理（4人 / 1分支）')">
+                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同链路</span><b>马尼拉→深圳</b></div>
+                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">4人</b> / 1分支</span>
+              </div>
+              <div class="cluster-item" onclick="showToast('已筛选：同应用 · OA 审批系统（9人 / 3分支）')">
+                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同应用</span><b>OA 审批系统</b></div>
+                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">9人</b> / 3分支</span>
+              </div>
             </div>
           </div>
+          <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:88px;"></div></div>
+          <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前暂无异常共性特征</div></div>
+          <div class="state-overlay state-error"><span class="pill pill-warn">聚类计算不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
         </div>
-        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:200px;"></div></div>
-        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">全网对象体验均正常，暂无异常共性特征</div></div>
-        <div class="state-overlay state-error"><span class="pill pill-warn">分布统计不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
       </div>
 
       <!-- 右：2px 左侧语义细竖条 Top 5 条目摘要榜 -->
@@ -1256,6 +1345,37 @@ body { padding: 20px 24px 48px; }
       </div>
       </div>
     </div>
+
+    <!-- 变体 C：有限空间多类型紧凑微卡分布（无硬描边，微底色区分） -->
+    <div data-pane-group="dist" data-pane="compact" style="display:none;">
+      <div class="compact-dist-demo-grid">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">问题定位情况概览 <span class="card-sub">无描边 · 微底色 · 3px 占比轨</span></div>
+            <span style="font-size:11px;color:var(--text-weak);">点击微卡联动筛选</span>
+          </div>
+          <div class="state-normal">
+            <div class="compact-dist-4" id="compact-dist-mount"></div>
+          </div>
+          <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:96px;"></div></div>
+          <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前时间段内暂无已定位的异常事件分布</div></div>
+          <div class="state-overlay state-error"><span class="pill pill-warn">定位分布统计不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">告警处置去向占比 <span class="card-sub">同构复用 · 4 类互斥</span></div>
+            <span style="font-size:11px;color:var(--text-weak);">共 120 条</span>
+          </div>
+          <div class="state-normal">
+            <div class="compact-dist-4" id="compact-dist-mount-2"></div>
+          </div>
+          <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:96px;"></div></div>
+          <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">暂无告警处置记录</div></div>
+          <div class="state-overlay state-error"><span class="pill pill-warn">处置统计不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+        </div>
+      </div>
+    </div>
   </section>
 </div>
 <div id="viz-tooltip"></div>
@@ -1356,7 +1476,7 @@ body { padding: 20px 24px 48px; }
 
   
 /* ========================================================================
-     样板 5：三色分段对象体验分布卡
+     样板 5：三色分段对象体验分布卡（完整表达：带状态文字胶囊 + 低调占比）
      ======================================================================== */
   (function renderObjDist() {
     const items = [
@@ -1365,24 +1485,24 @@ body { padding: 20px 24px 48px; }
       { label: '个应用', total: 37, badPct: '13.5%', ok: 28, warn: 4, err: 5 }
     ];
     const mount = document.getElementById('obj-dist-mount');
-    mount.innerHTML = items.map(it => {
+    mount.innerHTML = items.map((it, idx) => {
       const pOk = (it.ok / it.total * 100).toFixed(1);
       const pWarn = (it.warn / it.total * 100).toFixed(1);
       const pErr = (it.err / it.total * 100).toFixed(1);
-      return `<div class="obj-dist-card">
+      return `<div class="obj-dist-card" data-card-idx="${idx}">
         <div class="obj-dist-hd">
-          <div><b class="num" style="font-size:22px;color:var(--text-primary);">${it.total}</b> <span style="font-size:12px;color:var(--text-muted);">${it.label}</span></div>
-          <span style="font-size:11px;color:var(--sem-err-text);font-weight:500;">差 ${it.badPct}</span>
+          <div><b class="num" style="font-size:24px;font-weight:600;color:var(--text-primary);letter-spacing:-0.3px;">${it.total}</b> <span style="font-size:12px;color:var(--text-muted);">${it.label}</span></div>
+          <span class="obj-dist-bad num">差 ${it.badPct}</span>
         </div>
         <div class="seg-bar">
-          <div class="seg-bar-part" style="width:${pOk}%;background:#12A679;" data-tip="正常：${it.ok} (${pOk}%)"></div>
-          <div class="seg-bar-part" style="width:${pWarn}%;background:#F59E0B;" data-tip="一般：${it.warn} (${pWarn}%)"></div>
-          <div class="seg-bar-part" style="width:${pErr}%;background:#D9363E;" data-tip="体验差：${it.err} (${pErr}%)"></div>
+          <div class="seg-bar-part" style="width:${pOk}%;background:#12A679;" data-tip="正常：${it.ok}${it.label} (${pOk}%)"></div>
+          <div class="seg-bar-part" style="width:${pWarn}%;background:#F59E0B;" data-tip="一般：${it.warn}${it.label} (${pWarn}%)"></div>
+          <div class="seg-bar-part" style="width:${pErr}%;background:#D9363E;" data-tip="差：${it.err}${it.label} (${pErr}%)"></div>
         </div>
         <div class="obj-stat-chips">
-          <div class="obj-stat-chip" onclick="showToast('筛选：正常 ${it.label} (${it.ok})')"><span style="width:6px;height:6px;border-radius:50%;background:#12A679;"></span>${it.ok}</div>
-          <div class="obj-stat-chip" onclick="showToast('筛选：一般 ${it.label} (${it.warn})')"><span style="width:6px;height:6px;border-radius:50%;background:#F59E0B;"></span>${it.warn}</div>
-          <div class="obj-stat-chip" onclick="showToast('筛选：体验差 ${it.label} (${it.err})')"><span style="width:6px;height:6px;border-radius:50%;background:#D9363E;"></span>${it.err}</div>
+          <div class="obj-stat-chip" data-filter="正常 · ${it.ok}${it.label}"><span style="width:6px;height:6px;border-radius:50%;background:#12A679;flex-shrink:0;"></span><span class="chip-lbl">正常</span><span class="chip-val num">${it.ok}</span></div>
+          <div class="obj-stat-chip" data-filter="一般 · ${it.warn}${it.label}"><span style="width:6px;height:6px;border-radius:50%;background:#F59E0B;flex-shrink:0;"></span><span class="chip-lbl">一般</span><span class="chip-val num">${it.warn}</span></div>
+          <div class="obj-stat-chip" data-filter="差 · ${it.err}${it.label}"><span style="width:6px;height:6px;border-radius:50%;background:#D9363E;flex-shrink:0;"></span><span class="chip-lbl">差</span><span class="chip-val num">${it.err}</span></div>
         </div>
       </div>`;
     }).join('');
@@ -1390,6 +1510,76 @@ body { padding: 20px 24px 48px; }
     mount.querySelectorAll('.seg-bar-part').forEach(el => {
       el.addEventListener('mousemove', e => showTT(e, `<div class="tt-row"><span>${el.getAttribute('data-tip')}</span></div>`));
       el.addEventListener('mouseleave', hideTT);
+    });
+    mount.querySelectorAll('.obj-stat-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const wasActive = chip.classList.contains('active');
+        mount.querySelectorAll('.obj-stat-chip.active').forEach(c => c.classList.remove('active'));
+        if (!wasActive) {
+          chip.classList.add('active');
+          showToast('已联动筛选：' + chip.getAttribute('data-filter'));
+        } else {
+          showToast('已清除状态筛选');
+        }
+      });
+    });
+  })();
+
+  /* ========================================================================
+     变体 C：有限空间多类型紧凑微卡分布（无描边，仅微底色 + 分类色进度轨）
+     ======================================================================== */
+  (function renderCompactDist() {
+    const groups = [
+      {
+        id: 'compact-dist-mount',
+        items: [
+          { name: 'POP节点/SD-WAN 专线', pct: 45, count: '5起', color: '#1C6EFF' },
+          { name: '运营商网络', pct: 30, count: '3起', color: '#F59E0B' },
+          { name: '终端 Wi-Fi', pct: 15, count: '2起', color: '#8B5CF6' },
+          { name: '应用服务端', pct: 10, count: '1起', color: '#12A679' }
+        ]
+      },
+      {
+        id: 'compact-dist-mount-2',
+        items: [
+          { name: '自动阻断', pct: 52, count: '62条', color: '#1C6EFF' },
+          { name: '人工研判确认', pct: 25, count: '30条', color: '#0BA7B5' },
+          { name: '策略放行白名单', pct: 15, count: '18条', color: '#8B5CF6' },
+          { name: '待响应挂起', pct: 8, count: '10条', color: '#F59E0B' }
+        ]
+      }
+    ];
+    groups.forEach(g => {
+      const el = document.getElementById(g.id);
+      if (!el) return;
+      el.innerHTML = g.items.map(it => `
+        <div class="compact-dist-card" data-name="${it.name}" data-pct="${it.pct}%" data-cnt="${it.count}">
+          <div class="compact-dist-name" title="${it.name}">${it.name}</div>
+          <div class="compact-dist-metric">
+            <span class="compact-dist-pct num" style="color:${it.color};">${it.pct}%</span>
+            <span class="compact-dist-cnt num">(${it.count})</span>
+          </div>
+          <div class="compact-dist-track">
+            <div class="compact-dist-fill" style="width:${it.pct}%;background:${it.color};"></div>
+          </div>
+        </div>
+      `).join('');
+      el.querySelectorAll('.compact-dist-card').forEach(card => {
+        card.addEventListener('mousemove', e => {
+          showTT(e, `<div class="tt-row"><span>${card.getAttribute('data-name')}</span><b class="num">${card.getAttribute('data-pct')} · ${card.getAttribute('data-cnt')}</b></div>`);
+        });
+        card.addEventListener('mouseleave', hideTT);
+        card.addEventListener('click', () => {
+          const was = card.classList.contains('active');
+          el.querySelectorAll('.compact-dist-card.active').forEach(c => c.classList.remove('active'));
+          if (!was) {
+            card.classList.add('active');
+            showToast('已筛选分类：' + card.getAttribute('data-name') + '（' + card.getAttribute('data-pct') + '）');
+          } else {
+            showToast('已清除分类筛选');
+          }
+        });
+      });
     });
   })();
 

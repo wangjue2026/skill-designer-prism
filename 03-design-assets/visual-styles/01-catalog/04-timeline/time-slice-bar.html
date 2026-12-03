@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VIZ2-TIME-SLICE · 时间切片探针轴</title>
+<style>
+:root {
+  --color-blue-l50: #E8F4FF;
+  --color-blue: #1C6EFF;
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;
+  --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;
+  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;
+  --bg-canvas: #F2F5F9;
+  --bg-surface: #FFFFFF;
+  --bg-sub: #F7F9FC;
+  --bg-sub-hover: #EDF2F9;
+  --border-light: #EEF1F6;
+  --border-hairline: #E5E9F0;
+  --text-primary: #1E232B;
+  --text-secondary: #454C59;
+  --text-muted: #6F7785;
+  --text-weak: #94A0B2;
+  --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  --motion-dur-fast: 150ms;
+  --motion-dur-base: 220ms;
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.sample-bar {
+  position: sticky; top: 0; z-index: 90;
+  background: rgba(255,255,255,0.94); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-light);
+  padding: 10px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.state-switcher {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: var(--bg-sub); padding: 3px; border-radius: 6px;
+}
+.state-label { font-size: 11px; color: var(--text-weak); padding: 0 8px; }
+.state-btn {
+  border: none; background: transparent; color: var(--text-muted);
+  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.state-btn:hover { color: var(--text-primary); }
+.state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+
+.sample-wrap { max-width: 1160px; margin: 22px auto 48px; padding: 0 24px; }
+.card {
+  background: var(--bg-surface);
+  border-radius: 8px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow-card);
+}
+.card-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 14px; flex-wrap: wrap;
+}
+.card-title-group { display: flex; align-items: center; gap: 8px; }
+.title-bar { width: 3px; height: 14px; border-radius: 2px; background: var(--color-blue); }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.card-sub { font-size: 12px; color: var(--text-weak); }
+.legend { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+/* 切片主体区 */
+.slice-stage {
+  background: var(--bg-sub);
+  border-radius: 6px;
+  padding: 18px 16px 14px;
+}
+.slice-track {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  position: relative;
+}
+.slice-cell {
+  flex: 1;
+  height: 36px;
+  border-radius: 2px;
+  position: relative;
+  cursor: pointer;
+  transition: transform var(--motion-dur-fast) var(--motion-ease-out),
+              opacity var(--motion-dur-fast),
+              box-shadow var(--motion-dur-fast);
+}
+.slice-cell.st-ok { background: #12A679; }
+.slice-cell.st-warn { background: #FA721B; }
+.slice-cell.st-err { background: #D9363E; }
+.slice-cell.st-miss { background: #B0BAC9; }
+
+.slice-track:hover .slice-cell { opacity: 0.72; }
+.slice-track .slice-cell:hover {
+  opacity: 1;
+  transform: translateY(-3px) scaleY(1.08);
+  z-index: 10;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
+}
+.slice-cell.selected {
+  opacity: 1 !important;
+  transform: scaleY(1.18);
+  z-index: 20;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px var(--sel-ring, #D9363E);
+}
+.slice-cell.selected::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--sel-ring, #D9363E);
+}
+
+/* X 轴时间刻度 */
+.slice-axis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+  font-size: 11px;
+  color: var(--text-muted);
+  user-select: none;
+}
+.axis-active-tag {
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+/* 下方联动详情槽（无硬边框微底色） */
+.slice-detail-bar {
+  margin-top: 12px;
+  background: #FFFFFF;
+  border-radius: 6px;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.detail-metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12px;
+}
+.metric-kv { display: inline-flex; align-items: baseline; gap: 6px; }
+.metric-k { color: var(--text-muted); }
+.metric-v { font-weight: 600; color: var(--text-primary); }
+.detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 99px;
+}
+.status-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+/* 快捷定位异常按钮 */
+.quick-nav {
+  display: flex; align-items: center; gap: 8px; margin-top: 12px;
+  font-size: 12px; color: var(--text-muted); flex-wrap: wrap;
+}
+.quick-pill {
+  border: none; background: var(--bg-sub); color: var(--text-secondary);
+  font-size: 11px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.quick-pill:hover { background: var(--bg-sub-hover); color: var(--color-blue); }
+.quick-pill.is-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+.quick-pill.is-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
+
+/* 五态控制 */
+.state-overlay { display: none; padding: 28px 16px; text-align: center; background: var(--bg-sub); border-radius: 6px; }
+body[data-demo-state="loading"] .state-normal { display: none; }
+body[data-demo-state="loading"] .state-loading { display: block; }
+body[data-demo-state="empty"] .state-normal { display: none; }
+body[data-demo-state="empty"] .state-empty { display: block; }
+body[data-demo-state="error"] .state-normal { display: none; }
+body[data-demo-state="error"] .state-error { display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+.skel-bars { display: flex; gap: 3px; height: 42px; align-items: center; margin-bottom: 12px; }
+.skel-bar {
+  flex: 1; height: 34px; border-radius: 2px;
+  background: linear-gradient(90deg, #E8EDF4 25%, #F4F7FB 50%, #E8EDF4 75%);
+  background-size: 200% 100%; animation: skel 1.4s infinite linear;
+}
+.skel-line {
+  height: 36px; border-radius: 6px;
+  background: linear-gradient(90deg, #E8EDF4 25%, #F4F7FB 50%, #E8EDF4 75%);
+  background-size: 200% 100%; animation: skel 1.4s infinite linear;
+}
+@keyframes skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); padding: 3px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+.btn-ghost { border: 1px solid var(--border-hairline); background: #fff; color: var(--text-primary); padding: 4px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+
+/* 浅色精密 Tooltip（对齐 00-foundation lightTooltip） */
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none;
+  background: #FFFFFF; color: #1E232B;
+  border: 1px solid #E2E8F0;
+  padding: 8px 11px; border-radius: 5px; font-size: 11px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05);
+  opacity: 0; transition: opacity 100ms;
+  min-width: 158px;
+}
+#viz-tooltip.show { opacity: 1; }
+.tt-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #EEF1F6; font-weight: 600; color: #1E232B; }
+.tt-row { display: flex; justify-content: space-between; gap: 12px; color: #6F7785; line-height: 1.65; }
+.tt-row b { color: #1E232B; }
+</style>
+</head>
+<body data-demo-state="normal">
+<div class="sample-bar">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <span class="mono" style="font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-TIME-SLICE</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">时间切片探针轴</span>
+  </div>
+  <div class="state-switcher" role="group" aria-label="五态演练">
+    <span class="state-label">状态演练</span>
+    <button class="state-btn active" data-set-state="normal">正常态</button>
+    <button class="state-btn" data-set-state="loading">加载骨架</button>
+    <button class="state-btn" data-set-state="empty">空数据</button>
+    <button class="state-btn" data-set-state="error">异常降级</button>
+  </div>
+</div>
+
+<div class="sample-wrap" data-viz="VIZ2-TIME-SLICE">
+  <div class="card">
+    <div class="card-hd">
+      <div class="card-title-group">
+        <span class="title-bar"></span>
+        <span class="card-title">访问体验定时探测切片</span>
+        <span class="card-sub">每 5 分钟触发一次连通性拨测 · 点击切片查看详情</span>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-dot" style="background:#12A679;"></span>正常</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#FA721B;"></span>抖动</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#D9363E;"></span>异常</span>
+        <span class="legend-item"><span class="legend-dot" style="background:#B0BAC9;"></span>未探测</span>
+      </div>
+    </div>
+
+    <div class="state-normal">
+      <div class="slice-stage">
+        <div class="slice-track" id="slice-track" role="listbox" aria-label="时间切片序列"></div>
+        <div class="slice-axis mono">
+          <span>08:00</span>
+          <span>10:00</span>
+          <span>12:00</span>
+          <span id="axis-current" class="axis-active-tag"></span>
+          <span>16:00</span>
+        </div>
+        <div class="slice-detail-bar" id="slice-detail"></div>
+      </div>
+
+      <div class="quick-nav">
+        <span>异常切片快跳：</span>
+        <button class="quick-pill is-err" data-jump="08:40">08:40 异常</button>
+        <button class="quick-pill is-err" data-jump="10:15">10:15 异常</button>
+        <button class="quick-pill is-warn" data-jump="11:45">11:45 抖动</button>
+        <button class="quick-pill is-err" data-jump="15:20">15:20 异常</button>
+        <button class="quick-pill" data-jump="13:30">13:30 未探测</button>
+      </div>
+    </div>
+
+    <div class="state-overlay state-loading">
+      <div class="skel-bars" id="skel-bars"></div>
+      <div class="skel-line"></div>
+    </div>
+    <div class="state-overlay state-empty">
+      <div style="font-size:12px;color:var(--text-muted);">当前时间窗口内暂无定时探测记录，请确认拨测任务已开启</div>
+    </div>
+    <div class="state-overlay state-error">
+      <span class="pill-warn">探针时序数据拉取失败</span>
+      <button class="btn-ghost" onclick="setGlobalState('normal')">重新加载</button>
+    </div>
+  </div>
+</div>
+
+<div id="viz-tooltip"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* 状态切换 */
+  window.setGlobalState = function (st) {
+    document.body.setAttribute('data-demo-state', st);
+    document.querySelectorAll('.state-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-set-state') === st);
+    });
+  };
+  document.querySelectorAll('.state-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setGlobalState(btn.getAttribute('data-set-state')); });
+  });
+
+  /* 骨架条填充 */
+  var skelWrap = document.getElementById('skel-bars');
+  if (skelWrap) {
+    var skelHtml = '';
+    for (var s = 0; s < 48; s++) skelHtml += '<div class="skel-bar"></div>';
+    skelWrap.innerHTML = skelHtml;
+  }
+
+  /* 生成 08:00 ~ 16:00 每 5 分钟切片数据（脱敏） */
+  var slices = [];
+  var overrides = {
+    '08:40': { status: 'err',  label: '异常', sr: '92.4%', rtt: '186ms', loss: '4.6%' },
+    '10:15': { status: 'err',  label: '异常', sr: '93.1%', rtt: '172ms', loss: '3.8%' },
+    '11:45': { status: 'warn', label: '抖动', sr: '97.2%', rtt: '94ms',  loss: '1.2%' },
+    '13:30': { status: 'miss', label: '未探测', sr: '--',  rtt: '--',    loss: '--'   },
+    '15:20': { status: 'err',  label: '异常', sr: '94.8%', rtt: '164ms', loss: '5.1%' }
+  };
+
+  for (var mTotal = 0; mTotal < 480; mTotal += 5) {
+    var h = 8 + Math.floor(mTotal / 60);
+    var m = mTotal % 60;
+    var pTotal = Math.max(0, mTotal - 5);
+    var ph = 8 + Math.floor(pTotal / 60);
+    var pm = pTotal % 60;
+    var time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    var prev = String(ph).padStart(2, '0') + ':' + String(pm).padStart(2, '0');
+    var ov = overrides[time];
+    slices.push({
+      time: time,
+      range: prev + '~' + time,
+      status: ov ? ov.status : 'ok',
+      label: ov ? ov.label : '正常',
+      sr: ov ? ov.sr : (99.6 + (mTotal % 3) * 0.1).toFixed(1) + '%',
+      rtt: ov ? ov.rtt : (24 + (mTotal % 5) * 3) + 'ms',
+      loss: ov ? ov.loss : '0.0%'
+    });
+  }
+
+  var selectedTime = '15:20';
+  var trackEl = document.getElementById('slice-track');
+  var axisCurEl = document.getElementById('axis-current');
+  var detailEl = document.getElementById('slice-detail');
+  var ttEl = document.getElementById('viz-tooltip');
+
+  var colorMap = {
+    ok:   { fg: '#12A679', bg: '#ECF9F4' },
+    warn: { fg: '#FA721B', bg: '#FFF7E6' },
+    err:  { fg: '#D9363E', bg: '#FFF1F0' },
+    miss: { fg: '#64748B', bg: '#F1F5F9' }
+  };
+
+  function showTT(evt, item) {
+    var c = colorMap[item.status];
+    ttEl.innerHTML =
+      '<div class="tt-hd"><span class="mono">' + item.time + '</span><span style="color:' + c.fg + ';">' + item.label + '</span></div>' +
+      '<div class="tt-row"><span>连通成功率</span><b class="num">' + item.sr + '</b></div>' +
+      '<div class="tt-row"><span>平均 RTT</span><b class="num">' + item.rtt + '</b></div>' +
+      '<div class="tt-row"><span>丢包率</span><b class="num">' + item.loss + '</b></div>';
+    ttEl.classList.add('show');
+    var pad = 12;
+    var x = evt.clientX + pad;
+    var y = evt.clientY - 82;
+    var r = ttEl.getBoundingClientRect();
+    if (x + r.width > window.innerWidth - 10) x = evt.clientX - r.width - pad;
+    if (y < 10) y = evt.clientY + pad;
+    ttEl.style.left = x + 'px';
+    ttEl.style.top = y + 'px';
+  }
+  function hideTT() { ttEl.classList.remove('show'); }
+
+  function renderDetail(item) {
+    var c = colorMap[item.status];
+    axisCurEl.textContent = item.time + '（当前切片时刻）';
+    axisCurEl.style.color = c.fg;
+    axisCurEl.style.background = c.bg;
+
+    detailEl.innerHTML =
+      '<div class="detail-metrics">' +
+        '<span class="metric-kv"><span class="metric-k">选中时间：</span><span class="metric-v mono">' + item.time + '</span></span>' +
+        '<span class="metric-kv"><span class="metric-k">探测窗口：</span><span class="metric-v mono">' + item.range + '</span></span>' +
+        '<span class="metric-kv"><span class="metric-k">连通成功率：</span><span class="metric-v num" style="color:' + (item.status === 'err' ? '#D9363E' : 'var(--text-primary)') + ';">' + item.sr + '</span></span>' +
+        '<span class="metric-kv"><span class="metric-k">平均 RTT：</span><span class="metric-v num">' + item.rtt + '</span></span>' +
+        '<span class="metric-kv"><span class="metric-k">丢包率：</span><span class="metric-v num">' + item.loss + '</span></span>' +
+      '</div>' +
+      '<span class="detail-status" style="color:' + c.fg + ';background:' + c.bg + ';">' +
+        '<span class="status-dot" style="background:' + c.fg + ';"></span>评估状态：' + item.label +
+      '</span>';
+  }
+
+  function renderTrack() {
+    trackEl.innerHTML = slices.map(function (it) {
+      var isSel = it.time === selectedTime;
+      var ring = colorMap[it.status].fg;
+      return '<div class="slice-cell st-' + it.status + (isSel ? ' selected' : '') + '" ' +
+             'data-time="' + it.time + '" style="--sel-ring:' + ring + ';" ' +
+             'role="option" aria-selected="' + isSel + '" tabindex="0"></div>';
+    }).join('');
+
+    var cells = trackEl.querySelectorAll('.slice-cell');
+    cells.forEach(function (cell, i) {
+      var item = slices[i];
+      cell.addEventListener('mousemove', function (e) { showTT(e, item); });
+      cell.addEventListener('mouseleave', hideTT);
+      cell.addEventListener('click', function () {
+        selectedTime = item.time;
+        renderTrack();
+        renderDetail(item);
+      });
+    });
+
+    var current = slices.find(function (s) { return s.time === selectedTime; }) || slices[0];
+    renderDetail(current);
+  }
+
+  document.querySelectorAll('.quick-pill[data-jump]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      selectedTime = btn.getAttribute('data-jump');
+      renderTrack();
+    });
+  });
+
+  renderTrack();
+})();
+</script>
+</body>
+</html>
