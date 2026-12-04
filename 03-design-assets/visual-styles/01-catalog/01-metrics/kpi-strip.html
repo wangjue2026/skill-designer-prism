@@ -1023,9 +1023,189 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 @media (max-width: 1120px) {
-  .foundation-grid, .kpi-triage-wrap, .charts-grid, .dist-grid { grid-template-columns: 1fr; }
-  .kpi-strip-4, .dark-grid { grid-template-columns: repeat(2, 1fr); }
+  .foundation-grid, .kpi-triage-wrap, .charts-grid, .dist-grid, .kpi-comp-grid { grid-template-columns: 1fr; }
+  .kpi-strip-4, .dark-grid, .kpi-status-grid { grid-template-columns: repeat(2, 1fr); }
+  .kpi-white-strip { grid-template-columns: repeat(3, 1fr); row-gap: 14px; }
+  .kpi-ws-item::after { display: none; }
 }
+
+/* ---------- 变体 D：纯白通栏（竖线分隔 · 跨产线通用型） ---------- */
+.kpi-white-strip {
+  background: var(--bg-surface);
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 14px 8px;
+  display: grid;
+  grid-template-columns: 1.25fr repeat(5, 1fr);
+  align-items: stretch;
+}
+.kpi-ws-item {
+  padding: 6px 16px;
+  border-radius: 4px;
+  position: relative;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color var(--motion-dur-fast) var(--motion-ease-std), box-shadow var(--motion-dur-fast);
+}
+.kpi-ws-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 44px;
+  background: var(--border-light);
+}
+.kpi-ws-item:hover { background: var(--bg-sub); }
+.kpi-ws-item.selected {
+  background: var(--color-blue-l50);
+  box-shadow: inset 0 0 0 1.5px var(--color-blue);
+}
+.kpi-ws-item.selected::after { opacity: 0; }
+.kpi-ws-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.kpi-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.kpi-ws-val { font-size: 24px; font-weight: 700; color: var(--text-primary); line-height: 1.2; }
+.kpi-ws-item.is-lead .kpi-ws-val { font-size: 28px; }
+.kpi-ws-sub { font-size: 11px; color: var(--text-weak); white-space: nowrap; }
+
+/* ---------- 变体 E：非对称总分构成多栏卡（1 构成主卡 + 2 业务影响卡） ---------- */
+.kpi-comp-grid {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.kpi-comp-card {
+  background: var(--bg-surface);
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 16px 18px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.kpi-comp-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.kpi-comp-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.kpi-comp-num { font-size: 26px; font-weight: 700; color: var(--text-primary); line-height: 1.15; }
+.kpi-stack-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--bg-sub);
+}
+.kpi-stack-seg {
+  height: 100%;
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+.kpi-stack-seg:hover { opacity: 0.85; }
+.kpi-comp-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kpi-leg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--bg-sub);
+  cursor: pointer;
+  transition: all var(--motion-dur-fast);
+}
+.kpi-leg-chip:hover { background: var(--bg-sub-hover); color: var(--text-primary); }
+.kpi-leg-chip.selected {
+  background: var(--color-blue-l50);
+  color: var(--color-blue);
+  box-shadow: inset 0 0 0 1.5px var(--color-blue);
+}
+.kpi-prog-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border-light);
+  overflow: hidden;
+}
+.kpi-prog-fill { height: 100%; border-radius: 3px; background: var(--sem-err-text); }
+.kpi-comp-foot { font-size: 11px; color: var(--text-weak); }
+
+/* ---------- 变体 F：极简多栏状态/队列卡（4 栏独立白卡 · 无折线） ---------- */
+.kpi-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.kpi-status-card {
+  background: var(--bg-surface);
+  border-radius: 6px;
+  box-shadow: var(--shadow-card);
+  padding: 14px 16px 14px 18px;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  transition: box-shadow var(--motion-dur-fast) var(--motion-ease-std), transform var(--motion-dur-fast);
+}
+.kpi-status-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent, var(--color-blue));
+}
+.kpi-status-card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
+.kpi-status-card.selected {
+  box-shadow: inset 0 0 0 1.5px var(--color-blue), 0 0 0 3px rgba(28, 110, 255, 0.12);
+}
+.kpi-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.kpi-status-num { font-size: 26px; font-weight: 700; color: var(--text-primary); line-height: 1.2; }
+.kpi-status-foot { font-size: 11px; color: var(--text-weak); }
 .sample-bar {
   max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center;
   justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -1057,10 +1237,13 @@ body { padding: 20px 24px 48px; }
         <span class="sec-tag">适配场景：列表分诊页 / 统计类首页</span>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
-        <div class="seg-tabs" data-tab-group="kpi">
-          <button class="seg-tab active" data-tab="triage">变体 A · 列表分诊轻概览（可点筛选）</button>
-          <button class="seg-tab" data-tab="spark">变体 B · 统计首页总分指标条</button>
-          <button class="seg-tab" data-tab="wash">变体 C · 轻洗蓝渐变通栏（VIZ-01-A）</button>
+        <div class="seg-tabs" data-tab-group="kpi" style="flex-wrap:wrap;">
+          <button class="seg-tab active" data-tab="triage">变体 A · 粉彩分诊组卡</button>
+          <button class="seg-tab" data-tab="spark">变体 B · 微折线趋势卡</button>
+          <button class="seg-tab" data-tab="wash">变体 C · 轻洗蓝通栏</button>
+          <button class="seg-tab" data-tab="white-strip">变体 D · 纯白通栏（通用）</button>
+          <button class="seg-tab" data-tab="composite">变体 E · 总分构成多栏</button>
+          <button class="seg-tab" data-tab="status-cards">变体 F · 状态队列多栏卡</button>
         </div>
         <button class="btn-ghost" id="btn-toggle-kpi">隐藏概览</button>
       </div>
@@ -1240,6 +1423,134 @@ body { padding: 20px 24px 48px; }
             </div>
           </div>
         </div>
+
+        <!-- 变体 D：纯白通栏（竖线分隔 · 跨产线通用型） -->
+        <div data-pane-group="kpi" data-pane="white-strip" style="display:none;">
+          <div class="kpi-white-strip">
+            <div class="kpi-ws-item is-lead" data-kpi-filter="范围：全部有效攻击路径 (2,846)">
+              <div class="kpi-ws-label">有效攻击路径</div>
+              <div class="kpi-ws-val num">2,846</div>
+              <div class="kpi-ws-sub">较昨日 +142 · 置信度 ≥80%</div>
+            </div>
+            <div class="kpi-ws-item" data-kpi-filter="风险等级：高危路径 (412)">
+              <div class="kpi-ws-label"><span class="kpi-dot" style="background:var(--sem-err-text);"></span>高危路径</div>
+              <div class="kpi-ws-val num" style="color:var(--sem-err-text);">412</div>
+              <div class="kpi-ws-sub">占比 14.5%</div>
+            </div>
+            <div class="kpi-ws-item" data-kpi-filter="风险等级：中危路径 (1,326)">
+              <div class="kpi-ws-label"><span class="kpi-dot" style="background:var(--sem-warn-text);"></span>中危路径</div>
+              <div class="kpi-ws-val num">1,326</div>
+              <div class="kpi-ws-sub">占比 46.6%</div>
+            </div>
+            <div class="kpi-ws-item" data-kpi-filter="风险等级：低危路径 (1,108)">
+              <div class="kpi-ws-label"><span class="kpi-dot" style="background:var(--sem-mute-text);"></span>低危路径</div>
+              <div class="kpi-ws-val num" style="color:var(--text-secondary);">1,108</div>
+              <div class="kpi-ws-sub">占比 38.9%</div>
+            </div>
+            <div class="kpi-ws-item" data-kpi-filter="资产筛选：受影响核心资产 (24/37)">
+              <div class="kpi-ws-label">受影响核心资产</div>
+              <div class="kpi-ws-val num"><span style="color:var(--sem-err-text);">24</span><span style="font-size:15px;font-weight:500;color:var(--text-weak);"> / 37</span></div>
+              <div class="kpi-ws-sub">影响覆盖率 64.9%</div>
+            </div>
+            <div class="kpi-ws-item" data-kpi-filter="治理焦点：关键遏制点 (18)">
+              <div class="kpi-ws-label">关键遏制点</div>
+              <div class="kpi-ws-val num" style="color:var(--color-blue);">18</div>
+              <div class="kpi-ws-sub">含 P0 优先 3 个</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 变体 E：非对称总分构成多栏卡（1 构成主卡 + 2 业务影响卡） -->
+        <div data-pane-group="kpi" data-pane="composite" style="display:none;">
+          <div class="kpi-comp-grid">
+            <div class="kpi-comp-card">
+              <div class="kpi-comp-hd">
+                <span>有效攻击路径构成</span>
+                <span class="pill pill-blue">近 24h 重算</span>
+              </div>
+              <div class="kpi-comp-val-row">
+                <span class="kpi-comp-num num">2,846</span>
+                <span style="font-size:12px;color:var(--text-weak);">条有效路径（置信度 ≥80%）</span>
+              </div>
+              <div class="kpi-stack-bar" role="img" aria-label="高危14.5%、中危46.6%、低危38.9%">
+                <div class="kpi-stack-seg" style="width:14.5%;background:var(--sem-err-text);" data-kpi-filter="风险等级：高危路径 (412)" title="高危 412 (14.5%)"></div>
+                <div class="kpi-stack-seg" style="width:46.6%;background:var(--sem-warn-text);" data-kpi-filter="风险等级：中危路径 (1,326)" title="中危 1,326 (46.6%)"></div>
+                <div class="kpi-stack-seg" style="width:38.9%;background:#CBD5E1;" data-kpi-filter="风险等级：低危路径 (1,108)" title="低危 1,108 (38.9%)"></div>
+              </div>
+              <div class="kpi-comp-legend">
+                <span class="kpi-leg-chip" data-kpi-filter="风险等级：高危路径 (412)"><span class="kpi-dot" style="background:var(--sem-err-text);"></span>高危 <b class="num" style="color:var(--sem-err-text);">412</b> <span style="color:var(--text-weak);">14.5%</span></span>
+                <span class="kpi-leg-chip" data-kpi-filter="风险等级：中危路径 (1,326)"><span class="kpi-dot" style="background:var(--sem-warn-text);"></span>中危 <b class="num">1,326</b> <span style="color:var(--text-weak);">46.6%</span></span>
+                <span class="kpi-leg-chip" data-kpi-filter="风险等级：低危路径 (1,108)"><span class="kpi-dot" style="background:#94A0B2;"></span>低危 <b class="num">1,108</b> <span style="color:var(--text-weak);">38.9%</span></span>
+              </div>
+            </div>
+
+            <div class="kpi-comp-card">
+              <div class="kpi-comp-hd">
+                <span>受影响核心资产</span>
+                <span class="pill pill-err">影响率 64.9%</span>
+              </div>
+              <div class="kpi-comp-val-row">
+                <span class="kpi-comp-num num"><span style="color:var(--sem-err-text);">24</span><span style="font-size:16px;font-weight:500;color:var(--text-weak);"> / 37</span></span>
+              </div>
+              <div class="kpi-prog-track"><div class="kpi-prog-fill" style="width:64.9%;"></div></div>
+              <div class="kpi-comp-foot">含财务核心库、ERP 数据库等 9 个 L1 资产</div>
+            </div>
+
+            <div class="kpi-comp-card">
+              <div class="kpi-comp-hd">
+                <span>关键遏制点</span>
+                <span class="pill pill-warn">3 个 P0 待处置</span>
+              </div>
+              <div class="kpi-comp-val-row">
+                <span class="kpi-comp-num num" style="color:var(--color-blue);">18</span>
+                <span style="font-size:12px;color:var(--text-weak);">个收敛咽喉</span>
+              </div>
+              <div class="kpi-comp-legend">
+                <span class="kpi-leg-chip" data-kpi-filter="优先级：P0 遏制点 (3)">P0 <b class="num" style="color:var(--sem-err-text);">3</b></span>
+                <span class="kpi-leg-chip" data-kpi-filter="优先级：P1 遏制点 (7)">P1 <b class="num">7</b></span>
+                <span class="kpi-leg-chip" data-kpi-filter="优先级：P2 遏制点 (8)">P2 <b class="num">8</b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 变体 F：极简多栏状态/队列卡（4 栏独立白卡 · 无折线） -->
+        <div data-pane-group="kpi" data-pane="status-cards" style="display:none;">
+          <div class="kpi-status-grid">
+            <div class="kpi-status-card" style="--accent:var(--sem-err-text);" data-kpi-filter="任务状态：待处理 (7)">
+              <div class="kpi-status-top">
+                <span>待处理</span>
+                <span class="pill pill-err">含 3 个 P0</span>
+              </div>
+              <div class="kpi-status-num num" style="color:var(--sem-err-text);">7</div>
+              <div class="kpi-status-foot">优先处置预计可阻断 486 条路径</div>
+            </div>
+            <div class="kpi-status-card" style="--accent:var(--color-blue);" data-kpi-filter="任务状态：治理中 (4)">
+              <div class="kpi-status-top">
+                <span>治理推进中</span>
+                <span class="pill pill-blue">SLA 正常</span>
+              </div>
+              <div class="kpi-status-num num">4</div>
+              <div class="kpi-status-foot">平均处置耗时 1.4 天</div>
+            </div>
+            <div class="kpi-status-card" style="--accent:var(--sem-ok-text);" data-kpi-filter="任务状态：已闭环 (18)">
+              <div class="kpi-status-top">
+                <span>已闭环验证</span>
+                <span class="pill pill-ok">完成率 72%</span>
+              </div>
+              <div class="kpi-status-num num" style="color:var(--sem-ok-text);">18</div>
+              <div class="kpi-status-foot">本周净降高危路径 312 条</div>
+            </div>
+            <div class="kpi-status-card" style="--accent:#94A0B2;" data-kpi-filter="任务状态：已忽略 (3)">
+              <div class="kpi-status-top">
+                <span>已忽略 / 挂起</span>
+                <span class="pill pill-mute">到期复审 1</span>
+              </div>
+              <div class="kpi-status-num num" style="color:var(--text-secondary);">3</div>
+              <div class="kpi-status-foot">均已留存审批人及到期复核日</div>
+            </div>
+          </div>
+        </div>
         <div id="kpi-filter-bar" class="filter-feedback" style="display:none;">
           <span id="kpi-filter-text"></span>
           <button class="btn-ghost" id="btn-clear-kpi" style="height:24px;font-size:11px;">清除联动筛选</button>
@@ -1345,10 +1656,11 @@ body { padding: 20px 24px 48px; }
 
   const kpiFilterBar = document.getElementById('kpi-filter-bar');
   const kpiFilterText = document.getElementById('kpi-filter-text');
-  document.querySelectorAll('.tint-card[data-kpi-filter], .kpi-wash-item[data-kpi-filter]').forEach(card => {
+  const kpiClickables = () => document.querySelectorAll('[data-kpi-filter]');
+  kpiClickables().forEach(card => {
     card.addEventListener('click', () => {
       const wasSelected = card.classList.contains('selected');
-      document.querySelectorAll('.tint-card.selected, .kpi-wash-item.selected').forEach(c => c.classList.remove('selected'));
+      document.querySelectorAll('[data-kpi-filter].selected').forEach(c => c.classList.remove('selected'));
       if (!wasSelected) {
         card.classList.add('selected');
         kpiFilterText.textContent = '已联动筛选下方对象列表 → ' + card.getAttribute('data-kpi-filter');
@@ -1359,7 +1671,7 @@ body { padding: 20px 24px 48px; }
     });
   });
   const _bck = document.getElementById('btn-clear-kpi'); if (_bck) _bck.addEventListener('click', () => {
-    document.querySelectorAll('.tint-card.selected, .kpi-wash-item.selected').forEach(c => c.classList.remove('selected'));
+    document.querySelectorAll('[data-kpi-filter].selected').forEach(c => c.classList.remove('selected'));
     kpiFilterBar.style.display = 'none';
   });
 

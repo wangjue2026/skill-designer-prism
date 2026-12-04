@@ -5,9 +5,9 @@
   "items": [
     {
       "key": "VIZ2-KPI-STRIP",
-      "name": "顶部 KPI 指标概览条",
+      "name": "顶部 KPI 指标概览条（6 变体：A粉彩分诊 / B微折线 / C洗蓝通栏 / D纯白通栏 / E总分构成多栏 / F状态队列多栏）",
       "category": "01-metrics",
-      "scenarios": ["列表分诊页", "统计类首页"],
+      "scenarios": ["列表分诊页", "统计类首页", "态势分析页", "治理队列页"],
       "spec": "01-metrics/kpi-strip.md",
       "template": "01-metrics/kpi-strip.html",
       "legacyAliases": ["VIZ-01-A", "VIZ-01-A2", "VIZ-01-B2"],
