@@ -1025,8 +1025,8 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 @media (max-width: 1120px) {
   .foundation-grid, .kpi-triage-wrap, .charts-grid, .dist-grid, .kpi-comp-grid { grid-template-columns: 1fr; }
   .kpi-strip-4, .dark-grid, .kpi-status-grid { grid-template-columns: repeat(2, 1fr); }
-  .kpi-white-strip { grid-template-columns: repeat(3, 1fr); row-gap: 14px; }
-  .kpi-ws-item::after { display: none; }
+  .kpi-white-strip { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 14px; padding: 14px 12px; }
+  .kpi-ws-sep { display: none; }
 }
 
 /* ---------- 变体 D：纯白通栏（竖线分隔 · 跨产线通用型） ---------- */
@@ -1034,13 +1034,20 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
   background: var(--bg-surface);
   border-radius: 6px;
   box-shadow: var(--shadow-card);
-  padding: 14px 8px;
-  display: grid;
-  grid-template-columns: 1.25fr repeat(5, 1fr);
-  align-items: stretch;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kpi-ws-sep {
+  width: 1px;
+  height: 44px;
+  background: var(--border-light);
+  flex-shrink: 0;
 }
 .kpi-ws-item {
-  padding: 6px 16px;
+  padding: 6px 14px;
   border-radius: 4px;
   position: relative;
   cursor: pointer;
@@ -1050,22 +1057,11 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
   gap: 4px;
   transition: background-color var(--motion-dur-fast) var(--motion-ease-std), box-shadow var(--motion-dur-fast);
 }
-.kpi-ws-item:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1px;
-  height: 44px;
-  background: var(--border-light);
-}
 .kpi-ws-item:hover { background: var(--bg-sub); }
 .kpi-ws-item.selected {
   background: var(--color-blue-l50);
   box-shadow: inset 0 0 0 1.5px var(--color-blue);
 }
-.kpi-ws-item.selected::after { opacity: 0; }
 .kpi-ws-label {
   font-size: 12px;
   color: var(--text-muted);
@@ -1171,7 +1167,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
   background: var(--bg-surface);
   border-radius: 6px;
   box-shadow: var(--shadow-card);
-  padding: 14px 16px 14px 18px;
+  padding: 16px 16px 14px;
   height: 100%;
   position: relative;
   overflow: hidden;
@@ -1185,11 +1181,10 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 .kpi-status-card::before {
   content: "";
   position: absolute;
+  top: 0;
   left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
+  right: 0;
+  height: 3px;
   background: var(--accent, var(--color-blue));
 }
 .kpi-status-card:hover { box-shadow: var(--shadow-card-hover); transform: translateY(-1px); }
@@ -1432,26 +1427,31 @@ body { padding: 20px 24px 48px; }
               <div class="kpi-ws-val num">2,846</div>
               <div class="kpi-ws-sub">较昨日 +142 · 置信度 ≥80%</div>
             </div>
+            <div class="kpi-ws-sep" aria-hidden="true"></div>
             <div class="kpi-ws-item" data-kpi-filter="风险等级：高危路径 (412)">
               <div class="kpi-ws-label"><span class="kpi-dot" style="background:var(--sem-err-text);"></span>高危路径</div>
               <div class="kpi-ws-val num" style="color:var(--sem-err-text);">412</div>
               <div class="kpi-ws-sub">占比 14.5%</div>
             </div>
+            <div class="kpi-ws-sep" aria-hidden="true"></div>
             <div class="kpi-ws-item" data-kpi-filter="风险等级：中危路径 (1,326)">
               <div class="kpi-ws-label"><span class="kpi-dot" style="background:var(--sem-warn-text);"></span>中危路径</div>
               <div class="kpi-ws-val num">1,326</div>
               <div class="kpi-ws-sub">占比 46.6%</div>
             </div>
+            <div class="kpi-ws-sep" aria-hidden="true"></div>
             <div class="kpi-ws-item" data-kpi-filter="风险等级：低危路径 (1,108)">
               <div class="kpi-ws-label"><span class="kpi-dot" style="background:var(--sem-mute-text);"></span>低危路径</div>
               <div class="kpi-ws-val num" style="color:var(--text-secondary);">1,108</div>
               <div class="kpi-ws-sub">占比 38.9%</div>
             </div>
+            <div class="kpi-ws-sep" aria-hidden="true"></div>
             <div class="kpi-ws-item" data-kpi-filter="资产筛选：受影响核心资产 (24/37)">
               <div class="kpi-ws-label">受影响核心资产</div>
               <div class="kpi-ws-val num"><span style="color:var(--sem-err-text);">24</span><span style="font-size:15px;font-weight:500;color:var(--text-weak);"> / 37</span></div>
               <div class="kpi-ws-sub">影响覆盖率 64.9%</div>
             </div>
+            <div class="kpi-ws-sep" aria-hidden="true"></div>
             <div class="kpi-ws-item" data-kpi-filter="治理焦点：关键遏制点 (18)">
               <div class="kpi-ws-label">关键遏制点</div>
               <div class="kpi-ws-val num" style="color:var(--color-blue);">18</div>
