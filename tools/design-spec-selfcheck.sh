@@ -51,7 +51,7 @@ echo "============================================================"
 # ---------- 1/8 组件真实性（SP-A-01）----------
 head_ "1/8 组件真实性（SP-A-01 · 已登记 或 已显式声明来源）"
 MAPTOK=$(grep -oE 'Ix[A-Za-z]+' "$MAP" | sort -u)
-DECL_RE='未在|未登记|保留蒸馏|查无|无对应|产线|已声明'
+DECL_RE='未在组件库|未登记|保留蒸馏|查无此组件|无对应组件|产线定制|已声明来源'
 UNDEF=""
 for t in $(grep -oE 'Ix[A-Za-z]+' "$SPEC" | sort -u); do
   if printf '%s\n' "$MAPTOK" | grep -qx "$t"; then continue; fi
@@ -66,7 +66,7 @@ fi
 # ---------- 2/8 页面模板真实性（SP-A-02）----------
 head_ "2/8 页面模板真实性（SP-A-02 · 资产库存在 或 已显式声明借用）"
 REALTPL=$(grep -oE 'page-[a-z]+-[a-z]+' "$PAGETYPES" | sort -u)
-TPL_DECL_RE='无对应模板|套头借|模板库|自定义|产线|已声明'
+TPL_DECL_RE='无对应模板|套头借用|自定义模板|产线定制模板|已声明借用|模板库缺口'
 BADTPL=""
 for t in $(grep -oE 'page-[a-z]+-[a-z]+' "$SPEC" | sort -u); do
   if printf '%s\n' "$REALTPL" | grep -qx "$t"; then continue; fi
@@ -105,22 +105,31 @@ COLOR_RESULT=$(node -e '
   html = html.replace(/<details[^>]*class="[^"]*sketch-fold[^"]*"[\s\S]*?<\/details>/gi, "");
   // 剔除 HTML 注释
   html = html.replace(/<!--[\s\S]*?-->/g, "");
-  // 剔除 data-viz="REF..." 块内部的 <svg>...</svg> 与 <pre>/<code> 深色代码块（保骨微调协议：允许保留图表梯度色阶与代码语法高亮）
+  // 剔除 data-viz="REF..." 块内部的 <svg>...</svg> 与 <pre>/<code> 深色代码块（仅限 REF 块内，禁止独立无声明豁免）
   html = html.replace(/<([a-zA-Z][\w-]*)[^>]*data-viz="REF[^"]*"[^>]*>[\s\S]*?<\/\1>/gi, (blk) => {
     return blk
       .replace(/<svg[\s\S]*?<\/svg>/gi, "")
       .replace(/<pre[\s\S]*?<\/pre>/gi, "");
   });
-  // 同时剔除独立标注了 data-viz-ref-graphic 的 SVG/Canvas/代码块
-  html = html.replace(/<(svg|pre)[^>]*data-viz-ref-graphic[^>]*>[\s\S]*?<\/\1>/gi, "");
 
+  const toHex6 = (r, g, b) => "#" + [r, g, b].map(n => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0")).join("").toUpperCase();
   const bad = new Set();
   for (const line of html.split(/\r?\n/)) {
-    if (/^\s*(<!--|>|\||\*|-|#)/.test(line)) continue;
-    (line.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach(c => {
-      const u = c.toUpperCase();
-      if (!white.has(u)) bad.add(u);
+    // 6位/8位 hex
+    (line.match(/#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?\b/g) || []).forEach(c => {
+      const u = c.slice(0, 7).toUpperCase();
+      if (!white.has(u)) bad.add(c.toUpperCase());
     });
+    // 3位简写 hex（防 #f00 绕过）
+    (line.match(/#[0-9A-Fa-f]{3}\b/g) || []).forEach(c => {
+      const u = ("#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toUpperCase();
+      if (!white.has(u)) bad.add(c.toUpperCase());
+    });
+    // rgb() / rgba()（防 rgb(255,0,0) 绕过）
+    for (const m of line.matchAll(/rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*,\s*[\d.]+)?\s*\)/gi)) {
+      const u = toHex6(m[1], m[2], m[3]);
+      if (!white.has(u)) bad.add(m[0] + "→" + u);
+    }
   }
   if (bad.size === 0) console.log("PASS|全部色值均命中设计资产白名单（草图折叠区与 REF 内部图形已按协议豁免）");
   else console.log("FAIL|非设计资产色值（严禁 AI 自造色值）: " + [...bad].sort().join(" "));
@@ -141,11 +150,12 @@ if [ -z "$DANGER_BTN" ]; then
 else
   echo "  ❌ 出现\"危险型\"按钮（设计资产只有主按钮 / 普通按钮两种）"; is_bad
 fi
-REDBTN=$(grep -nE '<(button|span|a)[^>]*class="[^"]*btn[^"]*"[^>]*background:\s*(#D9363E|#CF171D|var\(--danger-t\))' "$SPEC" || true)
-if [ -z "$REDBTN" ]; then
+REDBTN=$(grep -niE '<(button|span|a|div)[^>]*class="[^"]*btn[^"]*"[^>]*background(-color)?:\s*(#D9363E|#CF171D|#F52727|#FF4D4F|var\(--danger-t\))' "$SPEC" || true)
+REDBTN_CSS=$(grep -niE '\.(wf-)?btn-danger[^{]*\{[^}]*background(-color)?:\s*(#D9363E|#CF171D|#F52727|#FF4D4F)' "$SPEC" || true)
+if [ -z "$REDBTN" ] && [ -z "$REDBTN_CSS" ]; then
   echo "  ✅ 未检出红色实心按钮（danger 底色 + 白字）"
 else
-  echo "  ❌ 检出红色实心按钮:"; printf '%s\n' "$REDBTN" | sed 's/^/     /'; is_bad
+  echo "  ❌ 检出红色实心按钮:"; printf '%s\n%s\n' "$REDBTN" "$REDBTN_CSS" | sed '/^$/d;s/^/     /'; is_bad
 fi
 
 # ---------- 5/8 引用文件可解析（SP-A-05）----------
@@ -168,22 +178,25 @@ if [ -z "$FOURTH" ]; then
   FOURTH=$(grep -n '<h3[^>]*>\s*7\.' "$SPEC" | head -1 | cut -d: -f1)
 fi
 if [ -z "$FOURTH" ]; then
-  echo "  ⚠️ 未定位到第四章 / 第7节，跳过本项"
+  echo "  ❌ 未定位到第四章 / 第7节（无法验证经验落点，禁止静默跳过）"; is_bad
 else
+  SPEC_NOCMT=$(mktemp /tmp/spec-nocmt.XXXXXX)
+  node -e 'const fs=require("fs"); fs.writeFileSync(process.argv[2], fs.readFileSync(process.argv[1],"utf8").replace(/<!--[\s\S]*?-->/g,""));' "$SPEC" "$SPEC_NOCMT"
   ORPHAN=""
-  for ep in $(grep -oE 'EP-[0-9]+' "$SPEC" | sort -u); do
-    REAL_REF=$(grep -nE "${ep}([^0-9]|$)" "$SPEC" | grep -vE '(如禁止写|禁止写入|举例|如：EP|EP-xx|说明|规则|禁止在 UI)' || true)
+  for ep in $(grep -oE 'EP-[0-9]+' "$SPEC_NOCMT" | sort -u); do
+    REAL_REF=$(grep -nE "${ep}([^0-9]|$)" "$SPEC_NOCMT" | grep -vE '(如禁止写|禁止写入|举例|如：EP|EP-xx|说明|规则|禁止在 UI)' || true)
     [ -z "$REAL_REF" ] && continue
     n=$(printf '%s\n' "$REAL_REF" | cut -d: -f1 | awk -v t="$FOURTH" '$1 > t' | wc -l | tr -d ' ')
     [ "$n" -eq 0 ] && ORPHAN="$ORPHAN $ep"
   done
   ORPHANH=""
-  for ep in $(grep -oE 'D[0-9][0-9]-EP[0-9]+' "$SPEC" | sort -u); do
-    n=$(grep -nE "${ep}([^0-9]|$)" "$SPEC" | cut -d: -f1 | awk -v t="$FOURTH" '$1 > t' | wc -l | tr -d ' ')
+  for ep in $(grep -oE 'D[0-9][0-9]-EP[0-9]+' "$SPEC_NOCMT" | sort -u); do
+    n=$(grep -nE "${ep}([^0-9]|$)" "$SPEC_NOCMT" | cut -d: -f1 | awk -v t="$FOURTH" '$1 > t' | wc -l | tr -d ' ')
     [ "$n" -eq 0 ] && ORPHANH="$ORPHANH $ep"
   done
+  rm -f "$SPEC_NOCMT"
   if [ -z "$ORPHAN" ] && [ -z "$ORPHANH" ]; then
-    echo "  ✅ 全部经验编号均在第 7 节页面中有落点，无空头引用"
+    echo "  ✅ 全部经验编号均在第 7 节页面中有落点，无空头引用（已剥离 HTML 注释）"
   else
     [ -n "$ORPHAN" ] && { echo "  ❌ 历史纵向空头引用:$ORPHAN"; is_bad; }
     [ -n "$ORPHANH" ] && { echo "  ❌ 横向空头引用（D0x-EPxx 被引用但无页面承载）:$ORPHANH"; is_bad; }
@@ -356,7 +369,8 @@ VIZ_RESULT=$(node -e '
 
     if (isRef) {
       refCnt++;
-      // REF 保骨微调分流校验：不强求 VIZ-xx 与 件型线框.md，改查「语义 + 依据 + Part1/草图溯源 + 微调说明」
+      // REF 保骨微调分流校验：防 4 关键词糊弄，要求实质性说明（≥40字）+ 语义 + 依据 + 溯源 + 微调要点
+      if (plain.trim().length < 40) errors.push("第 " + (i + 1) + " 个 REF《可视化件声明》过短（<40 字），禁止敷衍填表");
       if (!/语义/.test(plain)) errors.push("第 " + (i + 1) + " 个 REF《可视化件声明》缺「语义」说明");
       if (!/(语义不符|资产未覆盖)/.test(plain)) errors.push("第 " + (i + 1) + " 个 REF《可视化件声明》缺依据（须写「语义不符」或「资产未覆盖」）");
       if (!/(草图|Part1|P\d|DX-)/i.test(plain)) errors.push("第 " + (i + 1) + " 个 REF《可视化件声明》缺 Part1/草图溯源");

@@ -18,11 +18,14 @@
 
 const fs = require("fs");
 const path = require("path");
+const { isPortAlive, launchHeadless, connectCdp } = require("./lib/headless-chrome");
 
 const PORT = process.env.CDP_PORT || "9222";
 const BASE = `http://127.0.0.1:${PORT}`;
 const MARK = "prism-visual-audit-session";
 const SESSION_PAGE = path.join(__dirname, "fixtures", "visual", ".audit-session.html");
+
+let autoSession = null;
 
 const BLOCK_SEL = ".blk, .sec, .panel, .card, [data-measure-block]";
 const CARD_SEL = ".card, .wf-card, .kpi-card";
@@ -192,6 +195,97 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
     });
     out.cards.push({ cls: el.className && String(el.className).slice(0, 60), x: r.x, w: r.w, h: r.h, ops: ops, label: (el.textContent || '').trim().slice(0, 24) });
   });
+
+  // 真渲染 SVG / 可视化载体体检：0x0 空图、SVG 文本重叠、浏览器真实计算样式下的 SVG 文本对比度
+  const parseRgb = (str) => {
+    const m = String(str || '').match(/rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)/i);
+    if (!m) return null;
+    if (m[4] !== undefined && parseFloat(m[4]) === 0) return null;
+    return [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)];
+  };
+  const lum = (rgb) => {
+    const a = rgb.map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  };
+  const cr = (c1, c2) => { const l1 = lum(c1), l2 = lum(c2); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
+
+  out.svgAudit = { emptyVizs: [], svgOverlaps: [], svgLowContrast: [] };
+  document.querySelectorAll('[data-viz], [data-hero]').forEach((el) => {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') return;
+    const r = el.getBoundingClientRect();
+    const label = el.getAttribute('data-viz') || el.className || el.tagName.toLowerCase();
+    if (r.width < 10 || r.height < 10) {
+      out.svgAudit.emptyVizs.push({ label: String(label).slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) });
+      return;
+    }
+    const svgs = Array.from(el.querySelectorAll('svg'));
+    svgs.forEach((svg) => {
+      const ss = getComputedStyle(svg);
+      if (ss.display === 'none' || ss.visibility === 'hidden') return;
+      const sr = svg.getBoundingClientRect();
+      if (sr.width < 10 || sr.height < 10) {
+        out.svgAudit.emptyVizs.push({ label: String(label).slice(0, 40) + ' > svg', w: Math.round(sr.width), h: Math.round(sr.height) });
+      }
+    });
+  });
+
+  document.querySelectorAll('svg').forEach((svg) => {
+    if (!visible(svg)) return;
+    const sr = svg.getBoundingClientRect();
+    if (sr.width < 60 && sr.height < 60) return; // 跳过小图标
+    const texts = Array.from(svg.querySelectorAll('text')).filter((t) => {
+      if (!visible(t)) return false;
+      const txt = (t.textContent || '').trim();
+      return txt.length >= 1;
+    });
+    const shapes = Array.from(svg.querySelectorAll('rect, circle, ellipse, polygon')).filter(visible).map((sh) => {
+      const br = sh.getBoundingClientRect();
+      const fill = parseRgb(getComputedStyle(sh).fill);
+      return { r: br, fill, rawFill: getComputedStyle(sh).fill };
+    }).filter((x) => x.fill);
+
+    const tBoxes = texts.map((t) => {
+      const br = t.getBoundingClientRect();
+      const cs = getComputedStyle(t);
+      const fg = parseRgb(cs.fill);
+      const txt = (t.textContent || '').trim().slice(0, 20);
+      const fs = parseFloat(cs.fontSize) || 12;
+      if (fg) {
+        const cx = br.x + br.width / 2, cy = br.y + br.height / 2;
+        let bg = [255, 255, 255], bgRaw = 'rgb(255, 255, 255)';
+        for (let k = shapes.length - 1; k >= 0; k--) {
+          const sr2 = shapes[k].r;
+          if (cx >= sr2.x && cx <= sr2.x + sr2.width && cy >= sr2.y && cy <= sr2.y + sr2.height) {
+            bg = shapes[k].fill;
+            bgRaw = shapes[k].rawFill;
+            break;
+          }
+        }
+        const ratio = cr(fg, bg);
+        const need = fs >= 24 ? 3.0 : 4.5;
+        if (ratio < need) {
+          out.svgAudit.svgLowContrast.push({ text: txt, fg: cs.fill, bg: bgRaw, ratio: Math.round(ratio * 100) / 100, need });
+        }
+      }
+      return { txt, x: br.x, y: br.y, w: br.width, h: br.height };
+    });
+
+    for (let i = 0; i < tBoxes.length; i++) {
+      for (let j = i + 1; j < tBoxes.length; j++) {
+        const a = tBoxes[i], b = tBoxes[j];
+        const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+        const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+        const inter = ix * iy;
+        if (inter <= 0) continue;
+        const minArea = Math.min(a.w * a.h, b.w * b.h);
+        if (minArea > 0 && inter / minArea >= 0.35) {
+          out.svgAudit.svgOverlaps.push({ a: a.txt, b: b.txt, pct: Math.round((inter / minArea) * 100) });
+        }
+      }
+    }
+  });
+
   return JSON.stringify(out);
 })()`;
 
@@ -274,51 +368,75 @@ async function openSession() {
   throw new Error("无法新建调试页（/json/new）");
 }
 
-/** 关闭全部量测会话标签页；跑完整批门禁后调用一次 */
+/** 关闭全部量测会话标签页，以及由本进程自动拉起的临时无头 Chrome */
 async function closeSession() {
-  if (!(await portAlive())) return 0;
-  const all = await listTargets();
-  const hit = all.filter(tagged);
-  for (const t of hit) {
-    try { await fetch(`${BASE}/json/close/${t.id}`); } catch { /* 忽略 */ }
+  let closed = 0;
+  if (autoSession) {
+    try { await autoSession.close(); } catch { /* 忽略 */ }
+    autoSession = null;
+    closed++;
   }
-  return hit.length;
+  if (await portAlive()) {
+    const all = await listTargets();
+    const hit = all.filter(tagged);
+    for (const t of hit) {
+      try { await fetch(`${BASE}/json/close/${t.id}`); closed++; } catch { /* 忽略 */ }
+    }
+  }
+  return closed;
 }
 
 /**
- * 量测一份产物，返回 { content, page, grid, blocks, cards, vizs, tables, viewport }；端口未开返回 null。 支持 <html data-viewport-width="1760"> 覆盖断点视口。
- * 复用同一个标签页，只 navigate，不新建 / 不关闭。
+ * 量测一份产物（支持本地 HTML 或 http(s):// URL），返回 { content, page, grid, blocks, cards, vizs, tables, svgAudit, viewport }。
+ * 若外部 9222 未开，自动拉起安全无头 Chrome（headless_shell / --use-mock-keychain）并复用至进程结束；
+ * 启动失败直接抛错（Fail-Closed，绝不静默返回 null 拿假绿灯）。
  */
 async function measure(file, opts = {}) {
-  if (!(await portAlive())) return null;
-  const abs = path.resolve(file);
-  if (!fs.existsSync(abs)) throw new Error(`文件不存在：${abs}`);
-  const html = fs.readFileSync(abs, 'utf8');
-  const vp = /data-viewport-width=["'](\d+)["']/i.exec(html);
-  const width = vp ? Math.max(320, Math.min(2560, parseInt(vp[1], 10))) : 1440;
-  const target = (await findSession()) || (await openSession());
-  const ws = await connect(target.webSocketDebuggerUrl);
-  const send = client(ws);
+  const isUrl = /^https?:\/\//i.test(String(file || ''));
+  let targetUrl = file;
+  let width = 1440;
+  if (!isUrl) {
+    const abs = path.resolve(file);
+    if (!fs.existsSync(abs)) throw new Error(`文件不存在：${abs}`);
+    const html = fs.readFileSync(abs, 'utf8');
+    const vp = /data-viewport-width=["'](\d+)["']/i.exec(html);
+    width = vp ? Math.max(320, Math.min(2560, parseInt(vp[1], 10))) : 1440;
+    targetUrl = fileUrl(abs);
+  }
+
+  let wsUrl = null;
+  if (await isPortAlive(PORT)) {
+    const target = (await findSession()) || (await openSession());
+    wsUrl = target.webSocketDebuggerUrl;
+  } else {
+    if (opts.autoLaunch === false) return null;
+    if (!autoSession) {
+      autoSession = await launchHeadless({ width, height: 900, timeoutMs: opts.timeout || 8000 });
+    }
+    wsUrl = autoSession.target.webSocketDebuggerUrl;
+  }
+
+  const cdp = await connectCdp(wsUrl);
   try {
-    await send("Page.enable");
-    await send("Runtime.enable");
-    await send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
-    await send("Page.navigate", { url: fileUrl(abs) });
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await cdp.send("Page.navigate", { url: targetUrl });
     const deadline = Date.now() + (opts.timeout || 5000);
     for (;;) {
-      const { result } = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true });
+      const { result } = await cdp.send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true });
       if (result && result.value === "complete") break;
       if (Date.now() > deadline) break;
       await sleep(60);
     }
-    await sleep(80);
-    const { result } = await send("Runtime.evaluate", {
+    await sleep(100);
+    const { result } = await cdp.send("Runtime.evaluate", {
       expression: MEASURE_JS(BLOCK_SEL, CARD_SEL), returnByValue: true, awaitPromise: false,
     });
     if (!result || typeof result.value !== "string") return null;
     return JSON.parse(result.value);
   } finally {
-    ws.close(); // 只关 WebSocket 连接，**保留标签页**
+    cdp.close();
   }
 }
 

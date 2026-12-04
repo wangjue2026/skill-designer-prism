@@ -49,23 +49,35 @@ if [ -z "$STAGE" ] || [ -z "$ART" ] || [ ! -f "$ART" ]; then
 fi
 
 RC=0
-node "$DIR/gate.js" ex "$STAGE" "$ART" ${UP:+"$UP"} || RC=1
+UP13=""
 
 if [ "$STAGE" = "1.4" ]; then
-  # EX-1.4-41 & EX-1.4-42：针对 _output/ 正式交付目录检查上游三件套与目录纯净度（不误伤 fixtures 夹具）
+  # EX-1.4-41 & EX-1.4-42：针对 _output/ 正式交付目录检查上游三件套（并真正复跑 1.1/1.2/1.3 门禁）、自动透传上游、校验目录纯净度
   ART_DIR="$(cd "$(dirname "$ART")" && pwd)"
   if [[ "$ART_DIR" == *"/_output/"* ]] || [[ "$ART" == _output/* ]]; then
-    echo
-    echo "── EX-1.4-41/42 · 上游三件套与交付目录纯净度检查 ──"
+    echo "── EX-1.4-41/42 · 上游三件套真实复验与交付目录纯净度检查 ──"
+    DOC01="$(find "$ART_DIR" -maxdepth 1 -type f -name "01-主场景-*.md" -size +0c 2>/dev/null | head -n 1 || true)"
+    DOC02="$(find "$ART_DIR" -maxdepth 1 -type f -name "02-体验目标-*.md" -size +0c 2>/dev/null | head -n 1 || true)"
+    DOC03="$(find "$ART_DIR" -maxdepth 1 -type f -name "03-突破点-*.md" -size +0c 2>/dev/null | head -n 1 || true)"
     MISSING_DOCS=()
-    for pat in "01-主场景-*.md" "02-体验目标-*.md" "03-突破点-*.md"; do
-      MATCH="$(find "$ART_DIR" -maxdepth 1 -type f -name "$pat" -size +0c 2>/dev/null | head -n 1 || true)"
-      if [ -z "$MATCH" ]; then
-        MISSING_DOCS+=("$pat")
-      fi
-    done
+    [ -z "$DOC01" ] && MISSING_DOCS+=("01-主场景-*.md")
+    [ -z "$DOC02" ] && MISSING_DOCS+=("02-体验目标-*.md")
+    [ -z "$DOC03" ] && MISSING_DOCS+=("03-突破点-*.md")
+
     if [ "${#MISSING_DOCS[@]}" -eq 0 ]; then
-      echo "  ✅ [EX-1.4-41] 上游过程文档三件套齐全（01-主场景 / 02-体验目标 / 03-突破点）"
+      # 自动透传 01-主场景与 03-突破点，杜绝不传参数跳过跨环对账
+      [ -z "$UP" ] && UP="$DOC01"
+      UP13="$DOC03"
+      # 真实复跑 1.1 / 1.2 / 1.3 门禁，杜绝“写一个空格骗过 >0 字节”
+      UP_FAIL=0
+      node "$DIR/gate.js" ex 1.1 "$DOC01" >/dev/null 2>&1 || { echo "  ❌ [EX-1.4-41] 上游 01-主场景 未通过 EX-1.1 门禁: $(basename "$DOC01")"; UP_FAIL=1; }
+      node "$DIR/gate.js" ex 1.2 "$DOC02" "$DOC01" >/dev/null 2>&1 || { echo "  ❌ [EX-1.4-41] 上游 02-体验目标 未通过 EX-1.2 门禁: $(basename "$DOC02")"; UP_FAIL=1; }
+      node "$DIR/gate.js" ex 1.3 "$DOC03" "$DOC01" >/dev/null 2>&1 || { echo "  ❌ [EX-1.4-41] 上游 03-突破点 未通过 EX-1.3 门禁: $(basename "$DOC03")"; UP_FAIL=1; }
+      if [ "$UP_FAIL" -eq 0 ]; then
+        echo "  ✅ [EX-1.4-41] 上游三件套齐全且均已通过 EX-1.1/1.2/1.3 真实复验（已自动透传 01/03 供跨环对账）"
+      else
+        RC=1
+      fi
     else
       echo "  ❌ [EX-1.4-41] 上游过程文档缺失：${MISSING_DOCS[*]}"
       echo "     「1.1→1.4 一路贯通」= 交互不停顿，不等于省文件！请补齐缺失文档并通过 gate-ex.sh 1.1/1.2/1.3。"
@@ -75,27 +87,37 @@ if [ "$STAGE" = "1.4" ]; then
     DIRTY_ITEMS=()
     while IFS= read -r f; do
       [ -n "$f" ] && DIRTY_ITEMS+=("$(basename "$f")")
-    done < <(find "$ART_DIR" -maxdepth 1 \( -type f \( -name "*.js" -o -name "*.mjs" -o -name "*.cjs" -o -name "*.sh" \) -o -type d \( -name "parts" -o -name "tmp" -o -name "build" \) \) 2>/dev/null)
+    done < <(find "$ART_DIR" -maxdepth 1 \( -type f \( -name "*.js" -o -name "*.mjs" -o -name "*.cjs" -o -name "*.sh" -o -name "*.py" -o -name "*.ts" -o -name "*.png" -o -name "*.jpg" \) -o -type d \( -name "parts" -o -name "tmp" -o -name "build" -o -name "screenshots" \) \) 2>/dev/null)
     if [ "${#DIRTY_ITEMS[@]}" -eq 0 ]; then
-      echo "  ✅ [EX-1.4-42] 交付目录纯净（无 .js/.sh 构建截图脚本或 parts/ 残留）"
+      echo "  ✅ [EX-1.4-42] 交付目录纯净（无构建/截图脚本或临时产物残留）"
     else
       echo "  ❌ [EX-1.4-42] 交付目录存在构建/截图中间态残留：${DIRTY_ITEMS[*]}"
-      echo "     大文件如需分片拼装，临时脚本与分片请放 /tmp/，交付前必须保持 _output/<业务名>/ 纯净。"
+      echo "     大文件如需分片拼装或截图自检，临时脚本/图片请放 /tmp/，交付前必须保持 _output/<业务名>/ 纯净。"
       RC=1
     fi
+    echo
   fi
+fi
 
+EX_UPSTREAM_13="$UP13" node "$DIR/gate.js" ex "$STAGE" "$ART" ${UP:+"$UP"} || RC=1
+
+if [ "$STAGE" = "1.4" ]; then
   echo
   bash "$DIR/sketch-selfcheck.sh" "$ART" || RC=1
   echo
 
-# 视觉专项（V 组）：草图 profile（10 条成品精度项不判，17 条实跑；V-04/05/06/07/09/10/14/23/25 为两段必检）；端口未开时严格量测打 ⚠️ 未量测
-  if [ "$NO_VISUAL" -eq 0 ] && [ -f "$DIR/visual-audit.js" ]; then
+  # 视觉专项（V 组）：Fail-Closed，不允许用 --no-visual / --no-measure 静默拿绿灯
+  if [ "$NO_VISUAL" -eq 1 ]; then
+    echo "  ❌ 视觉专项（V 组）被 --no-visual 跳过：按 Fail-Closed 铁律阻断准出（调试完请去掉 --no-visual 重跑）"
+    RC=1
+  elif [ -f "$DIR/visual-audit.js" ]; then
     VA_ARGS=("$ART" "--profile=sketch")
-    if [ "$NO_MEASURE" -eq 1 ]; then VA_ARGS+=("--no-measure"); fi
+    if [ "$NO_MEASURE" -eq 1 ]; then
+      VA_ARGS+=("--no-measure")
+      echo "  ❌ 量测项被 --no-measure 跳过：按 Fail-Closed 铁律阻断准出（调试完请去掉 --no-measure 重跑）"
+      RC=1
+    fi
     node "$DIR/visual-audit.js" "${VA_ARGS[@]}" || RC=1
-  else
-    echo "  ⚠️  视觉专项（V 组）已按 --no-visual 跳过：本次交付回执须注明"视觉未检视""
   fi
 fi
 

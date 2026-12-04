@@ -1,136 +1,53 @@
 #!/usr/bin/env node
 /**
- * 织雨 · Part3 高保真 Demo 运行时冒烟自检（EX-6.0-12）
+ * 织雨 · Part3 高保真 Demo 运行时冒烟自检（EX-6.0-12 · Fail-Closed 真断言版）
  *
  * 用法:
- *   node tools/demo-smoke.js <demo.html> [--screenshot=<png>]
+ *   node tools/demo-smoke.js <demo.html | http://localhost:PORT/...> [--screenshot=<png>]
  *
  * 做什么:
- *   1. 拉起临时无头 Chrome（headless=new）加载目标 demo.html（离线 file://）；
- *   2. 监听 Runtime.exceptionThrown / Console 错误，断言 0 JS 报错；
- *   3. 自动遍历页面关键交互：检查横向溢出、点击抽屉/弹窗触发器、切换全部 data-demo-tab 子 Tab、切换演示态切换器并复原；
- *   4. 若指定 --screenshot，额外保存首屏渲染截图供目视复核。
- *   5. 若本机无 Chrome 或端口受限，优雅降级输出 ⚠️ 提示而不误报脚本崩溃。
+ *   1. 通过 tools/lib/headless-chrome.js 拉起安全无头 Chrome（chromium_headless_shell 或带 --use-mock-keychain 的系统浏览器）；
+ *   2. 监听 Runtime.exceptionThrown / console.error，断言 0 JS 报错；
+ *   3. 真断言交互与渲染：
+ *      - 1440px 视口无横向溢出；
+ *      - 抽屉/弹窗触发器存在时，点击后必须真实打开（不再算完不判）；
+ *      - 遍历全部 data-demo-tab，断言对应 data-demo-pane 真正变为可见（display!==none 且 height>0）且非空壳；
+ *      - 遍历 data-demo-state 演示态按钮，断言点击后真实触发 DOM 变化；
+ *      - 校验全部可见 data-viz 可视化容器与内部 SVG/Canvas 渲染尺寸 > 0（拦截 0×0 空图）；
+ *   4. Fail-Closed：无可用浏览器、端口受限或运行异常一律 exit 1 阻断准出，绝不假绿灯。
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
-const { spawn } = require('child_process');
-
-const CHROME_CANDIDATES = [
-  process.env.CHROME_PATH,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-].filter(Boolean);
-
-function findChrome() {
-  return CHROME_CANDIDATES.find((p) => fs.existsSync(p)) || null;
-}
-
-function httpGetJson(url) {
-  return new Promise((resolve, reject) => {
-    const req = http.get(url, (res) => {
-      let data = '';
-      res.on('data', (c) => { data += c; });
-      res.on('end', () => {
-        try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
-      });
-    });
-    req.on('error', reject);
-    req.setTimeout(3000, () => { req.destroy(new Error('timeout')); });
-  });
-}
-
-async function waitForCdp(port, timeoutMs) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const list = await httpGetJson(`http://127.0.0.1:${port}/json/list`);
-      const page = list.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
-      if (page) return page;
-    } catch (_) {}
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error('CDP 启动超时（可能是沙箱限制本地端口监听）');
-}
-
-function connectWs(wsUrl) {
-  return new Promise((resolve, reject) => {
-    if (typeof WebSocket === 'undefined') {
-      return reject(new Error('当前 Node 版本无全局 WebSocket'));
-    }
-    const ws = new WebSocket(wsUrl);
-    let seq = 0;
-    const pending = new Map();
-    const listeners = [];
-    ws.addEventListener('open', () => {
-      resolve({
-        send(method, params) {
-          return new Promise((res, rej) => {
-            const id = ++seq;
-            pending.set(id, { res, rej });
-            ws.send(JSON.stringify({ id, method, params: params || {} }));
-          });
-        },
-        onEvent(fn) { listeners.push(fn); },
-        close() { try { ws.close(); } catch (_) {} },
-      });
-    });
-    ws.addEventListener('message', (ev) => {
-      const msg = JSON.parse(String(ev.data));
-      if (msg.id && pending.has(msg.id)) {
-        const { res, rej } = pending.get(msg.id);
-        pending.delete(msg.id);
-        if (msg.error) rej(new Error(msg.error.message || JSON.stringify(msg.error)));
-        else res(msg.result);
-      } else if (msg.method) {
-        listeners.forEach((fn) => fn(msg));
-      }
-    });
-    ws.addEventListener('error', (e) => reject(new Error(e.message || 'ws error')));
-  });
-}
+const { launchHeadless, connectCdp } = require('./lib/headless-chrome');
 
 async function main() {
   const args = process.argv.slice(2);
-  const file = args.find((a) => !a.startsWith('--'));
+  const targetArg = args.find((a) => !a.startsWith('--'));
   const shotArg = args.find((a) => a.startsWith('--screenshot='));
   const shotPath = shotArg ? shotArg.slice('--screenshot='.length) : null;
 
-  if (!file || !fs.existsSync(file)) {
-    console.error('用法: node tools/demo-smoke.js <demo.html> [--screenshot=<png>]');
+  if (!targetArg) {
+    console.error('用法: node tools/demo-smoke.js <demo.html | http://localhost:PORT> [--screenshot=<png>]');
     process.exit(2);
   }
 
-  const absFile = path.resolve(file);
-  const chromeBin = findChrome();
-  console.log('\n🔎 EX-6.0-12 浏览器运行时冒烟自检 · ' + path.basename(absFile));
-
-  if (!chromeBin) {
-    console.log('  ⚠️  EX-6.0-12  未检测到本机 Chrome/Chromium，跳过运行时冒烟（请手工在浏览器打开验证）');
-    process.exit(0);
+  const isUrl = /^https?:\/\//i.test(targetArg);
+  if (!isUrl && !fs.existsSync(targetArg)) {
+    console.error('文件不存在: ' + targetArg);
+    process.exit(2);
   }
 
-  const port = 19222 + Math.floor(Math.random() * 1000);
-  const tmpDir = `/tmp/prism-demo-smoke-${process.pid}`;
-  const proc = spawn(chromeBin, [
-    '--headless=new',
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${tmpDir}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--window-size=1440,900',
-    'about:blank',
-  ], { stdio: 'ignore' });
+  const targetUrl = isUrl ? targetArg : ('file://' + encodeURI(path.resolve(targetArg)));
+  const displayName = isUrl ? targetArg : path.basename(path.resolve(targetArg));
+  console.log('\n🔎 EX-6.0-12 浏览器运行时冒烟自检（Fail-Closed）· ' + displayName);
 
+  let session = null;
   let cdp = null;
   try {
-    const target = await waitForCdp(port, 6000);
-    cdp = await connectWs(target.webSocketDebuggerUrl);
+    session = await launchHeadless({ width: 1440, height: 900, timeoutMs: 8000 });
+    cdp = await connectCdp(session.target.webSocketDebuggerUrl);
 
     const errors = [];
     cdp.onEvent((msg) => {
@@ -151,63 +68,115 @@ async function main() {
     });
 
     const loadDone = new Promise((resolve) => {
-      const timer = setTimeout(resolve, 4000);
+      const timer = setTimeout(resolve, 5000);
       cdp.onEvent((m) => {
         if (m.method === 'Page.loadEventFired') { clearTimeout(timer); resolve(); }
       });
     });
 
-    await cdp.send('Page.navigate', { url: 'file://' + encodeURI(absFile) });
+    await cdp.send('Page.navigate', { url: targetUrl });
     await loadDone;
-    await new Promise((r) => setTimeout(r, 400));
+    await new Promise((r) => setTimeout(r, 450));
 
-    // 执行交互冒烟脚本
     const evalRes = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
       expression: `(function () {
+        var isVisible = function (el) {
+          if (!el) return false;
+          var s = getComputedStyle(el);
+          if (s.display === 'none' || s.visibility === 'hidden' || parseFloat(s.opacity) === 0) return false;
+          var r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
         var report = {
           overflowX: document.documentElement.scrollWidth - window.innerWidth,
           pages: document.querySelectorAll('[data-demo-page]').length,
           tabsTested: 0,
           emptyTabs: [],
+          deadTabs: [],
+          hasDrawerTrigger: false,
           drawerOpened: false,
+          hasModalTrigger: false,
           modalOpened: false,
-          statesTested: 0
+          statesTested: 0,
+          stateChanged: false,
+          emptyVizs: []
         };
-        // 1. 尝试打开抽屉（若有触发器）
+
+        // 0. 校验可见可视化载体尺寸（拦截 0x0 空图）
+        Array.prototype.slice.call(document.querySelectorAll('[data-viz]')).forEach(function (v) {
+          var s = getComputedStyle(v);
+          if (s.display === 'none' || s.visibility === 'hidden') return;
+          var r = v.getBoundingClientRect();
+          if (r.width < 10 || r.height < 10) {
+            report.emptyVizs.push((v.getAttribute('data-viz') || 'viz') + '(' + Math.round(r.width) + 'x' + Math.round(r.height) + ')');
+          }
+          Array.prototype.slice.call(v.querySelectorAll('svg, canvas')).forEach(function (g) {
+            var gs = getComputedStyle(g);
+            if (gs.display === 'none') return;
+            var gr = g.getBoundingClientRect();
+            if (gr.width < 10 || gr.height < 10) {
+              report.emptyVizs.push((v.getAttribute('data-viz') || 'viz') + '>' + g.tagName.toLowerCase() + '(' + Math.round(gr.width) + 'x' + Math.round(gr.height) + ')');
+            }
+          });
+        });
+
+        // 1. 抽屉触发真断言
         var dTrig = document.querySelector('[data-demo-open-drawer]');
         if (dTrig) {
+          report.hasDrawerTrigger = true;
           dTrig.click();
-          var dEl = document.querySelector('[data-demo-page="Page-02"], .demo-drawer-mask');
-          report.drawerOpened = !!(dEl && (dEl.classList.contains('open') || getComputedStyle(dEl).display !== 'none'));
+          var dEl = document.querySelector('[data-demo-page="Page-02"], .demo-drawer-mask, .demo-drawer, [role="dialog"]');
+          report.drawerOpened = !!(dEl && (dEl.classList.contains('open') || isVisible(dEl)));
         }
-        // 2. 遍历所有子 Tab 并验证面板非空
+
+        // 2. 子 Tab 切换真断言：不仅非空，且点击后必须真正变为可见（display!==none && height>0）
         var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-demo-tab]'));
         tabs.forEach(function (btn) {
           btn.click();
           report.tabsTested++;
           var id = btn.getAttribute('data-demo-tab');
           var pane = document.querySelector('[data-demo-pane="' + id + '"]');
-          if (!pane || (pane.textContent || '').trim().length < 8) {
-            report.emptyTabs.push(id);
+          if (!pane) {
+            report.emptyTabs.push(id + '(缺面板)');
+            return;
           }
+          if (!isVisible(pane)) {
+            report.deadTabs.push(id + '(点击后仍不可见)');
+            return;
+          }
+          var hasContent = (pane.textContent || '').trim().length >= 8 || !!pane.querySelector('svg, canvas, table');
+          if (!hasContent) report.emptyTabs.push(id + '(内容为空)');
         });
         if (tabs.length) tabs[0].click();
-        // 3. 尝试打开弹窗并关闭
+
+        // 3. 弹窗触发真断言
         var mTrig = document.querySelector('[data-demo-open-modal]');
         if (mTrig && !mTrig.disabled) {
+          report.hasModalTrigger = true;
           mTrig.click();
-          var mEl = document.querySelector('.demo-modal-mask');
-          report.modalOpened = !!(mEl && mEl.classList.contains('open'));
+          var mEl = document.querySelector('.demo-modal-mask, .demo-modal, [role="dialog"]');
+          report.modalOpened = !!(mEl && (mEl.classList.contains('open') || isVisible(mEl)));
           var mClose = mEl ? mEl.querySelector('[data-demo-close-modal]') : null;
           if (mClose) mClose.click();
         }
-        // 4. 遍历演示态切换器并复原 normal
+
+        // 4. 演示态切换真断言：点击不同态后 DOM 签名应发生变化
         var states = Array.prototype.slice.call(document.querySelectorAll('[data-demo-state]'));
-        states.forEach(function (sBtn) { sBtn.click(); report.statesTested++; });
+        var sigs = new Set();
+        var domSig = function () {
+          return document.body.className + '|' + (document.body.getAttribute('data-state') || '') + '|' + (document.body.innerText || '').trim().slice(0, 120) + '|' + (document.body.innerText || '').length;
+        };
+        sigs.add(domSig());
+        states.forEach(function (sBtn) {
+          sBtn.click();
+          report.statesTested++;
+          sigs.add(domSig());
+        });
+        report.stateChanged = states.length <= 1 || sigs.size > 1;
         var normalBtn = document.querySelector('[data-demo-state="normal"]');
         if (normalBtn) normalBtn.click();
-        // 关闭抽屉回到首屏态供截图
+
         var dClose = document.querySelector('[data-demo-close-drawer]');
         if (dClose) dClose.click();
         return report;
@@ -238,21 +207,43 @@ async function main() {
       console.log(`  ✅ EX-6.0-12  1440px 视口无横向溢出（Δ=${info.overflowX || 0}px）`);
     }
 
+    if (info.emptyVizs && info.emptyVizs.length) {
+      console.log('  ❌ EX-6.0-12  可视化载体渲染为空（0×0）：' + info.emptyVizs.join('、'));
+      failed = true;
+    }
+
+    if (info.deadTabs && info.deadTabs.length) {
+      console.log('  ❌ EX-6.0-12  子 Tab 切换失效（死按钮）：' + info.deadTabs.join('、'));
+      failed = true;
+    }
     if (info.emptyTabs && info.emptyTabs.length) {
       console.log('  ❌ EX-6.0-12  点击后存在空壳子 Tab：' + info.emptyTabs.join('、'));
       failed = true;
-    } else {
-      console.log(`  ✅ EX-6.0-12  交互冒烟通过：检测 ${info.pages || 0} 个页面、${info.tabsTested || 0} 个子 Tab、${info.statesTested || 0} 个演示态（抽屉=${info.drawerOpened} / 弹窗=${info.modalOpened}）`);
+    }
+    if (info.hasDrawerTrigger && !info.drawerOpened) {
+      console.log('  ❌ EX-6.0-12  存在抽屉触发器但点击后未能打开抽屉');
+      failed = true;
+    }
+    if (info.hasModalTrigger && !info.modalOpened) {
+      console.log('  ❌ EX-6.0-12  存在弹窗触发器但点击后未能打开弹窗');
+      failed = true;
+    }
+    if (info.statesTested >= 2 && !info.stateChanged) {
+      console.log('  ❌ EX-6.0-12  演示态切换器点击后页面无任何 DOM 变化（疑似空壳切换器）');
+      failed = true;
+    }
+
+    if (!failed) {
+      console.log(`  ✅ EX-6.0-12  交互冒烟真断言通过：${info.pages || 0} 页、${info.tabsTested || 0} 子 Tab、${info.statesTested || 0} 演示态（抽屉=${info.drawerOpened} / 弹窗=${info.modalOpened}）`);
     }
 
     process.exitCode = failed ? 1 : 0;
   } catch (err) {
-    console.log('  ⚠️  EX-6.0-12  无头浏览器冒烟未能连接（' + err.message + '），本轮降级提示；请在常规终端或浏览器手工验证');
-    process.exitCode = 0;
+    console.log('  ❌ EX-6.0-12  无头浏览器冒烟失败（' + err.message + '），按 Fail-Closed 铁律阻断准出');
+    process.exitCode = 1;
   } finally {
     if (cdp) cdp.close();
-    try { proc.kill('SIGKILL'); } catch (_) {}
-    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (_) {}
+    if (session) await session.close();
   }
 }
 

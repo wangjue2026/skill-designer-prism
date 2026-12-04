@@ -30,24 +30,42 @@ if [ -z "$SPEC" ] || [ ! -f "$SPEC" ]; then
   echo "用法: bash tools/gate-sp.sh design-spec-<业务名>.html [草图-<业务名>.html] [--no-visual] [--no-measure]"
   exit 2
 fi
+RC=0
+SPEC_DIR="$(cd "$(dirname "$SPEC")" && pwd)"
+# 自动探测同目录草图，防止漏传参数跳过 SP-S-06 / SP-W-06⑥ / SP-W-07 跨文件对账
+if [ -z "$SKETCH" ]; then
+  AUTO_SKETCH="$(find "$SPEC_DIR" -maxdepth 1 -type f -name "草图-*.html" 2>/dev/null | head -n 1 || true)"
+  if [ -n "$AUTO_SKETCH" ]; then
+    SKETCH="$AUTO_SKETCH"
+    echo "ℹ️ 自动关联同目录草图用于跨文件对账: $(basename "$SKETCH")"
+  fi
+fi
 if [ -n "$SKETCH" ] && [ ! -f "$SKETCH" ]; then
-  echo "⚠️ 草图文件不存在: $SKETCH（已跳过 SP-W-07 / SP-W-06⑥ 跨文件对账）"
+  echo "❌ 草图文件不存在: $SKETCH（禁止跳过跨文件对账）"
   SKETCH=""
+  RC=1
+elif [ -z "$SKETCH" ] && { [[ "$SPEC_DIR" == *"/_output/"* ]] || [[ "$SPEC" == _output/* ]]; }; then
+  echo "❌ [SP-W-06/07] 正式交付目录下缺少对应草图文件（草图-*.html），按 Fail-Closed 铁律阻断准出"
+  RC=1
 fi
 
-RC=0
-node "$DIR/gate.js" sp "$SPEC" "$SKETCH" || RC=1
+node "$DIR/gate.js" sp "$SPEC" ${SKETCH:+"$SKETCH"} || RC=1
 echo
 bash "$DIR/design-spec-selfcheck.sh" "$SPEC" || RC=1
 echo
 
-# 视觉专项（V 组）：visual-audit.js --profile=wireframe
-if [ "$NO_VISUAL" -eq 0 ] && [ -f "$DIR/visual-audit.js" ]; then
+# 视觉专项（V 组）：visual-audit.js --profile=wireframe（Fail-Closed）
+if [ "$NO_VISUAL" -eq 1 ]; then
+  echo "  ❌ 视觉专项（V 组）被 --no-visual 跳过：按 Fail-Closed 铁律阻断准出（调试完请去掉 --no-visual 重跑）"
+  RC=1
+elif [ -f "$DIR/visual-audit.js" ]; then
   VA_ARGS=("$SPEC" "--profile=wireframe")
-  if [ "$NO_MEASURE" -eq 1 ]; then VA_ARGS+=("--no-measure"); fi
+  if [ "$NO_MEASURE" -eq 1 ]; then
+    VA_ARGS+=("--no-measure")
+    echo "  ❌ 量测项被 --no-measure 跳过：按 Fail-Closed 铁律阻断准出（调试完请去掉 --no-measure 重跑）"
+    RC=1
+  fi
   node "$DIR/visual-audit.js" "${VA_ARGS[@]}" || RC=1
-else
-  echo "  ⚠️  视觉专项（V 组）已按 --no-visual 跳过：本次交付回执须注明\"视觉未检视\""
 fi
 
 echo

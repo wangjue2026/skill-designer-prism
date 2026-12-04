@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "foundation": "../00-foundation/viz-overlay-tokens.json",
-  "refPolicy": "库外自创可视化走 data-viz=\"REF\" 一等公民通道，零惩罚、零强制映射，仅遵循 00-foundation 底层工艺。",
+  "refPolicy": "库外自创可视化走 data-viz=\"REF\" 通道，但命中高频 Catalog 语义（攻击路径/拓扑、桑基、≥3 KPI 指标）时须在声明中显式写出排除对应 VIZ2-* 的对比理由（≥15 字），且不豁免基础对比度/可读性红线。",
   "items": [
     {
       "key": "VIZ2-KPI-STRIP",

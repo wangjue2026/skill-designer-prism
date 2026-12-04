@@ -30,11 +30,12 @@ node "$DIR/tools/gate.js" demo "$DEMO" "$SPEC" || RC=1
 
 if [ "$NO_VISUAL" -eq 0 ]; then
   echo ""
-  echo ">>> [2/3] 视觉门禁 7 条人工实证红线 (visual-audit.js --profile=demo)"
+  echo ">>> [2/3] 视觉门禁成品红线 (visual-audit.js --profile=demo)"
   node "$DIR/tools/visual-audit.js" "$DEMO" --profile=demo || RC=1
 else
   echo ""
-  echo ">>> [2/3] 视觉门禁已按 --no-visual 跳过"
+  echo ">>> [2/3] ❌ 视觉门禁被 --no-visual 跳过：按 Fail-Closed 铁律阻断准出"
+  RC=1
 fi
 
 if [ "$NO_SMOKE" -eq 0 ]; then
@@ -47,7 +48,8 @@ if [ "$NO_SMOKE" -eq 0 ]; then
   fi
 else
   echo ""
-  echo ">>> [3/3] 运行时冒烟已按 --no-smoke 跳过"
+  echo ">>> [3/3] ❌ 运行时冒烟被 --no-smoke 跳过：按 Fail-Closed 铁律阻断准出"
+  RC=1
 fi
 
 echo ""

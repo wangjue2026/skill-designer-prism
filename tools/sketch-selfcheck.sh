@@ -56,28 +56,32 @@ fi
 
 # ---------- 3. 页脚按钮对齐：抽屉贴左、弹窗贴右 ----------
 head_ "3/6 页脚按钮对齐（抽屉 flex-start / 弹窗 flex-end）"
-# 抽屉容器内的页脚不应右对齐
-BAD_DRAWER=$(printf '%s' "$(grep -n 'wf-drawer-body' "$SKETCH" || true)" )
-DRAWER_FOOT_RIGHT=$(grep -nE 'justify-content:flex-end' "$SKETCH" | wc -l | tr -d ' ')
-FLEX_START=$(grep -oE 'justify-content:flex-start' "$SKETCH" | wc -l | tr -d ' ')
-if [ "$DRAWER_FOOT_RIGHT" -eq 0 ]; then
+HAS_DRAWER=$(grep -c 'wf-drawer-body\|wf-drawer-ft' "$SKETCH" || true)
+DRAWER_FOOT_RIGHT=$(grep -nE 'justify-content:\s*flex-end' "$SKETCH" | wc -l | tr -d ' ')
+FLEX_START=$(grep -oE 'justify-content:\s*flex-start' "$SKETCH" | wc -l | tr -d ' ')
+if [ "$HAS_DRAWER" -gt 0 ] && [ "$FLEX_START" -eq 0 ] && [ "$DRAWER_FOOT_RIGHT" -gt 0 ]; then
+  echo "  ❌ 存在抽屉容器且有右对齐页脚，但没有任何左对齐页脚（抽屉页脚必须左对齐 comp-drawer.md）"
+  is_bad
+elif [ "$DRAWER_FOOT_RIGHT" -eq 0 ]; then
   echo "  ✅ 未检出右对齐页脚（若本图无弹窗，这是正常结果）"
 else
-  # 有右对齐页脚时，必须同时存在 flex-start（说明抽屉用对了）
-  if [ "$FLEX_START" -gt 0 ]; then
-    echo "  ✅ 右对齐页脚 $DRAWER_FOOT_RIGHT 处（弹窗用），左对齐页脚 $FLEX_START 处（抽屉用）"
-  else
-    echo "  ❌ 存在右对齐页脚，但没有任何左对齐页脚；若含抽屉页，抽屉页脚必须左对齐（comp-drawer.md）"
-    is_bad
-  fi
+  echo "  ✅ 右对齐页脚 $DRAWER_FOOT_RIGHT 处（弹窗用），左对齐页脚 $FLEX_START 处（抽屉用）"
 fi
 
 # ---------- 4. 容器形态不混用 ----------
 head_ "4/6 容器形态不混用（抽屉/弹窗不同时承载同一页脚）"
-if grep -q 'wf-drawer-body' "$SKETCH" && grep -q 'wf-modal-body' "$SKETCH"; then
-  echo "  ℹ️ 本图同时含抽屉与弹窗（正常：不同页面各自形态），请人工确认无同一页脚混用"
+MIXED_CONT=$(node -e '
+  const fs = require("fs");
+  const s = fs.readFileSync(process.argv[1], "utf8");
+  const pages = s.split(/<div[^>]*class="[^"]*\bpage\b[^"]*"/).slice(1);
+  const bad = pages.filter(p => /wf-drawer-body/.test(p) && /wf-modal-body/.test(p)).length;
+  console.log(bad);
+' "$SKETCH")
+if [ "${MIXED_CONT:-0}" -gt 0 ]; then
+  echo "  ❌ 检出 $MIXED_CONT 个页面同时混用 wf-drawer-body 与 wf-modal-body（抽屉与弹窗禁止混在同一页内）"
+  is_bad
 else
-  echo "  ✅ 容器形态单一，无混用"
+  echo "  ✅ 未检出同页容器形态混用"
 fi
 
 # ---------- 5. 草图不出现规范语义件 ----------

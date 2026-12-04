@@ -79,10 +79,10 @@ const AVATAR_WHITE = /(avatar|\.icon|\.logo|\.dot)/i;
 //
 // ⚠️ 与上一条相对：V-04/05/06/07/09/10/14/23/25 是**两段必检项**（MUST_IDS），
 // 草图与说明书都必须真判，不得靠"草图阶段不判"或"待核"吞掉。
-const SKETCH_SKIP = ['V-01', 'V-02', 'V-03', 'V-08', 'V-11', 'V-12', 'V-13', 'V-16', 'V-19', 'V-21'];
+const SKETCH_SKIP = ['V-01', 'V-02', 'V-03', 'V-08', 'V-11', 'V-12', 'V-13', 'V-19', 'V-21'];
 
-// Part3 Demo 阶段聚焦 7 条人工实证视觉红线（2026-11-27 用户决策 4），其余 V 项暂不阻断。
-const DEMO_ONLY_IDS = ['V-05', 'V-06', 'V-07', 'V-20', 'V-23', 'V-24', 'V-25'];
+// Part3 Demo 阶段视觉成品红线（含 7 条人工实证红线 + 6 条核心成品底线：截断/色板/三元组/对比度/按钮层级/表格视觉）
+const DEMO_ONLY_IDS = ['V-05', 'V-06', 'V-07', 'V-13', 'V-14', 'V-15', 'V-16', 'V-18', 'V-20', 'V-21', 'V-23', 'V-24', 'V-25'];
 
 const MUST_IDS = ['V-04', 'V-05', 'V-06', 'V-07', 'V-09', 'V-10', 'V-14', 'V-23', 'V-25'];
 
@@ -193,8 +193,21 @@ function textOf(el) {
   return el._txt;
 }
 function ownText(el) { return el.texts.join(' ').replace(/\s+/g, ' ').trim(); }
+function isDemoChromeCapsule(el) {
+  if (!el || !el.attrs || el.attrs['data-demo-chrome'] !== 'true') return false;
+  // 反作弊护栏：严禁把 data-demo-chrome="true" 挂在 html/body/main 或包裹 data-demo-page 的大容器上绕过整页审计
+  if (['html', 'body', 'main', '#root'].indexOf(el.tag) >= 0) return false;
+  let hasDemoPage = false;
+  const scan = (n) => {
+    if (!n || hasDemoPage) return;
+    if (n.attrs && n.attrs['data-demo-page'] !== undefined) { hasDemoPage = true; return; }
+    (n.children || []).forEach(scan);
+  };
+  scan(el);
+  return !hasDemoPage;
+}
 function walk(el, fn) {
-  if (el && el.attrs && el.attrs['data-demo-chrome'] === 'true') return;
+  if (isDemoChromeCapsule(el)) return;
   fn(el);
   el.children.forEach((c) => walk(c, fn));
 }
@@ -944,10 +957,41 @@ function checkV15(root) {
   return out.length ? out : [{ id: 'V-15', ok: true, msg: '状态标签：浅底 + 深字 + 对比 ≥4.5' }];
 }
 
-function checkV16(root) {
+function checkV16(root, ctx) {
   const out = [];
   walk(root, (el) => {
-    if (el.tag === '#root' || el.children.length) return;
+    if (el.tag === '#root') return;
+    // SVG <text> 对比度校验：有真浏览器 svgAudit 时优先用 bbox 包含关系真判（避免扁平 SVG 误报）；无量测时回退同 <g> 组静态推断
+    if (el.tag === 'text') {
+      if (ctx && ctx.metrics && ctx.metrics.svgAudit) return;
+      const txt = textOf(el);
+      if (!txt || txt.length < 1) return;
+      const cs = styleOf(el);
+      const rawFg = cs.fill || el.attrs.fill;
+      const fg = parseColor(rawFg || '');
+      if (!fg) return;
+      let bgRgb = null, bgRaw = '#ffffff';
+      const parent = el.parent;
+      if (parent && parent.tag === 'g' && parent.children) {
+        const idx = parent.children.indexOf(el);
+        for (let k = idx - 1; k >= 0; k--) {
+          const sib = parent.children[k];
+          if (sib.tag === 'rect' || sib.tag === 'circle' || sib.tag === 'ellipse' || sib.tag === 'polygon') {
+            const sibCs = styleOf(sib);
+            const rf = sibCs.fill || sib.attrs.fill;
+            const parsed = parseColor(rf || '');
+            if (parsed) { bgRgb = parsed; bgRaw = rf; break; }
+          }
+        }
+      }
+      if (!bgRgb) bgRgb = [255, 255, 255];
+      const fs = toPx(cs['font-size'] || el.attrs['font-size'] || '') || 12;
+      const need = fs >= 24 ? 3 : 4.5;
+      const r = contrast(fg, bgRgb);
+      if (r < need) out.push({ id: 'V-16', ok: false, msg: `${describe(el)} SVG 文本 ${rawFg} on ${bgRaw}（${r.toFixed(2)}:1 < ${need}，疑似深底深字/浅底浅字不可见）` });
+      return;
+    }
+    if (el.children.length) return;
     const txt = ownText(el);
     if (!txt || txt.length < 2) return;
     const cs = styleOf(el);
@@ -961,7 +1005,20 @@ function checkV16(root) {
     const r = contrast(fg, bg.rgb);
     if (r < need) out.push({ id: 'V-16', ok: false, msg: `${describe(el)} ${cs.color} on ${bg.raw}（${r.toFixed(2)}:1 < ${need}）` });
   });
-  return out.length ? out : [{ id: 'V-16', ok: true, msg: '正文对比度 ≥4.5:1' }];
+  // 真浏览器渲染 SVG 审计（覆盖 CSS 变量 / !important / 文本碰撞 / 0x0 空图）
+  const sa = ctx && ctx.metrics && ctx.metrics.svgAudit;
+  if (sa) {
+    (sa.svgLowContrast || []).slice(0, 5).forEach((item) => {
+      out.push({ id: 'V-16', ok: false, part: 'measure', msg: `SVG 真渲染低对比度「${item.text}」${item.fg} on ${item.bg}（${item.ratio}:1 < ${item.need}）` });
+    });
+    (sa.svgOverlaps || []).slice(0, 5).forEach((item) => {
+      out.push({ id: 'V-16', ok: false, part: 'measure', msg: `SVG 真渲染文本重叠：「${item.a}」与「${item.b}」交叠 ${item.pct}%` });
+    });
+    (sa.emptyVizs || []).slice(0, 5).forEach((item) => {
+      out.push({ id: 'V-16', ok: false, part: 'measure', msg: `可视化载体渲染为空（0×0）：${item.label}（${item.w}×${item.h}px）` });
+    });
+  }
+  return out.length ? out : [{ id: 'V-16', ok: true, msg: '正文与 SVG 文本对比度/排版均合格' }];
 }
 
 function hasShape(el) {
@@ -1073,10 +1130,15 @@ function findAncestor(el, pred) {
   return null;
 }
 function findInAncestorText(el, re) {
+  // 修复 V-20 祖先穿透 Bug：最多向上检查 2 层局部语境（自身 + 直接行/卡父级），严禁上溯至 body/main/section/.page 导致安全页全员豁免
   let p = el;
-  while (p && p.tag !== '#root') {
+  let depth = 0;
+  const STOP_TAGS = new Set(['#root', 'html', 'body', 'main', 'section']);
+  while (p && !STOP_TAGS.has(p.tag) && depth <= 2) {
+    if (depth > 0 && p.cls && p.cls.some((c) => /^(page|wf-container|viz|hero)$/.test(c))) break;
     if (re.test(textOf(p))) return true;
     p = p.parent;
+    depth++;
   }
   return false;
 }
@@ -1700,7 +1762,7 @@ const CHECKS = {
   'V-13': (root) => checkV13(root),
   'V-14': (root, rules, ctx) => checkV14(root, rules, ctx),
   'V-15': (root) => checkV15(root),
-  'V-16': (root) => checkV16(root),
+  'V-16': (root, rules, ctx) => checkV16(root, ctx),
   'V-17': (root) => checkV17(root),
   'V-18': (root) => checkV18(root),
   'V-19': (root, rules) => checkV19(rules),
@@ -1767,10 +1829,8 @@ function argOf(argv, name) {
   return hit ? hit.slice(name.length + 3) : null;
 }
 
-// P0 裁定（2026-11-26）：V-05 留白与 V-24 坐标是**新增量测部分**，不是新判据。
-// 静态部分照旧 FAIL；量测部分先 WARN 观察 14 天（至 2026-12-10），期间只计数不阻断。
-// 到日期自动转 FAIL；可用 --measure-fail 提前转 FAIL（如误伤清单为空且决定提前收口）。
-const MEASURE_WARN_UNTIL = '2026-12-10';
+// 2026-12-04 裁定：提前终止观察期洗白，V-05 / V-24 量测失败即阻断准出（Fail-Closed）
+const MEASURE_WARN_UNTIL = '2026-01-01';
 
 function report(file, res, profile, noMeasure, forceMeasureFail) {
   console.log(`\n  视觉门禁 · ${path.basename(file)} · profile=${profile}`);
@@ -1896,18 +1956,31 @@ async function main() {
   const only = (argOf(argv, 'only') || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
   if (!fs.existsSync(file)) { console.error('文件不存在：' + file); process.exit(2); }
 
-  // 量测：需要 V-05 / V-24 且未关量测时才拉浏览器；拿不到就降级，不阻断
+  // 量测：需要真实浏览器量测且未关量测时，自动拉起安全无头 Chrome；拿不到直接 Fail-Closed 阻断准出
   let metrics = null;
-  const need = !only.length || ['V-01', 'V-02', 'V-04', 'V-05', 'V-06', 'V-21', 'V-24'].some((id) => only.indexOf(id) >= 0);
+  let measureErr = null;
+  const need = !only.length || ['V-01', 'V-02', 'V-04', 'V-05', 'V-06', 'V-16', 'V-21', 'V-24'].some((id) => only.indexOf(id) >= 0);
+  const vmMod = (() => { try { return require('./visual-measure'); } catch { return null; } })();
   if (!noMeasure && need && measure) {
     try {
       metrics = await measure(file);
     } catch (e) {
-      console.error('  ⚠️ 量测失败，按未量测降级：' + e.message);
+      measureErr = e.message;
+    } finally {
+      if (vmMod && vmMod.closeSession) {
+        try { await vmMod.closeSession(); } catch (_) {}
+      }
     }
-    if (!metrics) console.error('  ⚠️ 9222 未开：V-01 / V-02 / V-05 / V-24 与 V-06 的 Δy 走 ⚠️ 未量测；V-04 / V-21 走静态近似（不阻断）');
   }
-  process.exit(report(file, runChecks(fs.readFileSync(file, 'utf8'), only, profile, { noMeasure, metrics }), profile, noMeasure, forceMeasureFail));
+  const results = runChecks(fs.readFileSync(file, 'utf8'), only, profile, { noMeasure, metrics });
+  if (!noMeasure && need && !metrics) {
+    results.push({
+      id: 'V-MEASURE',
+      ok: false,
+      msg: `真实浏览器量测不可用（${measureErr || '未能启动安全无头 Chrome / CDP 未连通'}），按 Fail-Closed 铁律阻断准出`,
+    });
+  }
+  process.exit(report(file, results, profile, noMeasure, forceMeasureFail));
 }
 
 main().catch((e) => { console.error('执行失败：' + e.message); process.exit(2); });
