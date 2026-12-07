@@ -727,12 +727,39 @@ function runEX() {
       .replace(/<details[^>]*class="[^"]*handoff[^"]*"[\s\S]*?<\/details>/gi, '')
       .replace(/<details[^>]*class="[^"]*notes-more[^"]*"[\s\S]*?<\/details>/gi, '');
     var bodyPlain = body.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
-    var ledgerPat = /class="[^"]*(view-ledger|flow-ledger|ph-ledger|g05|闭环覆盖|覆盖矩阵|动作覆盖)[^"]*"|页内视图清单|场景链路表|清单\s*[×x]\s*草图覆盖|闭环覆盖校验|动作覆盖表|占位清单[（(]?/g;
+    var ledgerPat = /class="[^"]*(view-ledger|flow-ledger|ph-ledger|block-ledger|g05|闭环覆盖|覆盖矩阵|动作覆盖)[^"]*"|页内视图清单|场景链路表|区块构成与呈现承载|清单\s*[×x]\s*草图覆盖|闭环覆盖校验|动作覆盖表|占位清单[（(]?/g;
     var ledgerHit = bodyPlain.match(ledgerPat);
     if (ledgerHit) {
       bad('EX-1.4-21', '台账泄漏进正文：' + Array.from(new Set(ledgerHit)).slice(0, 6).join('、') + '（须移进文末 <details class="handoff"> 折叠区）');
     } else {
       ok('EX-1.4-21', '交付面纯净：正文无台账表，交接件均在文末折叠区');
+    }
+
+    // 43 区块构成与呈现承载账本（EX-1.4-43 · Part1 前置定性，严格收在文末 <details class="handoff">，Part2 必读）
+    var vizAuditRef = require('./viz-audit');
+    var parsedBL = vizAuditRef.parseBlockLedger(html);
+    if (!parsedBL.found) {
+      bad('EX-1.4-43', '文末 <details class="handoff"> 缺区块构成与呈现承载账本（<table class="block-ledger">）：须在文末折叠交接区定性每页每块内容承载类型（kpi-strip/sankey/topo/bar-chart/dist-rank/filter-toolbar/table/custom-viz 等，严禁放进 Part1 页面正文干扰阅读），供 Part2 1:1 强制承接');
+    } else if (!parsedBL.rows.length) {
+      bad('EX-1.4-43', 'block-ledger 缺少有效数据行（每行须含：页面 | 区块名称 | 承载类型枚举 | 设计呈现定义）');
+    } else {
+      var badCarriers = [];
+      var engLeak = [];
+      parsedBL.rows.forEach(function (r) {
+        if (!vizAuditRef.VALID_BLOCK_CARRIERS.has(r.carrier)) {
+          badCarriers.push((r.page || '?') + '·' + (r.blockName || '?') + '(' + (r.carrier || '空') + ')');
+        }
+        if (/\b(?:Ix[A-Z][A-Za-z]+|VIZ2-[A-Z0-9-]+)\b/.test(r.blockName + ' ' + r.desc)) {
+          engLeak.push((r.page || '?') + '·' + (r.blockName || '?'));
+        }
+      });
+      if (badCarriers.length) {
+        bad('EX-1.4-43', 'block-ledger 存在未登记的承载类型枚举：' + badCarriers.slice(0, 6).join('、') + '（允许值：' + Array.from(vizAuditRef.VALID_BLOCK_CARRIERS).join(' / ') + '）');
+      } else if (engLeak.length) {
+        bad('EX-1.4-43', 'block-ledger 混入 Part2 工程编号（Ix* / VIZ2-*）：' + engLeak.slice(0, 4).join('、') + '（Part1 须保持纯设计语汇与承载枚举，不提前锁死工程组件名）');
+      } else {
+        ok('EX-1.4-43', '区块构成与呈现承载账本（block-ledger）就绪：已定性 ' + parsedBL.rows.length + ' 块内容（收于文末折叠区，供 Part2 必读承接）');
+      }
     }
 
     // 22 条件式图形质检（废除一刀切强制 data-hero）：页面放不放可视化块由场景与 1.3 突破点决定，无图页面合法放行；
@@ -2030,13 +2057,14 @@ function runSP() {
 
   wr('SP-W-01~05', '表单结构 / 组件硬指标 / 可视化件声明 由 design-spec-selfcheck.sh（8 项）机检');
 
-  /* SP-W-12 可视化件件型与变体真身对账（实现 tools/viz-audit.js，数据源 catalog-index.json）
-     传入原始 noSketch 以同步核验文末 <script id="spec-contract">.vizKeys 四处变体型号一致性 */
+  /* SP-W-12 可视化件件型与变体真身对账（实现 tools/viz-audit.js v2.3 前定后锁双保险）
+     传入原始 noSketch 与草图 block-ledger，核验 Part1→Part2 1:1 承载映射、四处变体型号与真身指纹 */
   const vizAudit = require('./viz-audit');
-  const vres = vizAudit.audit(noSketch);
+  const skForViz = (sketchArg && fs.existsSync(sketchArg)) ? fs.readFileSync(sketchArg, 'utf8') : '';
+  const vres = vizAudit.audit(noSketch, { sketchHtml: skForViz, selectedPlan });
   if (vres.errors.length) bad('SP-W-12', '件型落地对账失败：' + [...new Set(vres.errors)].join('；'));
   else if (vres.skipped) ok('SP-W-12', '本说明书未出现可视化件，跳过件型对账');
-  else ok('SP-W-12', '件型对账通过：' + vres.pages.length + ' 页可视化件均在册或合规走 REF 分流、件数与声明一致');
+  else ok('SP-W-12', '件型对账通过（前定后锁）：' + vres.pages.length + ' 页可视化件均在册或合规走 REF 分流、件数与声明一致');
 
   /* SP-S-08 强闭环 B 前置《Part2 装配台账》内容与变体分流对账（堵死照抄 Part1 后事后补账） */
   const ledgerEnv = process.env.SP_LEDGER || '';
@@ -2110,6 +2138,20 @@ function runSP() {
     });
     if (missInLedger.length) {
       lErrs.push('说明书使用了未在 04-装配台账 表 3 立账的可视化变体：' + missInLedger.join('、') + '（须先在台账表 3 确定 KEY#VARIANT 再落线框）');
+    }
+    // 若 Part1 block-ledger 已定性标准可视化承载，核验 04-装配台账 表 3 不得全部甩进 REF
+    const reqFromBL = vres.requiredByLedger || [];
+    if (reqFromBL.length) {
+      const missBLInLedger = [];
+      reqFromBL.forEach((r) => {
+        const hit = (r.requiredKeys || []).some((k) =>
+          [...ledgerVariantSet].some((lv) => lv === k || lv.startsWith(k + '#'))
+        );
+        if (!hit) missBLInLedger.push(`${r.page}·${r.blockName}(${r.carrier}→${(r.requiredKeys || []).join('/')})`);
+      });
+      if (missBLInLedger.length) {
+        lErrs.push('表 3 未承接 Part1 block-ledger 前置定性的可视化承载（严禁在台账表 3 全甩进 REF）：' + missBLInLedger.join('、'));
+      }
     }
     if (lErrs.length) {
       bad('SP-S-08', 'Part2 装配台账（' + path.basename(ledgerPath) + '）校验未过：' + lErrs.join('；'));

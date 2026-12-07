@@ -354,7 +354,7 @@ function buildPrototypeHtml(opts) {
   const iaHtml = (opts && opts.iaHtml) || '<!-- IA 树与页面清单 -->';
   const compareHtml = (opts && opts.compareHtml) || '<!-- 两套方案对比表 -->';
   const plansHtml = (opts && opts.plansHtml) || '<!-- 方案一 / 方案二交互面板 -->';
-  const handoffHtml = (opts && opts.handoffHtml) || '<!-- ph-ledger / dx-ledger / view-ledger / flow-ledger -->';
+  const handoffHtml = (opts && opts.handoffHtml) || '<!-- ph-ledger / dx-ledger / block-ledger / view-ledger / flow-ledger -->';
   const extraCss = (opts && opts.extraCss) || '';
   const extraJs = (opts && opts.extraJs) || '';
   return `<!doctype html>
@@ -390,7 +390,7 @@ function buildPrototypeHtml(opts) {
 
   <hr style="display:none">
   <details class="handoff">
-    <summary>📦 交接件（给下游 4.1 / 5.0 读，不参与方案阅读）</summary>
+    <summary>📦 交接件（给下游 Part2 4.0 / 5.0 必读，不参与方案阅读）</summary>
     ${handoffHtml}
   </details>
 </div>

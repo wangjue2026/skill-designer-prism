@@ -33,6 +33,17 @@
     "peach": "#FFF4EE",
     "gray": "#F3F5F8"
   },
+  "semanticViz": {
+    "high": "#D9363E",
+    "critical": "#82010E",
+    "medium": "#FA721B",
+    "warnSoft": "#FDAA1D",
+    "focus": "#1C6EFF",
+    "normal": "#12A679",
+    "info": "#0BA7B5",
+    "lowNeutral": ["#64748B", "#94A0B2", "#CBD5E1"],
+    "forbiddenAsChartFill": ["#1458CC", "#088060", "#454C59", "#FA8C16"]
+  },
   "dataSequence": [
     { "key": "cat-1", "name": "品牌蓝", "hex": "#1C6EFF", "gradFrom": "#458FFF", "gradTo": "#8FBFFF" },
     { "key": "cat-2", "name": "科技青", "hex": "#0BA7B5", "gradFrom": "#20CC94", "gradTo": "#6EE6B6" },

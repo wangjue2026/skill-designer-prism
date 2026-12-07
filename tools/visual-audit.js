@@ -1008,57 +1008,122 @@ function inHighFiZone(el) {
   return false;
 }
 
-function inRefVizGraphic(el) {
-  let inRef = false;
-  let isGraphic = (el.tag === 'svg' || el.tag === 'pre' || el.tag === 'code' || (el.attrs && el.attrs['data-viz-ref-graphic'] !== undefined));
+function inRefVizBlock(el) {
   let cur = el;
   while (cur && cur.tag !== '#root') {
-    if (cur.tag === 'svg' || cur.tag === 'pre') isGraphic = true;
-    if (cur.attrs && /^REF\b/i.test(cur.attrs['data-viz'] || '')) inRef = true;
+    if (cur.attrs && /^REF\b/i.test(cur.attrs['data-viz'] || '')) return true;
     cur = cur.parent;
   }
-  return inRef && isGraphic;
+  return false;
+}
+
+let _vizOverlayPaletteCache = null;
+function loadVizOverlayPalette() {
+  if (_vizOverlayPaletteCache) return _vizOverlayPaletteCache;
+  const allowed = new Set(['#1c6eff', '#0ba7b5', '#6366f1', '#12a679', '#f59e0b', '#8b5cf6', '#ec4899', '#64748b', '#d9363e', '#82010e', '#fa721b', '#fdaa1d', '#94a0b2', '#cbd5e1', '#458fff', '#8fbfff', '#20cc94', '#6ee6b6', '#6a6afd', '#9b9bff', '#6ed1ff', '#9ee0ff', '#ffc145', '#ffe396', '#c4b5fd', '#f5654f', '#ff957b']);
+  const forbiddenFills = new Set(['#1458cc', '#088060', '#454c59', '#fa8c16']);
+  try {
+    const p = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '00-foundation', 'viz-overlay-tokens.json');
+    if (fs.existsSync(p)) {
+      const tok = JSON.parse(fs.readFileSync(p, 'utf8'));
+      const collect = (v) => {
+        if (!v) return;
+        if (typeof v === 'string') {
+          (v.match(/#[0-9a-fA-F]{6}\b/g) || []).forEach((h) => allowed.add(h.toLowerCase()));
+        } else if (Array.isArray(v)) {
+          v.forEach(collect);
+        } else if (typeof v === 'object') {
+          Object.entries(v).forEach(([k, val]) => {
+            if (k === 'forbiddenAsChartFill') {
+              if (Array.isArray(val)) val.forEach((h) => forbiddenFills.add(String(h).toLowerCase()));
+              return;
+            }
+            collect(val);
+          });
+        }
+      };
+      collect(tok);
+      forbiddenFills.forEach((f) => allowed.delete(f));
+    }
+  } catch (_) {}
+  _vizOverlayPaletteCache = { allowed, forbiddenFills };
+  return _vizOverlayPaletteCache;
 }
 
 function checkV14(root, rules, ctx) {
   const profile = (ctx && ctx.profile) || 'wireframe';
   const isProto = profile === 'sketch' || profile === 'prototype';
+  const { allowed: vizAllowed, forbiddenFills } = loadVizOverlayPalette();
   const out = [];
   const bad = {};        // hex|prop -> 处数
+  const badRefFills = {}; // hex|prop -> 处数（REF 内误用 UI 暗色/反例色作图形填充）
   let colored = 0;   // 只作"有没有彩色声明"的存在性判断；彩色块个数不判（2026-11-26 用户裁定取消）
   let exempted = 0;
   walk(root, (el) => {
     if (el.tag === '#root') return;
     const cs = styleOf(el);
-    // Part1 概念原型高保真区、Part2 Catalog 在册标准件（VIZ2-*）或规范外可视化（data-viz="REF"）内部图形：豁免表单级色板死锁
-    const exemptColor = (isProto && inHighFiZone(el)) || inCatalogViz(el) || inRefVizGraphic(el);
-    ['background-color', 'background', 'color', 'border-color'].forEach((p) => {
-      const raw = cs[p];
-      if (!raw) return;
+    const inRef = inRefVizBlock(el);
+    // Part1 概念原型高保真区 & Part2 Catalog 在册标准件（VIZ2-*）：豁免表单级色板死锁；
+    // data-viz="REF" 取消无条件豁免：必须落入 viz-overlay-tokens.json 可视化色板，且严禁用 UI 暗色/反例色画实心色条！
+    const exemptColor = (isProto && inHighFiZone(el)) || inCatalogViz(el);
+    const props = ['background-color', 'background', 'color', 'border-color'];
+    if (inRef && ['rect', 'path', 'circle', 'polygon', 'ellipse', 'line', 'polyline'].includes(el.tag)) {
+      props.push('fill', 'stroke');
+    }
+    props.forEach((p) => {
+      const raw = cs[p] || (el.attrs && (p === 'fill' || p === 'stroke') ? el.attrs[p] : '');
+      if (!raw || raw === 'none' || raw === 'transparent') return;
+      const isFillProp = p === 'background' || p === 'background-color' || p === 'fill';
       if (/gradient/i.test(raw)) {
         // 渐变不整条豁免：取各色停逐个判，否则"用渐变画条"就能绕过整条 V-14
         const stops = raw.match(/#[0-9a-fA-F]{3,8}/g) || [];
         stops.forEach((rawStop) => {
           const rgb = parseColor(rawStop);
           if (!rgb) return;
+          const h = hex(rgb);
+          if (inRef && !exemptColor && isFillProp && forbiddenFills.has(h)) {
+            const k = h + '|' + p + '(REF禁用UI暗色/反例色)';
+            badRefFills[k] = (badRefFills[k] || 0) + 1;
+            return;
+          }
           const { s, l } = hsl(rgb);
           const d = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
           if (s < 0.18 || d <= 0.047 || l > 0.80) return;
           if (exemptColor) { exempted++; colored++; return; }
-          const h = hex(rgb);
+          if (inRef) {
+            colored++;
+            if (!vizAllowed.has(h) && SEM.indexOf(h) < 0) {
+              const k = h + '|' + p + '(REF表外色)';
+              bad[k] = (bad[k] || 0) + 1;
+            }
+            return;
+          }
           if (SEM.indexOf(h) < 0) { const k = h + '|' + p + '(渐变)'; bad[k] = (bad[k] || 0) + 1; }
         });
         return;
       }
       const rgb = parseColor(raw);
       if (!rgb) return;
+      const h = hex(rgb);
+      // Batch E3：REF 可视化块内严禁将 UI 暗字/按钮按压深蓝/标签暗绿/正文暗灰/反例橙用作图形与色条实心填色（即便是暗灰 #454C59 也拦！）
+      if (inRef && !exemptColor && isFillProp && forbiddenFills.has(h)) {
+        const k = h + '|' + p;
+        badRefFills[k] = (badRefFills[k] || 0) + 1;
+        return;
+      }
       const { s, l } = hsl(rgb);
       const d = (Math.max(rgb[0], rgb[1], rgb[2]) - Math.min(rgb[0], rgb[1], rgb[2])) / 255;
       if (s < 0.18 || d <= 0.047) return;            // 冷调灰（#D3D7DE 这类）不判
       if (l > 0.80) return;                          // 浅底 / 描边色不判
       colored++;
       if (exemptColor) { exempted++; return; }
-      const h = hex(rgb);
+      if (inRef) {
+        if (!vizAllowed.has(h) && SEM.indexOf(h) < 0) {
+          const k = h + '|' + p + '(REF表外色)';
+          bad[k] = (bad[k] || 0) + 1;
+        }
+        return;
+      }
       if (SEM.indexOf(h) < 0 && REDS.concat(['#1c6eff']).indexOf(h) < 0) {
         const k = h + '|' + p;
         bad[k] = (bad[k] || 0) + 1;
@@ -1069,6 +1134,14 @@ function checkV14(root, rules, ctx) {
       out.push({ id: 'V-14', ok: false, msg: `${describe(el)} 全屏渐变铺底（无出处）` });
     }
   });
+  const refBadKeys = Object.keys(badRefFills);
+  if (refBadKeys.length) {
+    const detail = fold(refBadKeys.sort((a, b) => badRefFills[b] - badRefFills[a]).map((k) => {
+      const [h, p] = k.split('|');
+      return `${h} ${p}`;
+    }), 6);
+    out.push({ id: 'V-14', ok: false, msg: `REF 可视化误用 UI 暗色/反例色作图形填充（禁止 #1458CC/#088060/#454C59/#FA8C16，请改用 viz-overlay-tokens.json）：${detail}` });
+  }
   const keys = Object.keys(bad);
   if (keys.length) {
     // 按"色值 × 出现次数"讲，不按元素刷屏（40 页副本会重复同一色 150+ 次）
@@ -1083,7 +1156,7 @@ function checkV14(root, rules, ctx) {
   if (!colored) {
     return [{ id: 'V-14', ok: true, warn: true, msg: '未发现彩色声明（全灰阶），语义色映射未判定' }];
   }
-  return [{ id: 'V-14', ok: true, msg: `语义色合规（彩色声明 ${colored} 处${exempted ? `，含 Part1 高保真可视化区放宽 ${exempted} 处` : ''}）` }];
+  return [{ id: 'V-14', ok: true, msg: `语义色合规（彩色声明 ${colored} 处${exempted ? `，含高保真/Catalog 可视化放宽 ${exempted} 处` : ''}）` }];
 }
 
 function checkV15(root) {
@@ -1420,51 +1493,50 @@ function checkV23(root, rules, ctx) {
 }
 
 function checkV24(root, ctx) {
-  const isDemo = ctx && ctx.profile === 'demo';
   const out = [];
-  const cards = findAll(root, (el) => !inCatalogViz(el) && el.cls.some((c) => ['card', 'wf-card', 'kpi-card'].indexOf(c) >= 0));
+  // 纳管 .wf-panel / .panel-card 防止通过把 .wf-card 改名为 .wf-panel 逃避检查
+  const cards = findAll(root, (el) => !inCatalogViz(el) && el.cls.some((c) => ['card', 'wf-card', 'wf-panel', 'panel-card', 'kpi-card'].indexOf(c) >= 0));
   if (cards.length < 2) return [{ id: 'V-24', ok: true, warn: true, msg: '卡片 <2，不判' }];
 
-  // ① 静态：操作顺序 / 槽位签名（Demo 模式仅比对同一网格容器内的同类卡片，避免把桑基/表格/抽屉等异构区块误判为同类卡）
-  if (isDemo) {
-    const byParent = new Map();
-    cards.forEach((c) => {
-      if (!c.parent) return;
-      const arr = byParent.get(c.parent) || [];
+  // ① 静态：全模式（wireframe / sketch / demo）统一按「同父容器内的同构兄弟卡片组」比对操作槽位签名，
+  //    根治旧 wireframe 模式把桑基卡/筛选卡/表格卡等异构 .wf-card 混比造成误杀、逼迫改名 .wf-panel 的 Bug
+  const byParent = new Map();
+  cards.forEach((c) => {
+    if (!c.parent) return;
+    const arr = byParent.get(c.parent) || [];
+    arr.push(c);
+    byParent.set(c.parent, arr);
+  });
+  let checkedStaticGroups = 0;
+  byParent.forEach((group) => {
+    if (group.length < 2) return;
+    // 按类名签名进一步分组，确保只比对同类卡片（异构功能卡不混比）
+    const byCls = new Map();
+    group.forEach((c) => {
+      if (c.attrs['data-viz'] || c.attrs['data-dx'] || findAll(c, (x) => x.tag === 'table').length > 0) return;
+      const sig = [...c.cls].sort().join('.');
+      const arr = byCls.get(sig) || [];
       arr.push(c);
-      byParent.set(c.parent, arr);
+      byCls.set(sig, arr);
     });
-    let checkedGroups = 0;
-    byParent.forEach((group) => {
-      if (group.length < 2) return;
-      const opsGroups = group.map((c) => findAll(c, (el) => el.tag === 'button' || el.cls.some((x) => /^btn/.test(x))));
-      // 仅当组内卡片同构（类名完全一致且均有相同结构）时比较操作顺序
-      const cardClsSet = new Set(group.map((c) => [...c.cls].sort().join('.')));
+    byCls.forEach((sameCards) => {
+      if (sameCards.length < 2) return;
+      const opsGroups = sameCards.map((c) => findAll(c, (el) => el.tag === 'button' || el.cls.some((x) => /^(?:btn|wf-btn)/.test(x))));
       const withOps = opsGroups.filter((g) => g.length > 0);
-      if (cardClsSet.size > 1 || withOps.length < 2) return;
-      if (group.some((c) => c.attrs['data-viz'] || c.attrs['data-dx'] || findAll(c, (x) => x.tag === 'table').length > 0)) return;
-      checkedGroups++;
-      const sigs = group.map((c) => findAll(c, (el) => el.tag === 'button' || el.cls.some((x) => /^btn/.test(x)))
-        .map((b) => [...b.cls].sort().join('.')).join('|'));
+      if (withOps.length < 2) return;
+      checkedStaticGroups++;
+      const sigs = opsGroups.map((ops) => ops.map((b) => [...b.cls].sort().join('.')).join('|'));
       const uniq = [...new Set(sigs)];
       if (uniq.length > 1) out.push({ id: 'V-24', ok: false, msg: `同类卡片组操作顺序不一致（${uniq.length} 种签名）` });
     });
-    if (!checkedGroups && !out.length) {
-      return [{ id: 'V-24', ok: true, msg: 'Demo 无异序同类操作卡片组（异构功能区块已豁免）' }];
-    }
-  } else {
-    const sigs = cards.map((c) => findAll(c, (el) => el.tag === 'button' || el.cls.some((x) => /^btn/.test(x)))
-      .map((b) => [...b.cls].sort().join('.')).join('|'));
-    const uniq = [...new Set(sigs)];
-    if (uniq.length > 1) {
-      out.push({ id: 'V-24', ok: false, msg: `卡片操作顺序不一致（${uniq.length} 种签名）` });
-    }
-  }
+  });
 
-  // ② 量测：顺序一致时，主操作的实际位置必须对齐（左缘 / 右缘极差 ≤2px）
-  //    静态只看类名，看不出"第二张卡的按钮甩到右边"——这正是用户原话说的那个毛病
+  // ② 量测：同父容器同构兄弟卡的主操作相对位置必须对齐（卡内左缘 / 右缘极差 ≤ 2px，兼容横向多列网格与纵向卡片流）
   const m = ctx && ctx.metrics;
   if (!m) {
+    if (!checkedStaticGroups && !out.length) {
+      return [{ id: 'V-24', ok: true, msg: '无异序同类操作卡片组（异构功能区块已按同父容器分组豁免）' }];
+    }
     out.push({
       id: 'V-24', ok: true, warn: true,
       msg: (ctx && ctx.noMeasure ? '位置已按 --no-measure 关闭' : '位置未量测（9222 未开，降级不阻断）') + ' · 本轮只判了顺序',
@@ -1473,18 +1545,39 @@ function checkV24(root, ctx) {
   }
   const cs = (m.cards || []).filter((c) => (c.ops || []).length > 0);
   if (cs.length < 2) {
-    out.push({ id: 'V-24', ok: true, warn: true, msg: `有操作的卡片仅 ${cs.length} 张，位置不判` });
+    if (!out.length) {
+      return [{ id: 'V-24', ok: true, msg: checkedStaticGroups ? `卡片操作槽位一致（有操作的同类卡片仅 ${cs.length} 张）` : '无异序同类操作卡片组（异构功能区块已按同父容器分组豁免）' }];
+    }
     return out;
   }
-  const picks = cs.map((c) => c.ops.find((o) => o.primary) || c.ops[c.ops.length - 1]);
-  const span = (a) => Math.max.apply(null, a) - Math.min.apply(null, a);
-  const dx = span(picks.map((p) => Math.round(p.x)));
-  const dr = span(picks.map((p) => Math.round(p.right)));
-  if (dx > 2 || dr > 2) {
-    out.push({ id: 'V-24', ok: false, part: 'measure', msg: `卡片主操作位置不一致（左缘极差 ${dx}px / 右缘极差 ${dr}px > 2px）` });
-    return out;
+  const mGroups = new Map();
+  cs.forEach((c) => {
+    const gk = (c.parentKey || 'root') + '||' + (c.clsSig || 'card');
+    const arr = mGroups.get(gk) || [];
+    arr.push(c);
+    mGroups.set(gk, arr);
+  });
+  let measuredCards = 0;
+  mGroups.forEach((grp) => {
+    if (grp.length < 2) return;
+    measuredCards += grp.length;
+    const picks = grp.map((c) => {
+      const p = c.ops.find((o) => o.primary) || c.ops[c.ops.length - 1];
+      return {
+        relX: p.relX !== undefined ? p.relX : Math.round(p.x - c.x),
+        relRight: p.relRight !== undefined ? p.relRight : Math.round((c.x + c.w) - p.right),
+      };
+    });
+    const span = (a) => Math.max.apply(null, a) - Math.min.apply(null, a);
+    const dx = Math.round(span(picks.map((p) => p.relX)) * 10) / 10;
+    const dr = Math.round(span(picks.map((p) => p.relRight)) * 10) / 10;
+    if (dx > 2 || dr > 2) {
+      out.push({ id: 'V-24', ok: false, part: 'measure', msg: `卡片主操作位置不一致（卡内左缘极差 ${dx}px / 右缘极差 ${dr}px > 2px）` });
+    }
+  });
+  if (!out.length) {
+    out.push({ id: 'V-24', ok: true, msg: measuredCards >= 2 ? `卡片操作槽位与位置一致（${measuredCards} 张实测）` : '无异序同类操作卡片组（异构功能区块已按同父容器分组豁免）' });
   }
-  if (!out.length) out.push({ id: 'V-24', ok: true, msg: `卡片操作槽位与位置一致（${cs.length} 张实测）` });
   return out;
 }
 
@@ -1508,6 +1601,12 @@ function checkV05(ctx) {
   (m.layoutInversions || []).forEach((inv) => {
     const loc = inv.slice ? `[${inv.slice}] ` : '';
     rawIssues.push(`版式倒装（违反 D-12 纵向信息金字塔）：${loc}通栏图表「${inv.chart}」(高 ${inv.chartH}px) 压在全局 KPI 条「${inv.kpi}」上方（全局汇总快筛锚点须置顶，严禁大图压 KPI）`);
+  });
+
+  // 1.5 D-12 EP-05 同行多栏严格等高几何断言（Batch E2 · 容差 ≤ 2px，不依赖类名，穿透 .wf-col 量真实卡片外包络）
+  (m.rowHeightMismatches || []).forEach((rm) => {
+    const loc = rm.slice ? `[${rm.slice}] ` : '';
+    rawIssues.push(`同行容器不等高（违反 D12-EP05 顶底对齐铁律，容差 ≤2px）：${loc}行容器(${rm.rowCls})内 ${rm.count} 列高度差 ${rm.diffH}px（顶差 ${rm.topDiff}px / 底差 ${rm.botDiff}px：${(rm.cols || []).join(' vs ')}；请确保 .wf-col 设 display:flex;flex-direction:column 且子卡设 flex:1;height:100%）`);
   });
 
   // 2. 视觉墨水包络留白判定
@@ -1544,12 +1643,12 @@ function checkV05(ctx) {
   if (rawIssues.length) {
     out.push({ id: 'V-05', ok: false, part: 'measure', msg: fold(rawIssues, 5) });
   }
-  if (!judged && !(m.layoutInversions && m.layoutInversions.length)) {
+  if (!judged && !(m.layoutInversions && m.layoutInversions.length) && !(m.rowHeightMismatches && m.rowHeightMismatches.length)) {
     return [{ id: 'V-05', ok: true, warn: true, msg: '无内容块（w≥200 / h≥48 / 子元素≥2），不判' }];
   }
   if (!out.length) {
     const sliceNote = m.protoSlices > 1 ? ` · 遍历 ${m.protoSlices} 个交互切面` : '';
-    out.push({ id: 'V-05', ok: true, msg: `内容块撑满容器且版式正向（${judged} 块视觉墨水实测${sliceNote}，无大面积留白/无大图压 KPI）` });
+    out.push({ id: 'V-05', ok: true, msg: `内容块撑满容器、版式正向且同行等高（${judged} 块视觉墨水实测${sliceNote}，无大面积留白/无大图压 KPI/同行高差 ≤2px）` });
   }
   return out;
 }

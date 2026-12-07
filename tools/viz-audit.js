@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 /**
- * 可视化件件型与变体型号真身对账（SP-W-12 · v2.2 变体寻址 + 真身指纹防假冒版）
+ * 可视化件件型与变体型号真身对账（SP-W-12 · v2.3 前定后锁双保险版）
  *
- * 原则（防限制创新 + 防 REF 偷懒后门 + 保 Catalog 真还原）：
- *   1. 支持新版 VIZ2-* 键（含 #VARIANT 型号或 data-viz-variant 属性）、旧版 legacyAliases / 归档 VIZ-* 键；
- *   2. 多变体 VIZ2-* 件型（variants.length > 1）必须在线框与《可视化件声明》中明确指定变体型号（如 VIZ2-KPI-STRIP#E），严禁含糊只写大类键；
- *   3. 真身指纹防假冒：声明了 VIZ2-* 在册件型，容器内部必须包含 catalog-index.json 登记的对应变体真源类名指纹（严禁挂羊头用 .wf-card 手糊冒充）；
- *   4. 若存在 #spec-contract，同步核验 vizKeys 与正文实际使用的 VIZ2-* 变体型号一致；
- *   5. data-viz="REF" 允许库外创新，但命中高频 Catalog 语义（攻击路径/拓扑、桑基、≥3 KPI 指标）时须显式写出排除理由。
+ * 原则（防限制创新 + 封死 REF 借口后门 + Part1 block-ledger 前置定性强承接 + 保 Catalog 真还原）：
+ *   1. 前置契约（主防线）：若传入 Part1 草图且文末 <details class="handoff"> 含 block-ledger，
+ *      凡 Part1 定性为标准可视化承载（kpi-strip / sankey / topo / bar-chart / line-chart / pie-chart /
+ *      matrix-chart / dist-rank / ai-insight / obj-header / timeline）的区块，Part2 必须 1:1 装配对应 VIZ2-*，严禁降级为 REF；
+ *   2. 后置兜底（副防线）：即使无 block-ledger，对精确命中的高频件（桑基流转、≥3 项 KPI 条、攻击路径/聚合拓扑、
+ *      堆叠/占比构成条）执行硬锁，取消“写一句不支持/不适用借口即可走 REF”的后门；同页 VIZ2-* 为 0 且 REF ≥ 2 且含高频信号直接阻断；
+ *   3. 多变体 VIZ2-* 件型（variants.length > 1）必须在线框与《可视化件声明》中明确指定变体型号（如 VIZ2-KPI-STRIP#E）；
+ *   4. 真身指纹防假冒：声明了 VIZ2-* 在册件型，容器内部必须包含 catalog-index.json 登记的对应变体真源类名指纹；
+ *   5. 若存在 #spec-contract，同步核验 vizKeys 与正文实际使用的 VIZ2-* 变体型号一致；
+ *   6. 仅真正库外创新可视化（custom-viz：瀑布 Trace / 机理沙盘 / 定制原理图 / 详情自由编排等）走 data-viz="REF"。
  *
  * 用法：
- *   node tools/viz-audit.js <design-spec.html>
- *   require('./viz-audit').audit(html)
+ *   node tools/viz-audit.js <design-spec.html> [草图.html]
+ *   require('./viz-audit').audit(html, { sketchHtml, selectedPlan })
  */
 'use strict';
 
@@ -19,7 +23,129 @@ const fs = require('fs');
 const path = require('path');
 
 const CATALOG_INDEX = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '01-catalog', 'catalog-index.json');
+const CATALOG_EMBEDS = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '01-catalog', 'catalog-embeds.json');
 const ARCHIVE_CONTRACT = path.join(__dirname, '..', '03-design-assets', '_archive', 'visual-styles-v1', '内容件', '件型落地契约.json');
+
+// Catalog 样板专属展示元文案与高频固定示例实体（直接粘入真实业务说明书即判“未替换样板演示文案”）
+const SAMPLE_META_PHRASES = [
+  '纤细节点柱 · 轻量字阶',
+  '支持 N:1 汇聚 / 1:N 扇出 / M:N 网状',
+  '横向柱状图 · 长分类名',
+  '270deg 右→左渐变',
+  '分组对比柱 · 双系列对照',
+  '堆叠柱状图 · 总量与等级构成',
+  '仅顶段圆角',
+  '阈值参考线柱 · 超基线红标',
+  '多系列平滑折线',
+  '≤4 线 · 两端渐隐',
+  '带数值与百分比环形图',
+  '竖线对齐 · 双向联动',
+  '独立件 · 三色分段分布',
+  '纵轴隐藏原始分值映射为三档状态',
+];
+
+const SAMPLE_ENTITY_PAIRS = [
+  ['GenAI 内容外发分流全景', '网页版 AI 助手'],
+  ['银狐攻击因果链路还原', 'vmtoolsd.exe'],
+  ['DESKTOP-DNP4M4V', '65.exe'],
+  ['PC-DEV-001', 'GW-SZ-01'],
+  ['pan.baidu.com/share', '10.20.8.31/smb-pub'],
+  ['王思琪', '李子峰'],
+  ['马尼拉办事处', '香港 POP 网关'],
+  ['华东代理集群', '华南代理集群'],
+  ['AgentSpace', '本地桌面 664'],
+  ['中国 · 上海', '1,734人'],
+];
+
+let _embedsPlainCache = null;
+function loadEmbedsPlain() {
+  if (_embedsPlainCache) return _embedsPlainCache;
+  const map = new Map();
+  if (fs.existsSync(CATALOG_EMBEDS)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(CATALOG_EMBEDS, 'utf8'));
+      for (const [k, item] of Object.entries(data.items || {})) {
+        for (const [vid, v] of Object.entries(item.variants || {})) {
+          map.set(`${k.toUpperCase()}#${vid.toUpperCase()}`, stripTags(v.html || ''));
+        }
+      }
+    } catch (_) {}
+  }
+  _embedsPlainCache = map;
+  return map;
+}
+
+function textShingleSimilarity(a, b) {
+  const norm = (s) => String(s || '').replace(/\s+/g, '');
+  const sa = norm(a), sb = norm(b);
+  if (sa.length < 24 || sb.length < 24) return 0;
+  if (sa === sb) return 1;
+  const grams = (s) => {
+    const set = new Set();
+    for (let i = 0; i <= s.length - 4; i++) set.add(s.slice(i, i + 4));
+    return set;
+  };
+  const ga = grams(sa), gb = grams(sb);
+  let inter = 0;
+  for (const g of ga) if (gb.has(g)) inter++;
+  return inter / Math.max(1, Math.min(ga.size, gb.size));
+}
+
+// Part1 block-ledger 承载枚举 → Part2 必落 VIZ2-* 在册资产映射表（前定后锁唯一真源）
+const CARRIER_TO_VIZ2 = {
+  'kpi-strip':    ['VIZ2-KPI-STRIP'],
+  'sankey':       ['VIZ2-SANKEY'],
+  'topo':         ['VIZ2-ATTACK-PATH', 'VIZ2-AGG-TOPO', 'VIZ2-LINK-SEGMENTS'],
+  'bar-chart':    ['VIZ2-CHART-BAR', 'VIZ2-CHARTS-CORE'],
+  'line-chart':   ['VIZ2-CHART-LINE', 'VIZ2-CHARTS-CORE'],
+  'pie-chart':    ['VIZ2-CHART-PIE', 'VIZ2-CHARTS-CORE'],
+  'matrix-chart': ['VIZ2-CHART-MATRIX'],
+  'dist-rank':    ['VIZ2-OBJ-DIST', 'VIZ2-CHART-BAR'],
+  'ai-insight':   ['VIZ2-AI-INSIGHT'],
+  'obj-header':   ['VIZ2-OBJ-HEADER'],
+  'timeline':     ['VIZ2-TIME-SLICE', 'VIZ2-STATUS-TIMELINE'],
+};
+
+const VALID_BLOCK_CARRIERS = new Set([
+  ...Object.keys(CARRIER_TO_VIZ2),
+  'filter-toolbar', 'table', 'form', 'custom-viz',
+]);
+
+function parseBlockLedger(sketchHtml, selectedPlan) {
+  if (!sketchHtml) return { found: false, rows: [] };
+  const handoffM = String(sketchHtml).match(/<details[^>]*class="[^"]*handoff[^"]*"[^>]*>([\s\S]*?)<\/details>/i);
+  if (!handoffM) return { found: false, rows: [] };
+  const tblM = handoffM[1].match(/<table[^>]*class="[^"]*block-ledger[^"]*"[^>]*>([\s\S]*?)<\/table>/i);
+  if (!tblM) return { found: false, rows: [] };
+
+  const planNorm = selectedPlan ? String(selectedPlan).trim() : '';
+  const rows = [];
+  const trRe = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
+  let tm;
+  while ((tm = trRe.exec(tblM[1])) !== null) {
+    const tds = [...tm[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => stripTags(m[1]));
+    if (tds.length < 3) continue;
+    // 支持 4 列（页面 | 区块名称 | 承载类型 | 设计呈现定义）或 5 列（方案 | 页面 | 区块名称 | 承载类型 | 设计呈现定义）
+    let plan = '', page = '', blockName = '', carrierRaw = '', desc = '';
+    if (tds.length >= 5 && /方案|共用|A|B|全/i.test(tds[0])) {
+      [plan, page, blockName, carrierRaw, desc] = tds;
+    } else {
+      [page, blockName, carrierRaw, desc] = tds;
+    }
+    if (planNorm && plan && !/共用|全部|两套|通用/.test(plan)) {
+      const wantA = /方案一|\bA\b/i.test(planNorm);
+      const wantB = /方案二|\bB\b/i.test(planNorm);
+      const rowIsA = /方案一|\bA\b/i.test(plan);
+      const rowIsB = /方案二|\bB\b/i.test(plan);
+      if (wantA && rowIsB && !rowIsA) continue;
+      if (wantB && rowIsA && !rowIsB) continue;
+    }
+    const carrierM = String(carrierRaw || '').toLowerCase().match(/\b(kpi-strip|sankey|topo|bar-chart|line-chart|pie-chart|matrix-chart|dist-rank|ai-insight|obj-header|timeline|filter-toolbar|table|form|custom-viz)\b/);
+    const carrier = carrierM ? carrierM[1] : String(carrierRaw || '').trim().toLowerCase();
+    rows.push({ plan, page, blockName, carrier, desc: desc || '' });
+  }
+  return { found: true, rows };
+}
 
 function loadKnownKeys() {
   const known = new Map(); // baseKey -> { source, name, item }
@@ -122,9 +248,12 @@ function hasNonIconSvg(html) {
 }
 
 function hasKpiStripPattern(html) {
-  if (/wf-kpi--strip|data-kpi-strip/i.test(html)) return true;
-  const kpiItems = (html.match(/class="[^"]*(?:wf-kpi-item|kpi-card|stat-card)[^"]*"/gi) || []).length;
-  return kpiItems >= 3;
+  if (/wf-kpi--strip|data-kpi-strip|kpi-comp-grid|kpi-white-strip|kpi-wash-bar|kpi-status-grid/i.test(html)) return true;
+  const kpiItems = (html.match(/class="[^"]*(?:wf-kpi-item|kpi-card|stat-card|wf-kpi-card)[^"]*"/gi) || []).length;
+  if (kpiItems >= 3) return true;
+  // 防改名逃逸：检出 3~6 个并列带独立大数值的顶部指标卡（即便改名 .wf-panel / .metric-box）
+  const metricBoxes = (html.match(/<(?:div|article)[^>]*class="[^"]*(?:metric|kpi|summary-card|stat-box|overview-card)[^"]*"[^>]*>/gi) || []).length;
+  return metricBoxes >= 3;
 }
 
 function extractSpecContract(rawHtml) {
@@ -133,14 +262,18 @@ function extractSpecContract(rawHtml) {
   try { return JSON.parse(m[1]); } catch { return null; }
 }
 
-function audit(html) {
+function audit(html, opts) {
   const known = loadKnownKeys();
   const errors = [];
   const warnings = [];
   const pages = [];
+  const sketchHtml = (opts && opts.sketchHtml) || '';
+  const selectedPlan = (opts && opts.selectedPlan) || '';
+  const blockLedger = parseBlockLedger(sketchHtml, selectedPlan);
+  const requiredByLedger = [];
 
   if (known.size === 0) {
-    return { errors: ['读不到 03-design-assets/visual-styles/01-catalog/catalog-index.json，无法做件型对账'], warnings, pages };
+    return { errors: ['读不到 03-design-assets/visual-styles/01-catalog/catalog-index.json，无法做件型对账'], warnings, pages, requiredByLedger };
   }
 
   const specContract = extractSpecContract(html);
@@ -152,8 +285,14 @@ function audit(html) {
 
   const segs = clean.split(/<h5[^>]*id="page-/).slice(1);
   const hasAnyVizSignal = /data-viz=|class="viz-decl"|viz-decl/.test(clean);
+  const ledgerVizRows = blockLedger.found ? blockLedger.rows.filter((r) => CARRIER_TO_VIZ2[r.carrier]) : [];
 
   if (!hasAnyVizSignal) {
+    if (ledgerVizRows.length) {
+      const missDesc = ledgerVizRows.map((r) => `${r.page}·${r.blockName}(${r.carrier}→${CARRIER_TO_VIZ2[r.carrier].join('/')})`).join('、');
+      errors.push(`Part1 block-ledger 已定性以下可视化承载，但 Part2 全篇未装配任何 data-viz 资产：${missDesc}`);
+      return { errors, warnings, pages, usedVariantKeys: [], requiredByLedger: ledgerVizRows, skipped: false };
+    }
     const unmarkedPages = [];
     segs.forEach((seg) => {
       const body = seg.split(/<h5[^>]*id="page-/)[0];
@@ -167,17 +306,19 @@ function audit(html) {
     });
     if (unmarkedPages.length) {
       errors.push(`${unmarkedPages.join('、')} 线框区含 SVG 可视化或 ≥3 项 KPI 指标条，但全篇未标注 data-viz 与《可视化件声明》（严禁不打标绕过 Catalog 对账）`);
-      return { errors, warnings, pages, usedVariantKeys: [], skipped: false };
+      return { errors, warnings, pages, usedVariantKeys: [], requiredByLedger: [], skipped: false };
     }
-    return { errors, warnings, pages, usedVariantKeys: [], skipped: true };
+    return { errors, warnings, pages, usedVariantKeys: [], requiredByLedger: [], skipped: true };
   }
 
   if (!segs.length) {
     if (/data-viz=/.test(clean)) errors.push('可视化件不在任何 <h5 id="page-xx"> 页面小节内：说明书的件必须挂在具体页面下，否则无法对账');
-    return { errors, warnings, pages };
+    return { errors, warnings, pages, usedVariantKeys: [], requiredByLedger: ledgerVizRows };
   }
 
   const allUsedVariantKeys = new Set();
+  const allUsedBaseKeys = new Set();
+  const pageBaseKeysMap = new Map();
 
   segs.forEach((seg) => {
     const body = seg.split(/<h5[^>]*id="page-/)[0];
@@ -297,6 +438,20 @@ function audit(html) {
           }
         }
 
+        // Catalog 样板演示文案残留拦截（只复刻样式 Token 与骨架，严禁原样照搬样板演示数据与元副标题）
+        const hitMeta = SAMPLE_META_PHRASES.filter((p) => v.plain.indexOf(p) >= 0);
+        const hitPairs = SAMPLE_ENTITY_PAIRS.filter(([a, b]) => v.plain.indexOf(a) >= 0 && v.plain.indexOf(b) >= 0).map(([a, b]) => `${a}/${b}`);
+        const embedsPlain = loadEmbedsPlain();
+        const rawDemoPlain = embedsPlain.get(fullId.toUpperCase()) || '';
+        const sim = rawDemoPlain ? textShingleSimilarity(v.plain, rawDemoPlain) : 0;
+        if (hitMeta.length || hitPairs.length || sim >= 0.72) {
+          const reasons = [];
+          if (hitMeta.length) reasons.push(`残留样板元副标题「${hitMeta[0]}」`);
+          if (hitPairs.length) reasons.push(`残留样板示例实体「${hitPairs[0]}」`);
+          if (sim >= 0.72) reasons.push(`与 Catalog 原始样板文案重合度 ${Math.round(sim * 100)}% ≥ 72%`);
+          errors.push(`${pid} \`${fullId}\` 疑似直接照搬 Catalog 演示文案（${reasons.join('；')}）：只复刻样式 Token 与骨架类名，标题/节点/数值必须全部替换为本需求真实业务仿真数据（桑基/拓扑用 \`node tools/viz-engine.js\` 重算）`);
+        }
+
         // 本页映射清单同步校验（多变体资产须在映射清单写出 KEY#VARIANT，确保四处一致）
         if (mappingScope && variants.length > 1 && resolvedVar) {
           const mapUpper = mappingScope.toUpperCase();
@@ -353,33 +508,62 @@ function audit(html) {
       }
     });
 
-    // 4. 高频 Catalog 语义反查
+    // 4. 高频 Catalog 语义硬锁（v2.3：取消“写一句借口即可走 REF”的低成本后门，真正库外创新仍走 REF）
     const usedKeys = new Set(vizes.map((v) => v.key));
+    usedKeys.forEach((k) => { if (k && k !== 'REF') allUsedBaseKeys.add(k); });
+    pageBaseKeysMap.set(pid, usedKeys);
+    const refBlocks = vizes.filter((v) => v.key === 'REF');
+    const v2Count = vizes.filter((v) => /^VIZ2-/.test(v.key)).length;
     const refDeclsText = decls.filter((d) => d.key === 'REF').map((d) => d.text).join(' ');
-    const hasTopoSemantics = pageHasSvg && /(攻击路径|拓扑|遏制点|跳板|横向移动|链路图|路径全景)/.test(wfPlain + ' ' + refDeclsText);
-    const hasSankeySemantics = pageHasSvg && /(桑基|流向带|sankey)/i.test(wfPlain + ' ' + refDeclsText);
-
-    if (hasTopoSemantics && !usedKeys.has('VIZ2-ATTACK-PATH') && !usedKeys.has('VIZ2-AGG-TOPO') && !usedKeys.has('VIZ2-LINK-SEGMENTS') && !usedKeys.has('VIZ-08-B') && !usedKeys.has('VIZ-08-C') && !usedKeys.has('VIZ-08-E')) {
-      const hasExclusion = /(VIZ2-ATTACK-PATH|VIZ2-AGG-TOPO|VIZ2-LINK-SEGMENTS)/.test(refDeclsText) && /(不适用|排除|原因|差异|超出|无法表达|不支持)/.test(refDeclsText);
-      if (!hasExclusion) {
-        errors.push(`${pid} 含攻击路径/拓扑语义却未选用 VIZ2-ATTACK-PATH / VIZ2-AGG-TOPO，且 REF 声明未写明排除该 Catalog 件型的对比理由（禁止绕过现成资产直接套 REF）`);
-      }
-    }
+    const refInnerPlain = refBlocks.map((v) => v.plain + ' ' + v.inner).join(' ');
+    const hasSankeySemantics = /(桑基|流向带|流带宽度|sankey)/i.test(wfPlain + ' ' + refDeclsText + ' ' + refInnerPlain)
+      && (pageHasSvg || /sankey|流带|流向/i.test(refInnerPlain));
+    const hasTopoSemantics = pageHasSvg && /(攻击路径|拓扑|遏制点|跳板|横向移动|链路图|路径全景)/.test(wfPlain + ' ' + refDeclsText)
+      && !hasSankeySemantics;
+    const hasStackedDistSemantics = refBlocks.some((rb) =>
+      /(业务影响构成|堆叠|构成条|占比分布|对象分布|Top\s*\d+|排行)/i.test(rb.plain + ' ' + rb.inner)
+      && !/(瀑布|trace|沙盘|对话轨|原理图|联动预览|指引卡)/i.test(rb.plain + ' ' + refDeclsText)
+    );
 
     if (hasSankeySemantics && !usedKeys.has('VIZ2-SANKEY')) {
-      const hasExclusion = /VIZ2-SANKEY/.test(refDeclsText) && /(不适用|排除|原因|差异|超出|无法表达|不支持)/.test(refDeclsText);
-      if (!hasExclusion) {
-        errors.push(`${pid} 含桑基/流向带语义却未选用 VIZ2-SANKEY，且 REF 声明未写明排除该 Catalog 件型的对比理由`);
-      }
+      errors.push(`${pid} 含桑基/流带语义却未装配 VIZ2-SANKEY#DEFAULT（严禁借 REF 手绘粗糙方块桑基！请用 \`node tools/viz-ref.js "VIZ2-SANKEY#DEFAULT" --embed\` + \`node tools/viz-engine.js --sankey\` 按真实业务数据还原）`);
     }
 
-    if (pageHasKpi && !usedKeys.has('VIZ2-KPI-STRIP') && !usedKeys.has('VIZ-01-A') && !usedKeys.has('VIZ-01-A2') && !usedKeys.has('VIZ-01-B2')) {
-      const hasExclusion = /VIZ2-KPI-STRIP/.test(refDeclsText) && /(不适用|排除|原因|差异|超出|无法表达|不支持)/.test(refDeclsText);
-      if (!hasExclusion) {
-        errors.push(`${pid} 含 ≥3 项顶部 KPI 指标条却未接入 VIZ2-KPI-STRIP，且未在声明中给出排除 VIZ2-KPI-STRIP 的对比理由（禁止画等权大白卡蒙混过关）`);
-      }
+    if (hasTopoSemantics && !usedKeys.has('VIZ2-ATTACK-PATH') && !usedKeys.has('VIZ2-AGG-TOPO') && !usedKeys.has('VIZ2-LINK-SEGMENTS') && !usedKeys.has('VIZ-08-B') && !usedKeys.has('VIZ-08-C') && !usedKeys.has('VIZ-08-E')) {
+      errors.push(`${pid} 含攻击路径/拓扑语义却未装配 VIZ2-ATTACK-PATH#DEFAULT / VIZ2-AGG-TOPO#N21|12N|M2N / VIZ2-LINK-SEGMENTS（严禁编造借口走 REF 绕过现成 Catalog 拓扑资产）`);
+    }
+
+    if ((pageHasKpi || refBlocks.some((rb) => /(KPI|指标条|核心指标|总分构成|分段点击过滤)/i.test(rb.plain + ' ' + refDeclsText))) && !usedKeys.has('VIZ2-KPI-STRIP') && !usedKeys.has('VIZ-01-A') && !usedKeys.has('VIZ-01-A2') && !usedKeys.has('VIZ-01-B2')) {
+      errors.push(`${pid} 含 ≥3 项顶部 KPI 指标条/构成条却未装配 VIZ2-KPI-STRIP#A~F（严禁编造“不支持分段点击过滤”等借口走 REF——VIZ2-KPI-STRIP#E 天然内置 kpi-stack-seg + data-kpi-filter 点击过滤！请运行 \`node tools/viz-ref.js "VIZ2-KPI-STRIP#E" --embed\`）`);
+    }
+
+    if (hasStackedDistSemantics && !usedKeys.has('VIZ2-CHART-BAR') && !usedKeys.has('VIZ2-OBJ-DIST') && !usedKeys.has('VIZ2-CHARTS-CORE')) {
+      errors.push(`${pid} 含业务影响构成/堆叠占比/对象分布语义却落成 REF 手绘（请装配 VIZ2-CHART-BAR#STACKED·HBAR 或 VIZ2-OBJ-DIST#A~C，严禁手绘单色粗条敷衍）`);
+    }
+
+    // 全页 REF 滥用红线：同页 ≥2 个 REF 且 0 个 VIZ2-*，同时具备标准概览/图表语义时直接阻断
+    if (refBlocks.length >= 2 && v2Count === 0 && (pageHasKpi || hasSankeySemantics || hasTopoSemantics || hasStackedDistSemantics)) {
+      errors.push(`${pid} 出现全页 REF 滥用（${refBlocks.length} 个 REF、0 个 VIZ2-* 在册资产）：命中高频可视化语义时必须优先从 01-catalog/ 装配真实 VIZ2-*#VARIANT`);
     }
   });
+
+  // 4.5 前置契约（主防线）：Part1 文末 <details class="handoff"> block-ledger 1:1 跨文件强承接对账
+  if (ledgerVizRows.length) {
+    ledgerVizRows.forEach((row) => {
+      const allowedV2 = CARRIER_TO_VIZ2[row.carrier] || [];
+      if (!allowedV2.length) return;
+      requiredByLedger.push({ ...row, requiredKeys: allowedV2 });
+      // 优先按页号精确对账（P1 ↔ Page-01），若页号重排则退回全说明书命中检查
+      const pNumM = String(row.page || '').match(/(\d+)/);
+      const targetPid = pNumM ? `Page-${pNumM[1].padStart(2, '0')}` : '';
+      const pageKeys = targetPid && pageBaseKeysMap.has(targetPid) ? pageBaseKeysMap.get(targetPid) : null;
+      const hitInPage = pageKeys ? allowedV2.some((k) => pageKeys.has(k)) : false;
+      const hitOverall = allowedV2.some((k) => allUsedBaseKeys.has(k));
+      if (!hitInPage && !hitOverall) {
+        errors.push(`Part1 block-ledger 前置定性未承接：${row.page || '某页'}「${row.blockName || row.carrier}」已定性为 \`${row.carrier}\`，Part2 必须装配 ${allowedV2.join(' / ')}（严禁降级为 REF 手绘或丢弃）`);
+      }
+    });
+  }
 
   // 5. 若存在机读契约 #spec-contract，校验 vizKeys 与正文使用的 VIZ2-* 变体键同步
   if (specContract && Array.isArray(specContract.vizKeys) && allUsedVariantKeys.size > 0) {
@@ -398,16 +582,18 @@ function audit(html) {
     }
   }
 
-  return { errors, warnings, pages, usedVariantKeys: [...allUsedVariantKeys], skipped: false };
+  return { errors, warnings, pages, usedVariantKeys: [...allUsedVariantKeys], requiredByLedger, skipped: false };
 }
 
 if (require.main === module) {
   const spec = process.argv[2];
+  const sketch = process.argv[3] || '';
   if (!spec || !fs.existsSync(spec)) {
-    console.log('用法: node tools/viz-audit.js <design-spec.html>');
+    console.log('用法: node tools/viz-audit.js <design-spec.html> [草图.html]');
     process.exit(2);
   }
-  const res = audit(fs.readFileSync(spec, 'utf-8'));
+  const sketchHtml = sketch && fs.existsSync(sketch) ? fs.readFileSync(sketch, 'utf-8') : '';
+  const res = audit(fs.readFileSync(spec, 'utf-8'), { sketchHtml });
   if (res.skipped) {
     console.log('PASS|说明书未出现可视化件（无 data-viz / viz-decl / 非图标 SVG / KPI 条），本项自适应跳过');
     process.exit(0);
@@ -417,8 +603,8 @@ if (require.main === module) {
     process.exit(1);
   }
   const n = res.pages.reduce((a, p) => a + p.keys.length, 0);
-  console.log(`PASS|件型与变体真身对账通过（v2.2）：${res.pages.length} 页 / ${n} 个可视化件，键与 #VARIANT 在册、真源特征指纹命中`);
+  console.log(`PASS|件型与变体真身对账通过（v2.3 前定后锁）：${res.pages.length} 页 / ${n} 个可视化件，键与 #VARIANT 在册、真源特征指纹命中`);
   process.exit(0);
 }
 
-module.exports = { audit };
+module.exports = { audit, CARRIER_TO_VIZ2, VALID_BLOCK_CARRIERS, parseBlockLedger };

@@ -30,9 +30,9 @@ const SESSION_PAGE = path.join(__dirname, "fixtures", "visual", ".audit-session.
 
 let autoSession = null;
 
-// 覆盖真实内容块与 KPI 卡片；在 MEASURE_JS 内部显式排除顶层切换壳 .panel[data-plan] 与纯包裹层
-const BLOCK_SEL = ".blk, .sec, .panel:not([data-plan]), .card, .card-flat, [data-hero], [data-viz], .hero, .viz-card, .wf-kpi-item, [data-measure-block]";
-const CARD_SEL = ".card, .wf-card, .kpi-card";
+// 覆盖真实内容块与 KPI 卡片（纳管 .wf-panel 等改名变体防绕过）；在 MEASURE_JS 内部显式排除顶层切换壳 .panel[data-plan] 与纯包裹层
+const BLOCK_SEL = ".blk, .sec, .panel:not([data-plan]), .card, .wf-card, .wf-panel, .panel-card, .card-flat, [data-hero], [data-viz], .hero, .viz-card, .wf-kpi-item, [data-measure-block]";
+const CARD_SEL = ".card, .wf-card, .wf-panel, .panel-card, .kpi-card";
 
 const MEASURE_JS = (blockSel, cardSel) => `(() => {
   const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
@@ -54,7 +54,7 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
   const inProtoStage = (el) => !isProtoDoc || !!(el.closest && el.closest('.proto-stage'));
 
   const out = {
-    blocks: [], cards: [], vizs: [], tables: [], filterBar: [], layoutInversions: [],
+    blocks: [], cards: [], vizs: [], tables: [], filterBar: [], layoutInversions: [], rowHeightMismatches: [],
     protoSlices: 0,
     svgAudit: { emptyVizs: [], svgOverlaps: [], svgLowContrast: [], svgScaleIssues: [] },
     viewport: { w: innerWidth, h: innerHeight }
@@ -270,6 +270,57 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
   const seenTableKeys = new Set();
   const seenFbKeys = new Set();
   const seenInvKeys = new Set();
+  const seenRowEqKeys = new Set();
+
+  // 判断元素自身是否带可见视觉表面（背景色/背景图/可见边框/投影），用于穿透透明列包裹层（如 .wf-col）量测真实卡片外包络
+  const isPaintedSurface = (el, refBg) => {
+    if (!el || el.nodeType !== 1) return false;
+    const cs = getComputedStyle(el);
+    const bg = cs.backgroundColor || '';
+    const bgImg = cs.backgroundImage || 'none';
+    const hasBg = (bgImg && bgImg !== 'none') || (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent' && bg !== refBg);
+    const bw = Math.max(
+      parseFloat(cs.borderTopWidth) || 0,
+      parseFloat(cs.borderRightWidth) || 0,
+      parseFloat(cs.borderBottomWidth) || 0,
+      parseFloat(cs.borderLeftWidth) || 0
+    );
+    const hasShadow = cs.boxShadow && cs.boxShadow !== 'none';
+    return hasBg || bw > 0 || hasShadow;
+  };
+
+  // 计算一列中真实可见绘制卡片/可视化块的整体视觉外包络（支持“左1卡‖右1卡”与“左1大卡‖右2叠卡”）
+  const columnVisualEnvelope = (colEl, rowBg) => {
+    const cr = rect(colEl);
+    if (cr.w < 140 || cr.h < 48) return null;
+    if (isPaintedSurface(colEl, rowBg)) {
+      return { top: cr.y, bottom: cr.y + cr.h, h: cr.h, w: cr.w, label: String(colEl.getAttribute('data-viz') || colEl.className || colEl.tagName).trim().slice(0, 28) };
+    }
+    const painted = [];
+    const scanCol = (node, depth) => {
+      if (!node || depth > 4) return;
+      const kids = Array.from(node.children || []).filter(visible);
+      for (const k of kids) {
+        const kr = rect(k);
+        if (kr.w < 120 || kr.h < 40) continue;
+        if (isPaintedSurface(k, rowBg) || k.hasAttribute('data-viz')) {
+          // 若 k 是 .viz-embed 且自身透明，向内找其顶层绘制卡片
+          if (k.classList.contains('viz-embed') && !isPaintedSurface(k, rowBg)) {
+            scanCol(k, depth + 1);
+          } else {
+            painted.push({ top: kr.y, bottom: kr.y + kr.h, h: kr.h, w: kr.w, label: String(k.getAttribute('data-viz') || k.className || k.tagName).trim().slice(0, 28) });
+          }
+        } else {
+          scanCol(k, depth + 1);
+        }
+      }
+    };
+    scanCol(colEl, 0);
+    if (!painted.length) return null;
+    const top = Math.min.apply(null, painted.map((p) => p.top));
+    const bottom = Math.max.apply(null, painted.map((p) => p.bottom));
+    return { top, bottom, h: bottom - top, w: cr.w, label: painted[0].label };
+  };
 
   // 采集当前激活切面（scopeRoot 下可见元素）的全部量测指标
   const collectActiveScope = (scopeRoot, sliceLabel) => {
@@ -361,6 +412,69 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
           });
         }
       }
+    });
+
+    // 2.5 同行多栏严格等高几何采样（Batch E2 · 不依赖类名、穿透 .wf-col 量真实绘制卡片视觉外包络，容差 ≤ 2px）
+    const rowScanRoot = isSpecDoc
+      ? Array.from(scopeRoot.querySelectorAll('.wf-body, .wf-drawer-bd'))
+      : (isProtoDoc ? Array.from(scopeRoot.querySelectorAll('.page.active .frame, .page.active')) : [scopeRoot]);
+    rowScanRoot.filter(visible).forEach((pc) => {
+      const rowCands = Array.from(pc.querySelectorAll('*')).filter((el) => {
+        if (!visible(el) || inHandoff(el) || !inSpecCanvas(el) || !inProtoStage(el)) return false;
+        // 不扫描 Catalog 单件内部细微子行（如 .card-hd / .kpi-comp-legend），但保留承载多件的外层 .wf-row / grid
+        if (inCatalogVizEl(el) && !el.classList.contains('wf-row') && !el.hasAttribute('data-grid-row')) return false;
+        const cls = String(el.className || '');
+        if (/\b(wf-toolbar|wf-toolbar-left|wf-toolbar-right|filter-bar|wf-tabs|tabbar|step-bar|proto-toolbar|plan-bar|wf-pagination|pagination|wf-header|wf-form-row|wf-drawer-ft|wf-modal-ft|op|btn-group)\b/.test(cls)) return false;
+        const cs = getComputedStyle(el);
+        const isFlexRow = (cs.display === 'flex' || cs.display === 'inline-flex') && cs.flexDirection === 'row';
+        const isMultiGrid = (cs.display === 'grid' || cs.display === 'inline-grid') && cs.gridTemplateColumns && cs.gridTemplateColumns.trim().split(/\\s+/).length >= 2;
+        if (!isFlexRow && !isMultiGrid) return false;
+        return Array.from(el.children).filter(visible).length >= 2;
+      });
+      rowCands.forEach((rowEl) => {
+        const rowBg = getComputedStyle(rowEl).backgroundColor || '';
+        const refBg = (rowBg && rowBg !== 'rgba(0, 0, 0, 0)' && rowBg !== 'transparent') ? rowBg : (getComputedStyle(pc).backgroundColor || '');
+        const visKids = Array.from(rowEl.children).filter(visible);
+        // 按顶边相近（|topA - topB| ≤ 6px）且横向不重叠分组为同一水平排（兼容多行 Grid 逐行比对）
+        const bands = [];
+        visKids.forEach((k) => {
+          const r = rect(k);
+          if (r.w < 140 || r.h < 48) return;
+          let band = bands.find((b) => Math.abs(b.top - r.y) <= 6);
+          if (!band) { band = { top: r.y, items: [] }; bands.push(band); }
+          band.items.push(k);
+        });
+        bands.forEach((band) => {
+          if (band.items.length < 2) return;
+          const envs = band.items.map((k) => columnVisualEnvelope(k, refBg)).filter(Boolean);
+          if (envs.length < 2) return;
+          // 确认两列确实位于左右不同水平槽位
+          const tops = envs.map((e) => e.top);
+          const bots = envs.map((e) => e.bottom);
+          const hs = envs.map((e) => e.h);
+          const maxH = Math.max.apply(null, hs);
+          const minH = Math.min.apply(null, hs);
+          const diffH = Math.round((maxH - minH) * 10) / 10;
+          const topDiff = Math.round((Math.max.apply(null, tops) - Math.min.apply(null, tops)) * 10) / 10;
+          const botDiff = Math.round((Math.max.apply(null, bots) - Math.min.apply(null, bots)) * 10) / 10;
+          if (diffH > 2 || topDiff > 2 || botDiff > 2) {
+            const rKey = (sliceLabel || 'doc') + '|' + Math.round(band.top) + '|' + Math.round(maxH) + '|' + Math.round(minH);
+            if (seenRowEqKeys.has(rKey)) return;
+            seenRowEqKeys.add(rKey);
+            out.rowHeightMismatches.push({
+              slice: sliceLabel || '',
+              rowCls: String(rowEl.className || rowEl.tagName.toLowerCase()).trim().slice(0, 32),
+              count: envs.length,
+              minH: Math.round(minH),
+              maxH: Math.round(maxH),
+              diffH,
+              topDiff,
+              botDiff,
+              cols: envs.map((e) => (e.label || '列') + '(' + Math.round(e.h) + 'px)').slice(0, 4)
+            });
+          }
+        });
+      });
     });
 
     // 3. 表格量测
@@ -458,19 +572,29 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
       });
     });
 
-    // 6. V-24 卡片主操作位置量测
+    // 6. V-24 卡片主操作位置量测（记录 parentKey 与类名签名，按同父容器同构兄弟卡分组比对，防跨区误杀与改名逃逸）
     scopeRoot.querySelectorAll(${JSON.stringify(cardSel)}).forEach((el) => {
       if (inHandoff(el) || !inSpecCanvas(el) || !inProtoStage(el) || inCatalogVizEl(el) || !visible(el)) return;
+      if (el.hasAttribute('data-viz') || el.hasAttribute('data-dx') || el.querySelector('table')) return;
       const r = rect(el);
       const cKey = (sliceLabel || 'doc') + '|' + Math.round(r.x) + ',' + Math.round(r.y) + ',' + Math.round(r.w);
       if (seenCardKeys.has(cKey)) return;
       seenCardKeys.add(cKey);
-      const ops = Array.from(el.querySelectorAll('button, .btn, [data-act]')).filter(visible).map((b) => {
+      const pEl = el.parentElement;
+      const pr = pEl ? rect(pEl) : { x: 0, y: 0, w: 0 };
+      const parentKey = (sliceLabel || 'doc') + '|' + (pEl ? (pEl.tagName + '.' + String(pEl.className || '').trim() + '@' + Math.round(pr.x) + ',' + Math.round(pr.y)) : 'root');
+      const clsSig = String(el.className || '').trim().split(/\\s+/).filter(Boolean).sort().join('.');
+      const ops = Array.from(el.querySelectorAll('button, .btn, .wf-btn, .wf-btn-primary, [data-act]')).filter(visible).map((b) => {
         const br = rect(b);
         const s = getComputedStyle(b);
-        return { x: br.x, right: br.x + br.w, w: br.w, y: br.y, primary: /primary|\\bp\\b/.test(b.className || '') || /主/.test(b.textContent || '') || (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && /1c6eff|0d6efd|1864ff|1458cc|cf171d/i.test(s.backgroundColor)) };
+        return {
+          x: br.x, right: br.x + br.w, w: br.w, y: br.y,
+          relX: Math.round((br.x - r.x) * 10) / 10,
+          relRight: Math.round(((r.x + r.w) - (br.x + br.w)) * 10) / 10,
+          primary: /primary|\\bp\\b/.test(b.className || '') || /主/.test(b.textContent || '') || (s.backgroundColor !== 'rgba(0, 0, 0, 0)' && /1c6eff|0d6efd|1864ff|1458cc|cf171d/i.test(s.backgroundColor))
+        };
       });
-      out.cards.push({ cls: scopeTag + String(el.className || '').slice(0, 60), x: r.x, w: r.w, h: r.h, ops, label: (el.textContent || '').trim().slice(0, 24) });
+      out.cards.push({ parentKey, clsSig, cls: scopeTag + String(el.className || '').slice(0, 60), x: r.x, w: r.w, h: r.h, ops, label: (el.textContent || '').trim().slice(0, 24) });
     });
 
     // 7. SVG 真渲染体检

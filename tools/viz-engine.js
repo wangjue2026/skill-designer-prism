@@ -59,7 +59,7 @@ function renderLayeredTopoSVG(spec) {
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
     </marker>
     <marker id="${arrRId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#CF171D"/>
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9363E"/>
     </marker>
   </defs>`);
 
@@ -86,7 +86,7 @@ function renderLayeredTopoSVG(spec) {
     if (!a || !b) return;
     const x1 = a.rx, y1 = a.cy, x2 = b.lx, y2 = b.cy;
     const dx = Math.max(36, (x2 - x1) * 0.45);
-    const stroke = e.risk ? '#CF171D' : '#94A3B8';
+    const stroke = e.risk ? '#D9363E' : '#94A3B8';
     const sw = e.weight || (e.risk ? 2.4 : 1.5);
     const dash = e.dashed ? ' stroke-dasharray="5 4"' : '';
     const marker = e.risk ? `url(#${arrRId})` : `url(#${arrNId})`;
@@ -126,21 +126,33 @@ function renderLayeredTopoSVG(spec) {
 }
 
 /**
- * 桑基流转图 SVG 渲染器（自动按流量占比计算节点高度与贝塞尔流带厚度）
+ * 桑基流转图 SVG 渲染器（v2.2 · 100% 对齐 VIZ2-SANKEY#DEFAULT Catalog 真源工艺与指纹）
+ *
+ * 工艺基准（对齐 00-foundation/viz-overlay-tokens.json 与 01-catalog/03-topology/sankey-flow.html）：
+ *   - 纤细节点柱 barW = 5px, rx = 2.5；
+ *   - 柔和流带 fill-opacity = 0.19（无粗糙边框与杂乱虚线），挂 class="sankey-flow"；
+ *   - 节点分组挂 class="sankey-node"，采用 11px/500 标题 + 10px .num 轻量数值字阶，中列配半透白底衬底防文字被流带遮挡；
+ *   - 默认色板取自 viz-overlay-tokens.json dataSequence 与 semanticViz（禁止暗沉 UI 文本色）。
+ *
  * spec = {
- *   width?: 880, height?: 260,
- *   columns: [[{ id, label, value, color? }], ...],
+ *   width?: 1040, height?: 236, unit?: '',
+ *   columns: [[{ id, label, value, color?, sub? }], ...],
  *   flows: [{ from, to, value, color?, risk? }]
  * }
  */
 function renderSankeySVG(spec) {
-  const W = spec.width || 880;
-  const H = spec.height || 260;
+  const W = spec.width || 1040;
+  const H = spec.height || 236;
   const cols = spec.columns || [];
   const flows = spec.flows || [];
-  const padX = 110, padY = 24, barW = 14, gapY = 12;
-  const usableH = H - padY * 2;
+  const unit = spec.unit != null ? String(spec.unit) : '';
+  const padX = spec.padX || Math.min(130, Math.max(96, Math.round(W * 0.12)));
+  const padY = 18;
+  const barW = spec.barW || 5;
+  const gapY = spec.gapY || 14;
+  const usableH = Math.max(40, H - padY * 2);
   const stepX = cols.length > 1 ? (W - padX * 2 - barW) / (cols.length - 1) : 0;
+  const SEQ = ['#1C6EFF', '#0BA7B5', '#6366F1', '#12A679', '#F59E0B', '#8B5CF6', '#EC4899', '#64748B'];
   const nPos = {};
   const parts = [];
 
@@ -148,17 +160,18 @@ function renderSankeySVG(spec) {
     const x = padX + stepX * ci;
     const sum = col.reduce((s, n) => s + (n.value || 1), 0) || 1;
     const totalGap = Math.max(0, col.length - 1) * gapY;
-    const scale = (usableH - totalGap) / sum;
+    const scale = Math.max(0.01, (usableH - totalGap) / sum);
     let curY = padY;
-    col.forEach((n) => {
-      const h = Math.max(12, (n.value || 1) * scale);
-      nPos[n.id] = { x, y: curY, h, val: n.value || 1, outY: curY, inY: curY, scale, color: n.color || '#1C6EFF', label: n.label, ci };
+    col.forEach((n, ni) => {
+      const h = Math.max(14, (n.value || 1) * scale);
+      const color = n.color || SEQ[(ci * 3 + ni) % SEQ.length];
+      nPos[n.id] = { x, y: curY, h, val: n.value || 1, outY: curY, inY: curY, scale, color, label: n.label, sub: n.sub, ci };
       curY += h + gapY;
     });
   });
 
-  // 绘制闭合贝塞尔流带
-  flows.forEach((f) => {
+  // 1. 绘制柔和闭合贝塞尔流带（class="sankey-flow" 满足 VIZ2-SANKEY 指纹）
+  flows.forEach((f, idx) => {
     const a = nPos[f.from], b = nPos[f.to];
     if (!a || !b) return;
     const hA = Math.max(2, (f.value / a.val) * a.h);
@@ -168,21 +181,38 @@ function renderSankeySVG(spec) {
     a.outY += hA;
     b.inY += hB;
     const mx = (x1 + x2) / 2;
-    const fill = f.color || (f.risk ? '#CF171D' : '#64748B');
-    const op = f.risk ? '0.32' : '0.18';
+    const fill = f.color || (f.risk ? '#D9363E' : b.color || '#64748B');
+    const op = f.opacity != null ? String(f.opacity) : '0.19';
     const d = `M ${x1.toFixed(1)},${y1a.toFixed(1)} C ${mx.toFixed(1)},${y1a.toFixed(1)} ${mx.toFixed(1)},${y2a.toFixed(1)} ${x2.toFixed(1)},${y2a.toFixed(1)} ` +
               `L ${x2.toFixed(1)},${y2b.toFixed(1)} C ${mx.toFixed(1)},${y2b.toFixed(1)} ${mx.toFixed(1)},${y1b.toFixed(1)} ${x1.toFixed(1)},${y1b.toFixed(1)} Z`;
-    parts.push(`<path d="${d}" fill="${fill}" fill-opacity="${op}"><title>${esc(a.label)} → ${esc(b.label)}：${f.value}</title></path>`);
+    parts.push(`<path class="sankey-flow" data-from="${esc(f.from)}" data-to="${esc(f.to)}" data-idx="${idx}" d="${d}" fill="${fill}" fill-opacity="${op}"><title>${esc(a.label)} → ${esc(b.label)}：${f.value}${esc(unit)}</title></path>`);
   });
 
-  // 绘制节点柱与标签
+  // 2. 绘制纤细节点柱与轻量双行字阶标签（class="sankey-node" 满足 VIZ2-SANKEY 指纹）
+  const estTextW = (s) => {
+    let w = 0;
+    for (const ch of String(s || '')) w += /[\u4e00-\u9fff]/.test(ch) ? 11.2 : 6.4;
+    return Math.ceil(w);
+  };
   Object.keys(nPos).forEach((id) => {
     const n = nPos[id];
-    parts.push(`<rect x="${n.x.toFixed(1)}" y="${n.y.toFixed(1)}" width="${barW}" height="${n.h.toFixed(1)}" rx="3" fill="${n.color}"/>`);
-    const isLast = n.ci === cols.length - 1;
-    const tx = isLast ? n.x + barW + 8 : (n.ci === 0 ? n.x - 8 : n.x + barW + 8);
-    const anchor = n.ci === 0 ? 'end' : 'start';
-    parts.push(`<text x="${tx.toFixed(1)}" y="${(n.y + n.h / 2 + 4).toFixed(1)}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="#1E293B">${esc(n.label)} (${n.val})</text>`);
+    const isFirst = n.ci === 0;
+    const isMid = n.ci > 0 && n.ci < cols.length - 1;
+    const subTxt = n.sub != null ? String(n.sub) : `${n.val}${unit ? ' ' + unit : ''}`;
+    const midY = n.y + n.h / 2;
+    const tx = isFirst ? (n.x - 10) : (isMid ? (n.x + barW + 10) : (n.x + barW + 10));
+    const anchor = isFirst ? 'end' : 'start';
+    let backing = '';
+    if (isMid) {
+      const boxW = Math.max(estTextW(n.label), estTextW(subTxt)) + 14;
+      backing = `<rect x="${(n.x + barW + 4).toFixed(1)}" y="${(midY - 14.5).toFixed(1)}" width="${boxW}" height="29" rx="4" fill="rgba(255,255,255,0.86)"/>`;
+    }
+    parts.push(`<g class="sankey-node" data-id="${esc(id)}">
+  <rect x="${n.x.toFixed(1)}" y="${n.y.toFixed(1)}" width="${barW}" height="${n.h.toFixed(1)}" rx="${(barW / 2).toFixed(1)}" fill="${n.color}"/>
+  ${backing}
+  <text x="${tx.toFixed(1)}" y="${(midY - 2).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="500" fill="#2F3540">${esc(n.label)}</text>
+  <text x="${tx.toFixed(1)}" y="${(midY + 11).toFixed(1)}" text-anchor="${anchor}" font-size="10" fill="#8A92A1" class="num">${esc(subTxt)}</text>
+</g>`);
   });
 
   return `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
@@ -317,32 +347,54 @@ function renderAggTopoSVG(spec) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;">${defs}${colTitles}<g>${linkSvg}</g><g>${nodeSvg}</g></svg>`;
 }
 
-if (require.main === module && process.argv.indexOf('--selftest') >= 0) {
-  const topo = renderLayeredTopoSVG({
-    layers: [
-      { title: '用户层', nodes: [{ id: 'u', label: '张明远', sub: '研发部' }] },
-      { title: '工具层', nodes: [{ id: 'db', label: 'query_db', sub: '340ms', risk: true, badge: '拦截' }] }
-    ],
-    edges: [{ from: 'u', to: 'db', label: '越权 SQL', risk: true }]
-  });
-  const sankey = renderSankeySVG({
-    columns: [[{ id: 'a', label: '网关', value: 80 }], [{ id: 'b', label: '阻断', value: 80, color: '#CF171D' }]],
-    flows: [{ from: 'a', to: 'b', value: 80, risk: true }]
-  });
-  const wf = renderWaterfallHTML({ totalMs: 500, spans: [{ label: 'query_db', startMs: 120, durMs: 340, risk: true }] });
-  const agg = renderAggTopoSVG({
-    columns: [
-      { title: '源入口', nodes: [{ id: 'g1', label: '华东入口', sub: '1,240人' }, { id: 'g2', label: '海外入口', sub: '680人', status: 'err' }] },
-      { title: '汇聚节点', nodes: [{ id: 'p1', label: '深圳POP', status: 'err' }] },
-      { title: '目标服务', nodes: [{ id: 'a1', label: 'OA系统' }] }
-    ],
-    links: [{ from: 'g1', to: 'p1', status: 'ok' }, { from: 'g2', to: 'p1', status: 'err' }, { from: 'p1', to: 'a1', status: 'ok' }]
-  });
-  if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/<path/.test(sankey) || !/340ms/.test(wf) || !/agg-arr-err/.test(agg)) {
-    console.error('❌ viz-engine selftest failed');
-    process.exit(1);
+if (require.main === module) {
+  const args = process.argv.slice(2);
+  if (args.indexOf('--selftest') >= 0) {
+    const topo = renderLayeredTopoSVG({
+      layers: [
+        { title: '用户层', nodes: [{ id: 'u', label: '张明远', sub: '研发部' }] },
+        { title: '工具层', nodes: [{ id: 'db', label: 'query_db', sub: '340ms', risk: true, badge: '拦截' }] }
+      ],
+      edges: [{ from: 'u', to: 'db', label: '越权 SQL', risk: true }]
+    });
+    const sankey = renderSankeySVG({
+      columns: [
+        [{ id: 'a', label: '互联网入口', value: 80 }],
+        [{ id: 'm', label: '高危路径', value: 80, color: '#D9363E' }],
+        [{ id: 'b', label: '核心资产', value: 80, color: '#1C6EFF' }]
+      ],
+      flows: [{ from: 'a', to: 'm', value: 80, risk: true }, { from: 'm', to: 'b', value: 80, risk: true }]
+    });
+    const wf = renderWaterfallHTML({ totalMs: 500, spans: [{ label: 'query_db', startMs: 120, durMs: 340, risk: true }] });
+    const agg = renderAggTopoSVG({
+      columns: [
+        { title: '源入口', nodes: [{ id: 'g1', label: '华东入口', sub: '1,240人' }, { id: 'g2', label: '海外入口', sub: '680人', status: 'err' }] },
+        { title: '汇聚节点', nodes: [{ id: 'p1', label: '深圳POP', status: 'err' }] },
+        { title: '目标服务', nodes: [{ id: 'a1', label: 'OA系统' }] }
+      ],
+      links: [{ from: 'g1', to: 'p1', status: 'ok' }, { from: 'g2', to: 'p1', status: 'err' }, { from: 'p1', to: 'a1', status: 'ok' }]
+    });
+    if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/class="sankey-flow"/.test(sankey) || !/class="sankey-node"/.test(sankey) || !/width="5"/.test(sankey) || !/340ms/.test(wf) || !/agg-arr-err/.test(agg)) {
+      console.error('❌ viz-engine selftest failed');
+      process.exit(1);
+    }
+    console.log('✅ viz-engine selftest passed (topo + sankey[v2.2 catalog-aligned] + waterfall + aggTopo)');
+  } else {
+    const modeIdx = args.findIndex((a) => ['--sankey', '--topo', '--agg-topo', '--waterfall'].includes(a));
+    if (modeIdx >= 0) {
+      const fs = require('fs');
+      const mode = args[modeIdx];
+      const src = args[modeIdx + 1];
+      const raw = (!src || src === '-') ? fs.readFileSync(0, 'utf8') : fs.readFileSync(src, 'utf8');
+      const spec = JSON.parse(raw);
+      if (mode === '--sankey') process.stdout.write(renderSankeySVG(spec) + '\n');
+      else if (mode === '--topo') process.stdout.write(renderLayeredTopoSVG(spec) + '\n');
+      else if (mode === '--agg-topo') process.stdout.write(renderAggTopoSVG(spec) + '\n');
+      else if (mode === '--waterfall') process.stdout.write(renderWaterfallHTML(spec) + '\n');
+    } else {
+      console.log('用法: node tools/viz-engine.js --selftest | --sankey <spec.json|-> | --topo <spec.json|-> | --agg-topo <spec.json|-> | --waterfall <spec.json|->');
+    }
   }
-  console.log('✅ viz-engine selftest passed (topo + sankey + waterfall + aggTopo)');
 }
 
 module.exports = { renderLayeredTopoSVG, renderSankeySVG, renderWaterfallHTML, renderAggTopoSVG };

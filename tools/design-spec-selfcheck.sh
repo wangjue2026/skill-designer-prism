@@ -78,25 +78,29 @@ else
   echo "  ❌ 不存在的模板 ID（严禁杜撰）:$BADTPL"; is_bad
 fi
 
-# ---------- 3/8 色值白名单（SP-A-03 · 草图折叠区、Catalog v2 在册标准件与 REF 内部图形免误杀）----------
-head_ "3/8 色值合规（SP-A-03 · 命中 03-design-assets/ 色板；草图折叠区、VIZ2-* 标准件与 REF 内部图形豁免）"
+# ---------- 3/8 色值白名单（SP-A-03 · 草图折叠区与 Catalog v2 在册标准件豁免；排除 _archive 与反例行；REF SVG 须命中可视化色板）----------
+head_ "3/8 色值合规（SP-A-03 · 命中 03-design-assets/ 正式色板；排除 _archive/反例色；REF 图形须落在可视化规范色板）"
 COLOR_RESULT=$(node -e '
   const fs = require("fs");
   const path = require("path");
   const specPath = process.argv[1];
   const assetsDir = process.argv[2];
 
-  // 收集 03-design-assets 下全部 .md 与 .json（含 00-foundation/viz-overlay-tokens.json）的白名单色值
+  // 收集 03-design-assets 下正式 .md 与 .json（排除 _archive 废弃库、catalog-embeds.json、文档反例行及 forbiddenAsChartFill）
   const white = new Set();
+  const ANTI_LINE_RE = /(反例|严禁|禁止|禁用|误用|不得用作|forbiddenAsChartFill|属于.*不是)/i;
   function walk(dir) {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, ent.name);
       if (ent.isDirectory()) {
-        if (ent.name === "node_modules") continue;
+        if (ent.name === "node_modules" || ent.name === "_archive") continue;
         walk(p);
       } else if (ent.name.endsWith(".md") || (ent.name.endsWith(".json") && ent.name !== "catalog-embeds.json")) {
         const txt = fs.readFileSync(p, "utf8");
-        (txt.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach(c => white.add(c.toUpperCase()));
+        for (const ln of txt.split(/\r?\n/)) {
+          if (ANTI_LINE_RE.test(ln)) continue;
+          (ln.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach(c => white.add(c.toUpperCase()));
+        }
       }
     }
   }
@@ -140,11 +144,9 @@ COLOR_RESULT=$(node -e '
   white.add("#0F172A");
   white.add("#1F232B");
   white.add("#181E29");
-  // 剔除 data-viz="REF..." 块内部的 <svg>...</svg> 与 <pre>/<code> 深色代码块（仅限 REF 块内，禁止独立无声明豁免）
+  // REF 块仅剔除 <pre> 深色代码片段，不再无条件豁免 <svg>（REF 内部图形色值必须命中正式设计资产与 viz-overlay-tokens.json 色板）
   html = html.replace(/<([a-zA-Z][\w-]*)[^>]*data-viz="REF[^"]*"[^>]*>[\s\S]*?<\/\1>/gi, (blk) => {
-    return blk
-      .replace(/<svg[\s\S]*?<\/svg>/gi, "")
-      .replace(/<pre[\s\S]*?<\/pre>/gi, "");
+    return blk.replace(/<pre[\s\S]*?<\/pre>/gi, "");
   });
 
   const toHex6 = (r, g, b) => "#" + [r, g, b].map(n => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -166,8 +168,8 @@ COLOR_RESULT=$(node -e '
       if (!white.has(u)) bad.add(m[0] + "→" + u);
     }
   }
-  if (bad.size === 0) console.log("PASS|全部色值均命中设计资产白名单（草图折叠区与 REF 内部图形已按协议豁免）");
-  else console.log("FAIL|非设计资产色值（严禁 AI 自造色值）: " + [...bad].sort().join(" "));
+  if (bad.size === 0) console.log("PASS|全部色值（含 REF 图形）均命中正式设计资产与可视化 Token 白名单");
+  else console.log("FAIL|非设计资产色值（含已清理的 _archive/反例色，严禁 AI 自造色值）: " + [...bad].sort().join(" "));
 ' "$SPEC" "$ASSETS")
 COLOR_STATUS=$(echo "$COLOR_RESULT" | cut -d'|' -f1)
 COLOR_MSG=$(echo "$COLOR_RESULT" | cut -d'|' -f2-)
