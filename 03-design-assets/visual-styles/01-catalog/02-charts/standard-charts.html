@@ -1021,7 +1021,7 @@ body { padding: 20px 24px 48px; }
 
     <div class="charts-grid">
       <!-- 1. 窄柱单色渐变柱状图 -->
-      <div class="card">
+      <div class="card" data-viz-variant="BAR">
         <div class="card-hd">
           <div class="card-title">风险用户 TOP 5 <span class="card-sub">风险分值</span></div>
           <span class="pill pill-mute" id="bar-selected-tag">全部</span>
@@ -1035,7 +1035,7 @@ body { padding: 20px 24px 48px; }
       </div>
 
       <!-- 2. 双序列平滑趋势图（含异常区间红带） -->
-      <div class="card">
+      <div class="card" data-viz-variant="AREA">
         <div class="card-hd">
           <div class="card-title">24h 访问时延与异常波动 <span class="card-sub">ms</span></div>
           <div class="chart-legend" id="line-legend">
@@ -1052,7 +1052,7 @@ body { padding: 20px 24px 48px; }
       </div>
 
       <!-- 3. 居中总数环形图 -->
-      <div class="card">
+      <div class="card" data-viz-variant="DONUT">
         <div class="card-hd">
           <div class="card-title">敏感数据拦截构成</div>
           <span style="font-size:11px;color:var(--text-weak);">近 7 天</span>

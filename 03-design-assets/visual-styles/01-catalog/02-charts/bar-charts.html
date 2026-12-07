@@ -142,7 +142,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 
     <div class="grid-2">
       <!-- 1. 横向柱状图 -->
-      <div class="card">
+      <div class="card" data-viz-variant="HBAR">
         <div class="card-hd">
           <div class="card-title">横向柱状图 · 长分类名 <span class="card-sub">270deg 右→左渐变</span></div>
           <span class="pill pill-mute" id="hbar-tag">点击筛选</span>
@@ -155,7 +155,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       </div>
 
       <!-- 2. 分组对比柱 -->
-      <div class="card">
+      <div class="card" data-viz-variant="GROUPED">
         <div class="card-hd">
           <div class="card-title">分组对比柱 · 双系列对照</div>
           <div class="chart-legend" id="gbar-legend">
@@ -171,7 +171,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       </div>
 
       <!-- 3. 堆叠柱状图 -->
-      <div class="card">
+      <div class="card" data-viz-variant="STACKED">
         <div class="card-hd">
           <div class="card-title">堆叠柱状图 · 总量与等级构成 <span class="card-sub">仅顶段圆角</span></div>
           <div class="chart-legend" id="sbar-legend">
@@ -188,7 +188,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       </div>
 
       <!-- 4. 带阈值参考线柱 -->
-      <div class="card">
+      <div class="card" data-viz-variant="MARKLINE">
         <div class="card-hd">
           <div class="card-title">阈值参考线柱 · 超基线红标 <span class="card-sub">安全水位 80 次</span></div>
           <span class="pill pill-err">2 节点超阈值</span>

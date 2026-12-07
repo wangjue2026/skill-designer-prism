@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # ============================================================
-# 草图交付前轻量门禁 (Sketch Self-Check)
+# 草图交付前轻量门禁 (Sketch Self-Check · 历史兼容脚本)
+#
+# ⚠️ 2026-12-07 门禁归口说明：本脚本 6 条结构级规则已 100% 无损合入
+#    tools/gate.js（EX-1.4-34 结构校验）与 tools/visual-audit.js（V-18/V-03），
+#    gate-ex.sh 1.4 不再重复调用本脚本；保留文件仅作历史单点调试兼容。
 #
 # 检查对象：1.4 输出的草图 HTML（草图-<业务名>.html）
 # 检查范围：只查"结构级规范"6 条，不查精度级（像素/字段名/图标/星号占位）
@@ -44,9 +48,9 @@ else
   echo "  ✅ 主按钮 $BTN_PRIMARY 个 / 全部按钮 $BTN_TOTAL 个"
 fi
 
-# ---------- 2. 按钮顺序：主在左、取消在右 ----------
+# ---------- 2. 按钮顺序：主在左、取消在右（兼容 <button> 与 <span>） ----------
 head_ "2/6 按钮顺序（主按钮在前，取消/关闭在后）"
-BAD_ORDER=$(grep -oE '<span class="btn">(取消|关闭|返回)</span>[[:space:]]*<span class="btn p">' "$SKETCH" || true)
+BAD_ORDER=$(grep -oE '<(span|button)[^>]*class="btn"[^>]*>(取消|关闭|返回|忽略)</(span|button)>[[:space:]]*<(span|button)[^>]*class="btn p"[^>]*>' "$SKETCH" || true)
 if [ -z "$BAD_ORDER" ]; then
   echo "  ✅ 未检出「取消在前、主按钮在后」"
 else
@@ -98,14 +102,14 @@ else
   is_bad
 fi
 
-# ---------- 6. 切换条吸顶 ----------
+# ---------- 6. 切换条吸顶（对齐 prototype-shell.js 的 .proto-toolbar / .plan-bar） ----------
 head_ "6/6 切换条吸顶（方案一/方案二 tab 随滚动冻结）"
 STICKY=$(grep -oE "position:[[:space:]]*sticky" "$SKETCH" | wc -l | tr -d " ")
-TABSEL=$(grep -oE "class=\"[^\"]*(tabs|tabbar)[^\"]*\"" "$SKETCH" | wc -l | tr -d " ")
+TABSEL=$(grep -oE "class=\"[^\"]*(proto-toolbar|plan-bar|tabs|tabbar)[^\"]*\"" "$SKETCH" | wc -l | tr -d " ")
 if [ "$TABSEL" -eq 0 ]; then
   echo "  ⚠️ 未检出方案切换条（单页草图或采用其它承载，跳过）"
 elif [ "$STICKY" -eq 0 ]; then
-  echo "  ❌ 有方案切换条但没有 position:sticky；规范三处要求吸顶，滚动时 tab 会滚走"
+  echo "  ❌ 有方案切换条（.proto-toolbar / .plan-bar）但没有 position:sticky；规范要求切换条吸顶，滚动时 tab 会滚走"
   is_bad
 else
   echo "  ✅ 切换条已声明 position:sticky（$STICKY 处）；是否真正吸住需滚动人检"

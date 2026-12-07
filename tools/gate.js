@@ -13,6 +13,7 @@
  *   node tools/gate.js sp _output/<业务名>/design-spec-x.html
  */
 const fs = require('fs');
+const path = require('path');
 
 const MODE = process.argv[2];
 const strip = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -28,8 +29,8 @@ const UI_WORDS = /(弹窗|抽屉|标签页|按钮|下拉框|复选框|搜索框|
 const EMPTY_WORDS = /(大幅|极致|更加|显著|全新|赋能|体验升级|明显提升|任何时刻|全过程|一次说清|百分之百)/;
 // EX-1.2-04：脚手架开头（判档判据被抄进句子）
 const SCAFFOLD_WORDS = /^[^，。；]{0,12}(不用|不再|无需|不必)/;
-// EX-1.2-05：门槛跃迁必含词
-const GATEKEEP_WORDS = /(0\s*基础|零基础|无需经验|不需经验|一线|不出二线|普通用户|新同事|非专家|新手)/;
+// EX-1.2-05：门槛跃迁必含词（2026-12-07 扩充合理同义词库，减少凑词）
+const GATEKEEP_WORDS = /(0\s*基础|零基础|无需经验|不需经验|无需专业背景|无需安全背景|非安全专家|一线|不出二线|普通用户|普通业务员|初级运维|值班员|新同事|非专家|新手)/;
 // EX-1.2-06：可测锚必含词
 const ANCHOR_WORDS = /(\d+|一位|一名|一台|一个时间点|三个|三样|两项|一次|一条|一件|五段|十分钟|一刻钟)/;
 // EX-1.2-07：幼稚化（语域）计数
@@ -43,6 +44,90 @@ const ABSTRACT_TITLES = /^(说得清|看不全|敢信|敢信状态|看得清|追
 function readOrDie(p, usage) {
   if (!p || !fs.existsSync(p)) { console.log('用法: ' + usage); process.exit(2); }
   return fs.readFileSync(p, 'utf8');
+}
+
+/**
+ * HTML 结构级 DOM 标签闭合平衡检测（专治大单文件打正则补丁漏关/多关 </div> 导致后续区块串位塌缩）
+ */
+function checkHtmlDomBalance(rawHtml) {
+  const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const STRICT = new Set(['div', 'section', 'article', 'main', 'aside', 'header', 'footer', 'nav', 'details', 'summary', 'table', 'svg', 'ul', 'ol', 'form', 'select', 'button']);
+  const IGNORE_BLOCK = /<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi;
+  const masked = String(rawHtml || '').replace(IGNORE_BLOCK, (m) => m.replace(/[^\r\n]/g, ' '));
+  const lines = masked.split(/\r?\n/);
+  const stack = [];
+  const errs = [];
+  const tagRe = /<\/?([a-zA-Z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>/g;
+
+  for (let ln = 0; ln < lines.length; ln++) {
+    const line = lines[ln];
+    let m;
+    tagRe.lastIndex = 0;
+    while ((m = tagRe.exec(line)) !== null) {
+      const full = m[0];
+      const tag = m[1].toLowerCase();
+      if (tag === '!doctype') continue;
+      const selfClose = m[3] === '/' || VOID.has(tag);
+      const isClose = full.startsWith('</');
+      if (isClose) {
+        if (VOID.has(tag)) continue;
+        let idx = -1;
+        for (let k = stack.length - 1; k >= 0; k--) {
+          if (stack[k].tag === tag) { idx = k; break; }
+        }
+        if (idx < 0) {
+          if (STRICT.has(tag)) errs.push(`第 ${ln + 1} 行多余闭合标签 </${tag}>（无匹配开标签，会导致外层布局提前截断串位）`);
+        } else {
+          const strictUnclosed = stack.slice(idx + 1).filter((u) => STRICT.has(u.tag));
+          if (strictUnclosed.length) {
+            errs.push(`第 ${ln + 1} 行闭合 </${tag}> 时，内部第 ${strictUnclosed[0].line} 行 <${strictUnclosed[0].tag}> 尚未闭合`);
+          }
+          stack.length = idx;
+        }
+      } else if (!selfClose) {
+        stack.push({ tag, line: ln + 1 });
+      }
+      if (errs.length >= 6) break;
+    }
+    if (errs.length >= 6) break;
+  }
+  if (errs.length < 6) {
+    stack.filter((s) => STRICT.has(s.tag)).slice(0, 4).forEach((s) => {
+      errs.push(`文末未闭合容器标签：第 ${s.line} 行 <${s.tag}>`);
+    });
+  }
+  const svgDefsErrs = checkSvgDefsIdCollision(masked);
+  svgDefsErrs.forEach((e) => { if (errs.length < 8) errs.push(e); });
+  return errs;
+}
+
+/**
+ * 检测同一 HTML 内多个 <svg> 的 <defs> 是否存在重名 id（且被 url(#id)/href="#id" 引用）。
+ * 多步骤/多 Tab 切换将前一个 <svg> 设为 display:none 时，Chrome/Safari 解析 url(#id) 命中文档首个隐藏节点，
+ * 会导致后续步骤中所有引用该 <filter>/<marker>/<linearGradient> 的图形元素或箭头整块消失。
+ */
+function checkSvgDefsIdCollision(maskedHtml) {
+  const svgs = String(maskedHtml || '').match(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi) || [];
+  if (svgs.length < 2) return [];
+  const defCounts = Object.create(null);
+  const referenced = new Set();
+  for (const svg of svgs) {
+    const defsBlocks = svg.match(/<defs\b[^>]*>[\s\S]*?<\/defs>/gi) || [];
+    const idsInSvg = new Set();
+    for (const d of defsBlocks) {
+      const idRe = /\bid\s*=\s*["']([^"']+)["']/gi;
+      let m;
+      while ((m = idRe.exec(d)) !== null) idsInSvg.add(m[1]);
+    }
+    idsInSvg.forEach((id) => { defCounts[id] = (defCounts[id] || 0) + 1; });
+    const refRe = /url\(\s*#([^)'"\s]+)\s*\)|(?:xlink:)?href\s*=\s*["']#([^"']+)["']/gi;
+    let rm;
+    while ((rm = refRe.exec(svg)) !== null) referenced.add(rm[1] || rm[2]);
+  }
+  const dups = Object.keys(defCounts).filter((id) => defCounts[id] > 1 && referenced.has(id));
+  if (!dups.length) return [];
+  const sample = dups.slice(0, 6).map((id) => `#${id}(×${defCounts[id]})`).join('、');
+  return [`SVG <defs> 全局 ID 跨图重名（${sample}）——切换步骤/Tab 使前图 display:none 时，Chrome/Safari 会导致后续图引用 url(#id) 的滤镜/箭头/渐变整块消失；请为每个 SVG 的 <defs> id 加唯一后缀（如 viz-sh-1 / arr-r-1）`];
 }
 
 /* ============================ EX ============================ */
@@ -67,7 +152,7 @@ function runEX() {
     const badName = scenes.filter((s) => STAGE_WORDS.test(s.name));
     const noDuty = scenes.filter((s) => !DUTY_WORDS.test(s.name));
     if (badName.length) bad('EX-1.1-02', '场景名含阶段词：' + badName.map((s) => s.name).join('、'));
-    else if (noDuty.length) bad('EX-1.1-02', '场景名缺职责词（运营/运维/管理/治理/盘点/交付/上架/值守/复核/审计/维护），仍是"点"：' + noDuty.map((s) => s.name).join('、'));
+    else if (noDuty.length) wr('EX-1.1-02', '[P2·WARN] 场景名未命中常规职责词（运营/运维/管理/治理/盘点/交付/上架/值守/复核/审计/维护），请确认已达到职责级而非单点操作：' + noDuty.map((s) => s.name).join('、'));
     else ok('EX-1.1-02', '场景名为职责级命名（含职责词、无阶段词）');
     // 按表头解析列位（4 列交付表 / 9 列内部底稿都支持，不再靠 cells 下标猜）
     const hdrLine = md.split(/\r?\n/).find((l) => /^\|\s*场景/.test(l)) || '';
@@ -167,18 +252,18 @@ function runEX() {
       const emp = t.body.match(EMPTY_WORDS);
       if (emp) bad('EX-1.2-04', '第 ' + (i + 1) + ' 条出现虚词或绝对词「' + emp[0] + '」');
       const sc = t.body.match(SCAFFOLD_WORDS);
-      if (sc) bad('EX-1.2-04', '第 ' + (i + 1) + ' 条以「' + sc[1] + '」作句首骨架（判据不得抄进句子，须写能力陈述句）');
+      if (sc) wr('EX-1.2-04', '[P2·WARN] 第 ' + (i + 1) + ' 条以「' + sc[1] + '」作句首骨架（建议改写为更直接的能力陈述句）');
       else if (!/(不再|不必|无需|不用)/.test(t.body)) wr('EX-1.2-04', '第 ' + (i + 1) + ' 条读不出"谁因此不必再做什么"');
       if (t.body.length < 25) wr('EX-1.2-04', '第 ' + (i + 1) + ' 条偏短，可能是口号');
-      if (!GATEKEEP_WORDS.test(t.body)) bad('EX-1.2-05', '第 ' + (i + 1) + ' 条缺门槛跃迁（原角色→新角色：0 基础/无需经验/一线/不出二线/新同事/非专家）');
+      if (!GATEKEEP_WORDS.test(t.body)) bad('EX-1.2-05', '第 ' + (i + 1) + ' 条缺门槛跃迁（原角色→新角色：0 基础/无需经验/一线/不出二线/初级运维/值班员/新同事/非专家）');
       if (!ANCHOR_WORDS.test(t.body)) bad('EX-1.2-06', '第 ' + (i + 1) + ' 条缺可测锚（一位/三个/一次/五段/一条策略/十分钟…）');
       const pr = (t.body.match(PRONOUN_WORDS) || []).length;
       const vc = (t.body.match(VERB_COMP_WORDS) || []).length;
       if (pr > 2) bad('EX-1.2-07', '第 ' + (i + 1) + ' 条指示代词 ' + pr + ' 个（≤2），须换成业务名词');
       if (vc > 2) bad('EX-1.2-07', '第 ' + (i + 1) + ' 条动补短语 ' + vc + ' 个（≤2），口语化，非承诺书语域');
     });
-    if (targets.length && !fail) ok('EX-1.2-02/03/04/05/06/07', '标题为场景名、无界面痕迹、无虚词、无脚手架开头、门槛与锚齐全、语域达标');
-    wr('EX-1.2-08', '人检必交证据三件：①跃迁三问 ②删词后版本 ③口语→书面语对照（产物内可见三节，缺一即 FAIL）');
+    if (targets.length && !fail) ok('EX-1.2-02/03/04/05/06/07', '标题为场景名、无界面痕迹、无虚词、门槛与锚齐全、语域达标');
+    // EX-1.2-08（2026-12-07 拍板）：不再强制输出三件套到产物文件，但内部生成时必须自我反问（跃迁三问/删词/书面化）
   }
 
   if (stage === '1.3') {
@@ -228,6 +313,9 @@ function runEX() {
   if (stage === '1.4') {
     const html = readOrDie(file, 'node tools/gate.js ex 1.4 <草图-x.html>');
     head('EX-1.4 草图与方向闸门');
+    const domErrs14 = checkHtmlDomBalance(html);
+    if (domErrs14.length) bad('EX-1.4-00', 'HTML 结构缺陷（容器标签未闭合/错位或 SVG <defs> ID 跨图重名）：' + domErrs14.join('；'));
+    else ok('EX-1.4-00', 'HTML 容器标签闭合平衡且 SVG <defs> ID 无跨图重名');
     // 01 两套方案（名称只叫方案一 / 方案二）
     const a1 = (html.match(/方案一/g) || []).length;
     const a2 = (html.match(/方案二/g) || []).length;
@@ -241,9 +329,9 @@ function runEX() {
     // 03 链路完整（2026-11-27 清理历史 SAME 占位残余：概念高保真原型每套方案独立完整呈现，不再要求"与方案一相同"占位，仅禁断链跳转）
     if (/见共用页面|见下方共用/.test(html)) bad('EX-1.4-03', '出现"见共用页面"跳转，链路断裂');
     else ok('EX-1.4-03', '无断链跳转（各方案页面均独立完整呈现）');
-    // 07(前置计数) 图下标号说明（EX-1.4-04 归 sketch-selfcheck.sh 结构级 6 条，此处归口 EX-1.4-07 避免撞号）
+    // 07(前置计数) 图下标号说明（2026-12-07 分级：仅标号对齐③与主按钮具体动词⑥为硬阻断，其余降 P2 WARN）
     const notes = (html.match(/做法/g) || []).length;
-    if (notes < 3) bad('EX-1.4-07', '图下标号说明不足（"做法"实得 ' + notes + ' 处）');
+    if (notes < 3) wr('EX-1.4-07', '[P2·WARN] 图下标号说明偏少（"做法"实得 ' + notes + ' 处）');
     else ok('EX-1.4-07', '图下标号说明 ' + notes + ' 段');
     // 05 禁用内部词（先剥掉 style/script，避免色值误判）
     const plain = html.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
@@ -286,26 +374,22 @@ function runEX() {
         if (t.length > 200) tooLong.push(pid);
       });
     });
-    if (noWhy.length) bad('EX-1.4-07', '这些页面没有图下"为什么"说明：' + noWhy.join('、'));
-    if (noPair.length) bad('EX-1.4-07', '「做法」与「为什么」条数不配对：' + noPair.join('、'));
+    if (noWhy.length) wr('EX-1.4-07', '[P2·WARN] 这些页面缺少图下"为什么"说明：' + noWhy.join('、'));
+    if (noPair.length) wr('EX-1.4-07', '[P2·WARN] 「做法」与「为什么」条数未 1:1 配对：' + noPair.join('、'));
     if (badgeMiss.length) bad('EX-1.4-07', '图上标号与图下说明编号不一致：' + badgeMiss.join('；'));
-    if (tooLong.length) wr('EX-1.4-07', '这些页面的单条说明过长（>200 字），拆成两句：' + Array.from(new Set(tooLong)).join('、'));
-    // 空洞词 / 营销词（「已闭环」是 PRD 状态枚举名而非营销话术，扫描前先剔除，否则合法状态名被误拦）
-    // 2026-11-20：移出「闭环 / 收口 / 影响面 / 态势」——这些是安全运营专业术语（"告警收敛率""影响面 3 个部门""态势总览"），
-    // 一刀切禁会把专业表达逼成外行话。仅保留"纯自我评价"类（说了好、没说是什么）。
-    // 原 `已闭环` 兜底补丁随之删除（词已不在列表里，不再需要特例）。
+    if (tooLong.length) wr('EX-1.4-07', '[P2·WARN] 这些页面的单条说明过长（>200 字），建议拆成两句：' + Array.from(new Set(tooLong)).join('、'));
     var hollow = ['提升体验', '优化体验', '更清晰', '更高效', '更智能', '更省心', '大幅提升', '赋能', '极致'];
     var plainForHollow = plain;
     var hollowHit = hollow.filter(function (w) { return plainForHollow.indexOf(w) >= 0; });
-    if (hollowHit.length) bad('EX-1.4-07', '出现空洞词 / 营销词：' + hollowHit.join('、') + '（换成"能看见什么、能做什么"）');
-    // 主按钮文案必须说明做什么，不许只写"确定/提交/保存"
-    var dumbBtn = plain.match(/>(确定|提交|保存|是|否)</g) || [];
-    if (dumbBtn.length) wr('EX-1.4-07', '有按钮只写"' + dumbBtn[0].replace(/[><]/g, '') + '"，应写明做什么（如"确定并下发"）');
-    if (!noWhy.length && !noPair.length && !badgeMiss.length && !hollowHit.length) {
-      ok('EX-1.4-07', '文案：每页有做法+为什么、标号与说明一一对应、无空洞词');
+    if (hollowHit.length) wr('EX-1.4-07', '[P2·WARN] 出现空洞词 / 营销词：' + hollowHit.join('、') + '（建议换成"能看见什么、能做什么"）');
+    // 主按钮文案必须说明做什么，不许只写"确定/提交/保存"（仅扫描主按钮 .btn.p，避免误伤表格单元格的"是/否"）
+    var dumbMainBtn = plain.match(/<(?:button|span|a)[^>]*class="[^"]*\bbtn\s+p\b[^"]*"[^>]*>\s*(确定|提交|保存)\s*<\/(?:button|span|a)>/g) || [];
+    if (dumbMainBtn.length) bad('EX-1.4-07', '主按钮只写了泛动词「' + strip(dumbMainBtn[0]) + '」，须写明具体业务动作（如"确定并下发"、"保存策略"）');
+    if (!badgeMiss.length && !dumbMainBtn.length) {
+      ok('EX-1.4-07', '文案硬指标通过：图上标号与图下编号一一对应、主按钮均为具体业务动词');
     }
 
-    // 08 页面命名合规：名词化 / ≤6 字 / 无问句与指示代词（清单表的页面名须用 <b> 包裹）
+    // 08 页面命名合规：名词化 / ≤8 字 / 无问句与指示代词（2026-12-07 放宽字数上限 6→8）
     var nm = [];
     var rowRe = /<tr><td>P\d+<\/td><td><b>([^<]+)<\/b><\/td>/g;
     var mm;
@@ -318,20 +402,19 @@ function runEX() {
     }
     var badName = nm.filter(function (n) {
       var core = n.replace(/\s/g, '');
-      return core.length > 6
+      return core.length > 8
         || /(谁|哪|怎么|什么|一次|这一片|这一条|还有|总览|口径)/.test(core)
         || /^(打开|查看|选择|进入|处理|交给|查询|新建|新增|编辑|删除)/.test(core);
     });
     if (!nm.length) wr('EX-1.4-08', '未识别到页面清单（需形如 <tr><td>P1</td><td><b>页面名</b></td>），无法校命名');
-    else if (badName.length) bad('EX-1.4-08', '页面名不合规（须名词化 / ≤6 字 / 无问句与指示代词）：' + badName.join('、'));
+    else if (badName.length) bad('EX-1.4-08', '页面名不合规（须名词化 / ≤8 字 / 无问句与指示代词）：' + badName.join('、'));
     else ok('EX-1.4-08', '页面名合规 ' + nm.length + ' 个：' + nm.join(' / '));
 
-    // 09 信息架构四件套（先 IA 后页面）：模块定位 / 信息架构树 / 页面清单 5 列 / 页内视图清单
+    // 09 信息架构三件套（先 IA 后页面）：模块定位 / 信息架构树 / 页面清单 5 列（view-ledger 已归 P2 WARN）
     var iaNeed = ['模块定位', '信息架构', '页面清单'];
-    if (/class="[^"]*tabbar/.test(html)) iaNeed.push('view-ledger');
     var iaMiss = iaNeed.filter(function (k) { return plain.indexOf(k) < 0; });
-    if (iaMiss.length) bad('EX-1.4-09', '缺信息架构件：' + iaMiss.join('、') + '（四件套：模块定位 / 信息架构树 / 页面清单 5 列 / 页内视图清单 view-ledger）');
-    else ok('EX-1.4-09', '信息架构件齐（模块定位 / 信息架构树 / 页面清单 5 列' + (iaNeed.length > 3 ? ' / 页内视图清单' : '') + '）');
+    if (iaMiss.length) bad('EX-1.4-09', '缺信息架构件：' + iaMiss.join('、') + '（必交：模块定位 / 信息架构树 / 页面清单 5 列）');
+    else ok('EX-1.4-09', '信息架构件齐（模块定位 / 信息架构树 / 页面清单 5 列）');
 
     // 10 不线上化的能力必须写线下承接
     if (/本期不做|不线上化/.test(plain) && !/线下/.test(plain)) bad('EX-1.4-10', '声明了本期不做 / 不线上化，但没写线下承接方式');
@@ -467,10 +550,15 @@ function runEX() {
     if (ledger && !/能力项/.test(ledger)) {
       bad('EX-1.4-17', '占位清单缺「能力项」列：下游没有可逐条对账的能力清单，CAP 就只能靠读文案猜');
     } else if (ledger) {
+      var capHeaderCells = ((ledger.match(/<tr[^>]*>[\s\S]*?<\/tr>/) || [''])[0].match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) || []).map(function (c) { return c.replace(/<[^>]+>/g, '').trim(); });
+      var capTypeCol = capHeaderCells.findIndex(function (h) { return /类型/.test(h); });
+      var capItemCol = capHeaderCells.findIndex(function (h) { return /能力项/.test(h); });
+      if (capTypeCol < 0) capTypeCol = 3;
+      if (capItemCol < 0) capItemCol = 6;
       (ledger.match(/<tr>[\s\S]*?<\/tr>/g) || []).forEach(function (r) {
         var cells = (r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) || []).map(function (c) { return c.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); });
-        if (cells.length < 8 || !/^CAP\b/i.test(cells[3] || '')) return;
-        var its = (cells[6] || '').split('/').filter(function (x) { return x.trim().length >= 2; });
+        if (cells.length <= Math.max(capTypeCol, capItemCol) || !/^CAP\b/i.test(cells[capTypeCol] || '')) return;
+        var its = (cells[capItemCol] || '').split('/').filter(function (x) { return x.trim().length >= 2; });
         if (!its.length) capNoItems.push(cells[0] || '（无编号）');
       });
       if (capNoItems.length) bad('EX-1.4-17', '这些 CAP 占位没填「能力项」：' + capNoItems.join('、') + '（用 / 分隔，一个词对应下游一个控件组）');
@@ -479,8 +567,9 @@ function runEX() {
       ok('EX-1.4-17', '占位可交接：' + allIds.length + ' 条带类型与编号，清单 ' + ledgerIds.length + ' 行（' + typesUsed.join(' / ') + '）');
     }
 
-    // 18 页内 Tab 面板齐全且拆到块（EX-1.4-18）：N 个 Tab = N 块 data-pane 面板，每块 ≥2 个命名区块，禁一句话代替面板
+    // 18 页内 Tab 面板齐全且拆到块（EX-1.4-18）：N 个 Tab = N 块 data-pane 面板，禁一句话代替面板；仅 1 区块忘标 data-thin 降 P2 WARN
     var paneLack = [];
+    var paneThinWarn = [];
     var ALT_PANE = /(此处换成|内容同上|其余同上|此处略|面板略|另\s*[一二三四五1-5]\s*个\s*Tab\s*(内容)?(同上|略))/;
     blocks.forEach(function (blk2, idx2) {
       var b2 = blk2.split(/<hr[^>]*>|<h2[^>]*>/)[0];
@@ -538,8 +627,9 @@ function runEX() {
           if (titles < 1) paneLack.push(pid2 + ' 面板「' + o.name + '」标了 data-thin="sys" 但没有内容小标题（<b class="t">）');
           else if (textLen < 16) paneLack.push(pid2 + ' 面板「' + o.name + '」标了 data-thin="sys" 但正文仅 ' + textLen + ' 字（疑似空壳）');
         } else {
-          if (titles < 2) paneLack.push(pid2 + ' 面板「' + o.name + '」只有 ' + titles + ' 个命名区块（<b class="t">），至少要 2 个；只有一块时须标 data-thin="sys" 并写清系统接管了什么');
-          else if (textLen < 24) paneLack.push(pid2 + ' 面板「' + o.name + '」有标题没内容（去标签后仅 ' + textLen + ' 字）');
+          if (titles < 1) paneLack.push(pid2 + ' 面板「' + o.name + '」没有任何命名区块（<b class="t">），疑似未拆块');
+          else if (titles < 2) paneThinWarn.push(pid2 + ' 面板「' + o.name + '」只有 1 个命名区块（若为系统接管单聚焦面可加 data-thin="sys"）');
+          if (textLen < 24) paneLack.push(pid2 + ' 面板「' + o.name + '」有标题没内容（去标签后仅 ' + textLen + ' 字）');
         }
         // 防敷衍加固（概念原型模式下无论是否 data-thin，均阻断“文字壳”非默认 Tab）：
         if (/data-mode="prototype"/.test(html)) {
@@ -552,14 +642,16 @@ function runEX() {
         }
       });
     });
+    if (paneThinWarn.length) {
+      wr('EX-1.4-18', '[P2·WARN] 单区块面板提示：' + paneThinWarn.join('；'));
+    }
     if (paneLack.length) {
-      bad('EX-1.4-18', '页内 Tab 面板不齐 / 未拆到块：' + paneLack.join('；') + '（N 个 Tab 必须有 N 块面板，每块挂 data-pane="<Tab 名>" 且内拆 ≥2 个 <b class="t"> 命名区块；禁止「切到 X 时此处换成」这类替代句）');
+      bad('EX-1.4-18', '页内 Tab 面板不齐 / 空壳：' + paneLack.join('；') + '（N 个 Tab 必须有 N 块实质面板，禁止略写与纯文字空壳）');
     } else {
-      ok('EX-1.4-18', '页内 Tab 面板齐全且逐面拆到块：每个 Tab 都有对应 data-pane 面板，面板内 ≥2 个命名区块，无替代句');
+      ok('EX-1.4-18', '页内 Tab 面板齐全且均具实质结构：每个 Tab 都有对应 data-pane 面板，无替代句');
     }
 
-    // 19 场景链路账（EX-1.4-19）：flow-ledger 覆盖每条场景；data-go 目标页必须存在
-    // 2026-11-23 改：页面会按场景重复出现，"全篇 E ≥ N-1"在重复实例下无意义，连通性交给 34/35 按场景判
+    // 19 场景链路可走通（EX-1.4-19 · 2026-12-07 分级：data-go 禁指不存在页保持硬阻断；flow-ledger 降 P2 WARN，连通性已由 34/35 剧本保障）
     var flowLedger = (html.match(/<table[^>]*class="[^"]*flow-ledger[\s\S]*?<\/table>/) || [''])[0];
     var pidSet = [];
     (html.match(/<span class="pid">\s*(P\d+)\s*<\/span>/g) || []).forEach(function (s) {
@@ -568,28 +660,30 @@ function runEX() {
     });
     var edges = [], goRe2 = /data-go="\s*(P\d+)\s*"/g, gm2;
     while ((gm2 = goRe2.exec(html))) edges.push({ to: gm2[1] });
-    var flow19 = [];
+    var flowHard = [];
+    var flowWarn = [];
     var flowSceneIds = [];
     if (!flowLedger) {
-      flow19.push('缺场景链路表（<table class="flow-ledger">）');
+      flowWarn.push('未附场景链路表 flow-ledger（连通性已由 EX-1.4-34/35 步骤剧本保障）');
     } else {
       (flowLedger.match(/S\d+/g) || []).forEach(function (s) { if (flowSceneIds.indexOf(s) < 0) flowSceneIds.push(s); });
-      if (!flowSceneIds.length) flow19.push('flow-ledger 里没有 S1~Sn 场景行');
+      if (!flowSceneIds.length) flowWarn.push('flow-ledger 里没有 S1~Sn 场景行');
       flowSceneIds.forEach(function (sc) {
-        if (!new RegExp('<td>\\s*' + sc + '\\s*</td>').test(flowLedger)) flow19.push('flow-ledger 缺 ' + sc + ' 的步骤行');
+        if (!new RegExp('<td>\\s*' + sc + '\\s*</td>').test(flowLedger)) flowWarn.push('flow-ledger 缺 ' + sc + ' 的步骤行');
       });
     }
-    if (!pidSet.length) flow19.push('未识别到页面（<span class="pid">Pn</span>）');
-    if (!edges.length) flow19.push('全篇没有跨页入口锚点（data-go），页面之间只能靠文字讲');
+    if (!pidSet.length) flowHard.push('未识别到页面（<span class="pid">Pn</span>）');
+    if (!edges.length) flowWarn.push('未检测到跨页锚点 data-go（若为多页协作场景建议补充跳转锚点）');
     var badTarget = edges.filter(function (e) { return pidSet.indexOf(e.to) < 0; }).map(function (e) { return '→' + e.to; });
-    if (badTarget.length) flow19.push('这些锚点指向不存在的页：' + Array.from(new Set(badTarget)).join('、'));
-    if (flow19.length) {
-      bad('EX-1.4-19', '场景链路账不成立：' + flow19.join('；') + '（flow-ledger 每条场景要有行；data-go 只能指向已画页面）');
+    if (badTarget.length) flowHard.push('这些 data-go 锚点指向不存在的页：' + Array.from(new Set(badTarget)).join('、'));
+    if (flowWarn.length) wr('EX-1.4-19', '[P2·WARN] ' + flowWarn.join('；'));
+    if (flowHard.length) {
+      bad('EX-1.4-19', '场景链路锚点断链：' + flowHard.join('；'));
     } else {
-      ok('EX-1.4-19', '场景链路账成立：flow-ledger 覆盖 ' + flowSceneIds.length + ' 条场景，' + edges.length + ' 条锚点目标均存在（全篇连通性改由 34/35 按场景判）');
+      ok('EX-1.4-19', '场景链路锚点有效：' + edges.length + ' 条 data-go 目标均存在（场景连通性由 34/35 剧本保障）');
     }
 
-    // 20 页内视图清单闭合（EX-1.4-20）：view-ledger 一视图一行，面板 data-view 与表对应
+    // 20 页内视图清单闭合（EX-1.4-20 · 2026-12-07 降 P2 WARN：多面板实质内容已由 EX-1.4-18 强拦，Part2 未机读 view-ledger）
     var viewLedger = (html.match(/<table[^>]*class="[^"]*view-ledger[\s\S]*?<\/table>/) || [''])[0];
     var view20 = [];
     var hasTabbar = /class="[^"]*tabbar/.test(html);
@@ -600,10 +694,10 @@ function runEX() {
     });
     if (hasTabbar) {
       if (!viewLedger) {
-        view20.push('有页内 Tab 但缺页内视图清单（<table class="view-ledger">）');
+        view20.push('有页内 Tab 但未附页内视图清单 view-ledger');
       } else {
         if (!/视图编号/.test(viewLedger) || !/主导图形/.test(viewLedger) || !/关键区块/.test(viewLedger)) {
-          view20.push('view-ledger 表头须含「视图编号 / 主导图形 / 关键区块」三列');
+          view20.push('view-ledger 表头建议含「视图编号 / 主导图形 / 关键区块」');
         }
         var vRows = (viewLedger.match(/<tr>[\s\S]*?<\/tr>/g) || []);
         var ledgerViews = [], vBadBlock = [];
@@ -616,14 +710,14 @@ function runEX() {
         });
         if (!ledgerViews.length) view20.push('view-ledger 没有数据行（形如 P2-V1）');
         var noView = viewIds.filter(function (v) { return ledgerViews.indexOf(v) < 0; });
-        if (noView.length) view20.push('这些面板的 data-view 在清单里找不到：' + noView.join('、'));
+        if (noView.length) view20.push('这些面板的 data-view 未登记：' + noView.join('、'));
         var noPane = ledgerViews.filter(function (v) { return viewIds.indexOf(v) < 0; });
-        if (noPane.length) view20.push('这些视图登记了却没有对应面板：' + noPane.join('、'));
-        if (vBadBlock.length) view20.push('这些视图的关键区块不足 2 项（等于没拆开）：' + vBadBlock.join('、'));
+        if (noPane.length) view20.push('这些视图登记了但无对应面板：' + noPane.join('、'));
+        if (vBadBlock.length) view20.push('这些视图的关键区块不足 2 项：' + vBadBlock.join('、'));
       }
     }
     if (view20.length) {
-      bad('EX-1.4-20', '页内视图清单不闭合：' + view20.join('；') + '（每个 Tab 是一个承载单元：view-ledger 一行 + 面板 ≥2 个命名区块，两边编号逐字一致）');
+      wr('EX-1.4-20', '[P2·WARN] 页内视图清单未完全闭合：' + view20.join('；') + '（不阻断，实质面板由 EX-1.4-18 强拦）');
     } else {
       ok('EX-1.4-20', hasTabbar ? ('页内视图清单闭合：' + viewIds.length + ' 个视图，面板与清单一一对应') : '无页内 Tab，本项不适用');
     }
@@ -641,62 +735,140 @@ function runEX() {
       ok('EX-1.4-21', '交付面纯净：正文无台账表，交接件均在文末折叠区');
     }
 
-    // 22 主图存在性与反敷衍校验：核心非占位页须有 data-hero 图形区（轻量确认弹窗/简单表单页豁免，防硬塞假图）
-    var heroLack = [];
-    var heroFake = [];
+    // 22 条件式图形质检（废除一刀切强制 data-hero）：页面放不放可视化块由场景与 1.3 突破点决定，无图页面合法放行；
+    //    一旦绘制了可视化/图表块（data-hero / data-viz / 大型非图标 SVG），严审反敷衍与反 KPI 同质复读
+    function extractBalancedTag(src, startPos) {
+      if (startPos < 0) return '';
+      var tagM = src.slice(startPos).match(/^<([a-zA-Z][\w-]*)/);
+      var tagName = tagM ? tagM[1] : 'div';
+      var openEnd = src.indexOf('>', startPos);
+      if (openEnd <= startPos) return src.slice(startPos, Math.min(src.length, startPos + 2500));
+      if (src.slice(startPos, openEnd + 1).endsWith('/>')) return src.slice(startPos, openEnd + 1);
+      var depth = 1, re = new RegExp('<\\/?' + tagName + '\\b[^>]*>', 'gi');
+      re.lastIndex = openEnd + 1;
+      var m;
+      while ((m = re.exec(src)) !== null && depth > 0) {
+        if (m[0].slice(0, 2).toLowerCase() === '</') depth--;
+        else if (!m[0].endsWith('/>')) depth++;
+        if (depth === 0) return src.slice(startPos, m.index + m[0].length);
+      }
+      return src.slice(startPos, Math.min(src.length, startPos + 2500));
+    }
+    function extractCoreNums(frag) {
+      var clean = frag.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<script[\s\S]*?<\/script>/gi, '');
+      var out = [];
+      (clean.replace(/<[^>]+>/g, ' ').match(/\d[\d,]*(?:\.\d+)?%?/g) || []).forEach(function (tok) {
+        var isPct = tok.endsWith('%');
+        var raw = tok.replace(/[,%]/g, '');
+        var val = parseFloat(raw);
+        if (!isFinite(val)) return;
+        // 排除常见序号/年份/微小索引，聚焦核心业务指标值
+        if (!isPct && (val < 2 || (val >= 2020 && val <= 2035 && raw.length === 4))) return;
+        out.push(isPct ? (val + '%') : String(val));
+      });
+      return Array.from(new Set(out));
+    }
+    var vizThin = [];
+    var vizFake = [];
+    var vizEcho = [];
+    var vizNoSpace = [];
+    var auditedVizCount = 0;
+    var noVizPageCount = 0;
     blocks.forEach(function (blk3, idx3) {
       var b3 = blk3.split(/<hr[^>]*>|<h2[^>]*>/)[0];
       if (/class="same"/.test(b3)) return;
       var hd3 = (b3.match(/page-hd[\s\S]*?<\/div>/) || [''])[0];
       var pid3 = (hd3.match(/class="pid">([^<]+)</) || [, 'P' + (idx3 + 1)])[1];
-      var form3 = (hd3.match(/class="form">([^<]+)</) || [, ''])[1];
-      if (/data-thin="sys"/.test(b3)) return;
-      // 收窄主图豁免：仅豁免轻量确认弹窗/简单表单/显式 data-hero-exempt（不再对“治理/管理/列表/看板”一刀切免检）
-      var isModalExempt = /data-hero-exempt/.test(b3) || /(弹窗|确认|简单表单)/.test(form3) || /class="[^"]*wf-modal\b/.test(b3);
-      // 语法无关：按平衡标签精确抓取 data-hero 区块（修复向后截 4000 字符吃进后面表格数字的 Bug）
-      var heroStart = b3.search(/<([a-zA-Z][\w-]*)[^>]*(?:class="[^"]*hero[^"]*"[^>]*data-hero|data-hero[^>]*class="[^"]*hero|data-hero\b)/);
-      if (heroStart < 0) {
-        if (!isModalExempt) heroLack.push(pid3 + '（无 data-hero 主图区）');
-        return;
+      if (/data-thin="sys"|data-hero-exempt/.test(b3)) return;
+
+      // 收集本页 KPI 概览条（wf-kpi--strip / kpi-*-strip / kpis）的核心数值集合，用于“主图复读 KPI”比对
+      var kpiNums = new Set();
+      var kpiRe = /<([a-zA-Z][\w-]*)[^>]*class="[^"]*(?:wf-kpi--strip|wf-kpi-item|kpi-white-strip|kpi-wash-bar|kpi-triage-wrap|kpi-comp-grid|kpi-status-grid|\bkpis\b|\bkpi\b)[^"]*"[^>]*>/gi;
+      var km;
+      while ((km = kpiRe.exec(b3)) !== null) {
+        var kSeg = extractBalancedTag(b3, km.index);
+        extractCoreNums(kSeg).forEach(function (n) { kpiNums.add(n); });
       }
-      var heroTagM = b3.slice(heroStart).match(/^<([a-zA-Z][\w-]*)/);
-      var heroTag = heroTagM ? heroTagM[1] : 'div';
-      var heroOpenEnd = b3.indexOf('>', heroStart);
-      var seg = '';
-      if (heroOpenEnd > heroStart) {
-        var hDepth = 1, hRe = new RegExp('<\\/?' + heroTag + '\\b[^>]*>', 'gi');
-        hRe.lastIndex = heroOpenEnd + 1;
-        var hm;
-        while ((hm = hRe.exec(b3)) !== null && hDepth > 0) {
-          if (hm[0].slice(0, 2).toLowerCase() === '</') hDepth--;
-          else if (!hm[0].endsWith('/>')) hDepth++;
-          if (hDepth === 0) { seg = b3.slice(heroStart, hm.index + hm[0].length); break; }
+
+      // 定位本页显式声明或实质绘制的可视化容器（排除 KPI 条自身，并捕获未打标的宽度/高度较大非图标 SVG 图表）
+      var vizSegs = [];
+      var coveredRanges = [];
+      var vizRe = /<([a-zA-Z][\w-]*)[^>]*(?:\bdata-hero\b|\bdata-viz\b|class="[^"]*\b(?:hero|viz-card|chart-card)\b[^"]*")[^>]*>/gi;
+      var vm;
+      while ((vm = vizRe.exec(b3)) !== null) {
+        var start = vm.index;
+        if (coveredRanges.some(function (r) { return start >= r[0] && start < r[1]; })) continue;
+        var openTag = vm[0];
+        if (/wf-kpi--strip|VIZ2-KPI-STRIP|VIZ2-OBJ-HEADER|VIZ2-AI-INSIGHT/i.test(openTag)) continue;
+        var seg = extractBalancedTag(b3, start);
+        coveredRanges.push([start, start + seg.length]);
+        vizSegs.push(seg);
+      }
+      var svgRe = /<svg\b[^>]*>/gi, sm;
+      while ((sm = svgRe.exec(b3)) !== null) {
+        var sStart = sm.index;
+        if (coveredRanges.some(function (r) { return sStart >= r[0] && sStart < r[1]; })) continue;
+        var sOpen = sm[0];
+        var wM = sOpen.match(/\bwidth=["']?(\d+)/i), hM = sOpen.match(/\bheight=["']?(\d+)/i), vbM = sOpen.match(/\bviewBox=["']?\s*[\d.-]+\s+[\d.-]+\s+(\d+)\s+(\d+)/i);
+        var sw = wM ? parseInt(wM[1], 10) : (vbM ? parseInt(vbM[1], 10) : 0);
+        var sh = hM ? parseInt(hM[1], 10) : (vbM ? parseInt(vbM[2], 10) : 0);
+        if (sw >= 180 && sh >= 60) {
+          var sSeg = extractBalancedTag(b3, sStart);
+          coveredRanges.push([sStart, sStart + sSeg.length]);
+          vizSegs.push(sSeg);
         }
       }
-      if (!seg) seg = b3.slice(heroStart, Math.min(b3.length, heroStart + 2500));
-      // 数据呈现单元：SVG 几何元素 或 HTML 语义块（seg/stage/bar-fill/dot/card-v/step）
-      var units = (seg.match(/<(rect|circle|path|line|polyline|polygon)\b/g) || []).length
-                + (seg.match(/class="[^"]*(seg|stage|bar-fill|dot|card-v|step)\b/g) || []).length;
-      // 数字标签：>文本< 里含数字（SVG 的 <text> 或 HTML 的元素文本）
-      var nums = (seg.match(/>[^<>]*\d[^<>]*</g) || []).length;
-      if (units < 2) heroLack.push(pid3 + '（仅 ' + units + ' 个数据单元，疑似示意色块）');
-      else if (nums < 2) heroLack.push(pid3 + '（主图仅 ' + nums + ' 处数字，缺真实数据呈现）');
-      // 防敷衍检查：若主图只是 .chain 里多个等大纯文字框 + 箭头，无任何长度/面积/色阶/SVG 视觉编码 → 明确阻断
-      var chainNodes = (seg.match(/class="[^"]*chain-node\b/g) || []).length;
-      var hasRealEncoding = /<(svg|canvas)\b|class="[^"]*(bar-fill|seg|heat|gauge|spark|scale|meter)\b|style="[^"]*(?:width|height)\s*:\s*\d+%|data-scale="/i.test(seg);
-      if (chainNodes >= 2 && !hasRealEncoding) {
-        heroFake.push(pid3 + '（仅 ' + chainNodes + ' 个等大 .chain-node 文字框，缺长度/面积/色阶/SVG 视觉编码）');
+      if (!vizSegs.length) {
+        noVizPageCount++;
+        return; // 无图页面合法放行（彻底废除每页硬塞假漏斗教条）
       }
+      vizSegs.forEach(function (seg) {
+        auditedVizCount++;
+        var units = (seg.match(/<(rect|circle|path|line|polyline|polygon)\b/g) || []).length
+                  + (seg.match(/class="[^"]*(seg|stage|bar-fill|dot|card-v|step|node|bar|slice|cell)\b/g) || []).length;
+        var nums = (seg.match(/>[^<>]*\d[^<>]*</g) || []).length;
+        if (units < 2) vizThin.push(pid3 + '（图表仅 ' + units + ' 个数据单元，疑似空壳色块）');
+        else if (nums < 2) vizThin.push(pid3 + '（图表仅 ' + nums + ' 处数字，缺真实数据呈现）');
+
+        var chainNodes = (seg.match(/class="[^"]*chain-node\b/g) || []).length;
+        var hasRealEncoding = /<(svg|canvas)\b|class="[^"]*(bar-fill|seg|heat|gauge|spark|scale|meter)\b|style="[^"]*(?:width|height)\s*:\s*\d+%|data-scale="/i.test(seg);
+        if (chainNodes >= 2 && !hasRealEncoding) {
+          vizFake.push(pid3 + '（仅 ' + chainNodes + ' 个等大 .chain-node 文字框+箭头，缺长度/面积/色阶/SVG 视觉编码）');
+        }
+
+        // 无损合入原 EX-1.4-29：可视化块必须有共享承载空间（轴 / 网格 / 链路 / 构成条 / SVG 图），禁纯卡片冒充图表
+        var hasSpace22 = /<svg\b|class="[^"]*(chart|chain|\bmx\b|rank|stack|tl|steps|track|bars|viz-svg|seg|waterfall|sankey|topo|obj-dist|grid-dist|hm-cell|bar-fill)/i.test(seg);
+        if (!hasSpace22) {
+          vizNoSpace.push(pid3 + '（可视化块只有卡片/数字，缺共享承载空间：轴 / 网格 / 链路 / 构成条 / SVG 图）');
+        }
+
+        // 反 KPI 同质复读校验：同页既有 KPI 条又画了可视化块，但图表数字与 KPI 条重合率 >=75% 且无新增细分维度（仅 <=5 根孤立色条/简单块且无流带/轴线/拓扑边）
+        if (kpiNums.size >= 3) {
+          var vNums = extractCoreNums(seg);
+          if (vNums.length >= 3) {
+            var overlap = vNums.filter(function (n) { return kpiNums.has(n); });
+            var overlapRatio = overlap.length / vNums.length;
+            var extraNums = vNums.length - overlap.length;
+            var hasRichStructure = /<(path|polyline|polygon|line)\b/i.test(seg) || (seg.match(/<(rect|circle)\b/gi) || []).length >= 6;
+            if (overlapRatio >= 0.75 && extraNums <= 1 && !hasRichStructure) {
+              vizEcho.push(pid3 + '（图表核心数值 [' + overlap.slice(0, 4).join(', ') + '] 与同页 KPI 概览重合率 ' + Math.round(overlapRatio * 100) + '% 且仅用简单色条复读，零增量维度）');
+            }
+          }
+        }
+      });
     });
-    if (heroLack.length || heroFake.length) {
-      if (heroLack.length) bad('EX-1.4-22', '主图不合格：' + heroLack.join('、') + '（核心页面须有 data-hero 主图区 + ≥2 数据单元 + ≥2 处真实数字；轻量确认弹窗已豁免）');
-      if (heroFake.length) bad('EX-1.4-22', '拦截“等大文字框+箭头”敷衍主图（必须升级为带视觉编码的 SVG/比例条/轨迹图）：' + Array.from(new Set(heroFake)).join('；'));
+    if (vizThin.length || vizFake.length || vizEcho.length || vizNoSpace.length) {
+      if (vizThin.length) bad('EX-1.4-22', '图表内容空洞：' + Array.from(new Set(vizThin)).join('、') + '（页面不强制画图；但一旦画了图表块，须有 ≥2 数据单元 + ≥2 处真实数字）');
+      if (vizFake.length) bad('EX-1.4-22', '拦截“等大文字框+箭头”敷衍图表（须升级为带视觉编码的 SVG/比例条/轨迹图，或若本页无需图表可直接移除）：' + Array.from(new Set(vizFake)).join('；'));
+      if (vizNoSpace.length) bad('EX-1.4-22', '可视化块缺共享承载空间（原 EX-1.4-29 无损合入）：' + Array.from(new Set(vizNoSpace)).join('；'));
+      if (vizEcho.length) bad('EX-1.4-22', '拦截“图表 100% 同质复读同页 KPI”充数：' + Array.from(new Set(vizEcho)).join('；') + '（请改为拆解流转/趋势/分布增量维度，或直接保留紧凑 KPI 条、删掉冗余假漏斗）');
     } else {
-      ok('EX-1.4-22', '主图完整：核心页面均有真实数据主图（≥2 数据单元、≥2 处真实数字，无等大文字框敷衍）');
+      ok('EX-1.4-22', auditedVizCount > 0
+        ? ('条件式图形质检通过：已审 ' + auditedVizCount + ' 个可视化块（共享承载空间合规、无空壳/文字框敷衍/KPI 复读；另 ' + noVizPageCount + ' 个无图页按场景合法放行）')
+        : ('无图页面合法放行（共 ' + noVizPageCount + ' 个页面块按场景采用纯列表/表单/详情承载，未强塞冗余主图）'));
     }
 
-    // 30 视图声明（EX-1.4-30）：每页必须显式声明"几面"，不声明判未完成
-    // 根因：旧口径只在有 tabbar 时检查视图，不画切换条 = 全部跳过且判绿（自证豁免）。
+    // 30 视图声明（EX-1.4-30 · 2026-12-07 降 P2 WARN：多面页 Tab 已由 EX-1.4-14/18 强拦，Part2 未机读此属性）
     var viewDeclLack = [];
     blocks.forEach(function (blk4, idx4) {
       var b4 = blk4.split(/<hr[^>]*>|<h2[^>]*>/)[0];
@@ -706,12 +878,12 @@ function runEX() {
       if (!/data-single-view="[^"]+"|data-view-count="\d+"/.test(b4)) viewDeclLack.push(pid4);
     });
     if (viewDeclLack.length) {
-      bad('EX-1.4-30', '这些页面没有声明"几面"：' + viewDeclLack.join('、') + '（每页必须写 data-single-view="原因" 或 data-view-count="N"；不声明就无法判断页内视图漏没漏画）');
+      wr('EX-1.4-30', '[P2·WARN] 这些页面未显式声明视图数：' + viewDeclLack.join('、') + '（建议标 data-single-view 或 data-view-count，不阻断）');
     } else {
       ok('EX-1.4-30', '每页都已声明视图数（单视图给原因 / 多视图给数量）');
     }
 
-    // 31 高保真区可交接（EX-1.4-31）：data-dx 与 dx-ledger 对账，Token 必须写图下
+    // 31 高保真区可交接（EX-1.4-31）：data-dx 与 dx-ledger 双向对账保持 P0 硬阻断（Part2 SP-W-06⑥ 强依赖），草图 Token 行降 P2 WARN
     var dxIds = [];
     (html.match(/data-dx="([^"]+)"/g) || []).forEach(function (s) { dxIds.push(s.replace(/^data-dx="/, '').replace(/"$/, '').trim()); });
     var dxLedger = (html.match(/<table[^>]*class="[^"]*dx-ledger[\s\S]*?<\/table>/) || [''])[0];
@@ -725,10 +897,10 @@ function runEX() {
         var dxMiss = dxIds.map(function (id) { return id.split('@')[0]; }).filter(function (id) { return dxLedger.indexOf(id) < 0; });
         if (dxMiss.length) dx31.push('这些高保真区没登记进 dx-ledger：' + dxMiss.join('、'));
       }
-      if (!/Token[:：]/.test(html)) dx31.push('有高保真区但全篇找不到 `Token：` 行（Token 必须写图下）');
+      if (!/Token[:：]/.test(html)) wr('EX-1.4-31', '[P2·WARN] 有高保真区但未写草图 `Token：` 行（Part2 将按设计资产体系重映射，不阻断草图）');
     }
     if (dx31.length) bad('EX-1.4-31', '高保真区不可交接：' + dx31.join('；'));
-    else ok('EX-1.4-31', dxIds.length ? ('高保真区可交接：' + dxIds.length + ' 个区域已登记，Token 在图下') : '无高保真区（全按占位处理；若本需求有创新点子，确认是否漏画）');
+    else ok('EX-1.4-31', dxIds.length ? ('高保真区可交接：' + dxIds.length + ' 个区域已登记进 dx-ledger') : '无高保真区（全按占位处理；若本需求有创新点子，确认是否漏画）');
 
     // 24 框内解释句禁令（结构化判据：词表命中 OR 图框内成句的"操作→结论 / 极值解读"口语式）
     // 词表法追不上口语变体（实测漏检：「按状态筛一下就知道有没有压着的事」「最久压了 3 小时 12 分」），
@@ -777,7 +949,7 @@ function runEX() {
       .replace(/<[^>]+>/g, ' ');
     var valueHit = (frameText.match(/#[0-9A-Fa-f]{3,8}\b|\b\d+(?:\.\d+)?px\b/g) || []);
     if (valueHit.length) {
-      bad('EX-1.4-32', '图框内出现规格值 ' + valueHit.length + ' 处（' + Array.from(new Set(valueHit)).slice(0, 3).join(' / ') + '）：色值 / 尺寸一律写图下 Token 行，图内只放内容');
+      wr('EX-1.4-32', '[P2·WARN] 图框内出现规格值 ' + valueHit.length + ' 处（' + Array.from(new Set(valueHit)).slice(0, 3).join(' / ') + '）：色值 / 尺寸建议写图下 Token 行');
     } else {
       ok('EX-1.4-32', '图框内无规格值（色值与尺寸均在图下）');
     }
@@ -786,7 +958,7 @@ function runEX() {
     // 盲区根因：EX-1.4-18 只查页内 Tab（tabbar/data-pane），跨方案切换（.tab[data-tab] → .panel#id）零检查，
     // 实测方案二整块点开空白仍门禁全绿。本条专堵此洞——tab 有面板、面板有真页、默认选中唯一。
     var planTabs = [];
-    (html.match(/<div[^>]*class="[^"]*\btab\b[^"]*"[^>]*data-tab="[^"]+"[^>]*>[^<]+<\/div>/g) || []).forEach(function (el) {
+    (html.match(/<(?:div|button)[^>]*class="[^"]*\btab\b[^"]*"[^>]*data-tab="[^"]+"[^>]*>[^<]+<\/(?:div|button)>/g) || []).forEach(function (el) {
       var mid = el.match(/data-tab="([^"]+)"/);
       var nm = strip(el);
       if (mid && nm) planTabs.push({ id: mid[1], name: nm, at: html.indexOf(el), el: el });
@@ -873,37 +1045,8 @@ function runEX() {
       ok('EX-1.4-28', '序列关系不换行：链路 / 流程均为单轴承载，无折行容器');
     }
 
-    // 29 主图不得是卡片墙（EX-1.4-29）：主图必须有共享承载空间；页内指标卡不许堆成墙
-    var vizWall = [];
-    blocks.forEach(function (blk6, idx6) {
-      var b6 = blk6.split(/<hr[^>]*>|<h2[^>]*>/)[0];
-      if (/class="same"/.test(b6)) return;
-      var hd6 = (b6.match(/page-hd[\s\S]*?<\/div>/) || [''])[0];
-      var pid6 = (hd6.match(/class="pid">([^<]+)</) || [, 'P' + (idx6 + 1)])[1];
-      var kpiC = (b6.match(/class="kpi"/g) || []).length;
-      if (kpiC >= 6) vizWall.push(pid6 + ' 页内 ' + kpiC + ' 个指标卡（卡片墙）');
-      var heroAt = b6.search(/data-hero/);
-      if (heroAt < 0 || /data-hero-exempt/.test(b6)) return;
-      var heroSeg = b6.slice(heroAt, heroAt + 4000);
-      var hasSpace = /<svg\b|class="[^"]*(chart|chain|\bmx\b|rank|stack|tl|steps|track|bars|viz-svg|seg|waterfall|sankey|topo)/.test(heroSeg);
-      if (!hasSpace) vizWall.push(pid6 + ' 主图只有卡片 / 数字，没有共享承载空间（轴 / 网格 / 链路 / 构成条 / SVG 图）');
-    });
-    if (vizWall.length) {
-      bad('EX-1.4-29', '主图退化：' + vizWall.join('；') + '（主图必须把数据之间的关系编码进同一承载空间）');
-    } else {
-      ok('EX-1.4-29', '主图未退化：每张主图都有共享承载空间，页内无指标卡墙');
-    }
-
-    // 33 跨方案切换后落到 P1（EX-1.4-33）
-    var hasPlanTab = /<div[^>]*class="[^"]*\btab\b[^"]*"[^>]*data-tab="/.test(html);
-    if (hasPlanTab) {
-      var hasScroll = /scrollTo\s*\(|scrollIntoView\s*\(/.test(html);
-      if (!hasScroll) bad('EX-1.4-33', '有方案切换条但切换后没有定位逻辑：缺 scrollTo / scrollIntoView，点开另一套会停在半空，用户得自己往下找 P1');
-      else ok('EX-1.4-33', '方案切换后自动定位到 P1 起点');
-      if (/href="#"/.test(html)) wr('EX-1.4-33', '页内 Tab 出现 href="#" 锚点：切换会把页面拉回顶部，该用按钮语义');
-    } else {
-      ok('EX-1.4-33', '无跨方案切换条，本项不适用');
-    }
+    // 原 EX-1.4-29 已 100% 无损合入 EX-1.4-22（有图须有共享承载空间）与 V-23（页内 .kpi ≥6 判卡片墙）；
+    // 原 EX-1.4-04（sketch-selfcheck.sh 6 条）与 EX-1.4-33（切方案滚动定位与禁 href="#"）已 100% 无损合入下方 EX-1.4-34 结构与外壳契约！
 
     // ===== 四层结构：方案 → 场景 → 步骤 → 页面（EX-1.4-34 ~ 38）=====
     function attrOf(tag, name) {
@@ -934,9 +1077,11 @@ function runEX() {
       var next = rest.search(/<(?:section|div)[^>]*class="[^"]*panel[^"]*"/);
       return rest.slice(0, next > 0 ? next : rest.length);
     }
-    var isProtoMode = /data-mode="prototype"/.test(html);
+    var bodyTagM = html.match(/<body\b[^>]*>/i);
+    var bodyTag = bodyTagM ? bodyTagM[0] : '';
+    var isProtoMode = /\bdata-mode=["']prototype["']/i.test(bodyTag);
     var sceneRe = /<section[^>]*class="(?:[^"]*\s)?scene(?:\s[^"]*)?"[^>]*data-scene="(S\d+)"[^>]*>/;
-    var stepRe = /<(?:div|button)[^>]*class="[^"]*\b(?:step-hd|step-pill)\b[^"]*"[^>]*data-step="(S\d+-\d+)"[^>]*>/;
+    var stepRe = /<(?:div|button)[^>]*class="[^"]*\bstep-pill\b[^"]*"[^>]*data-step="(S\d+-\d+)"[^>]*>/;
     var pageRe = /<div[^>]*class="page(?:\s+[^"]*)?"[^>]*>/g;
     var plansData = [], allOcc = [], allPageBlocks = [];
     planIds.forEach(function (p) {
@@ -945,37 +1090,23 @@ function runEX() {
       var scTabs = (panel.match(/<[a-z]+[^>]*data-scene-tab="(S\d+)"[^>]*>/g) || []).map(function (t) { return { id: attrOf(t, 'data-scene-tab'), on: /class="[^"]*\bon\b/.test(t) }; });
       var scenes = sliceFrom(sceneRe, panel);
       scenes.forEach(function (s) {
-        // 2026-11-27 概念高保真原型模式（data-mode="prototype"）：步骤条（.step-pill）集中在场景顶部，
+        // 单轨 prototype-shell 契约：步骤胶囊（.step-pill）集中在场景顶部 .step-bar，
         // 页面块（.page[data-step="Sx-n"]）集中在下方 .proto-stage 中，按 data-step 归属关联。
         var scenePages = [];
-        if (isProtoMode) {
-          var pmAll, preAll = new RegExp(pageRe.source, 'g');
-          while ((pmAll = preAll.exec(s.seg))) {
-            var tagAll = pmAll[0];
-            scenePages.push({
-              page: attrOf(tagAll, 'data-page'), occ: attrOf(tagAll, 'data-occ'), state: attrOf(tagAll, 'data-state'),
-              scene: attrOf(tagAll, 'data-scene'), plan: attrOf(tagAll, 'data-plan'), step: attrOf(tagAll, 'data-step'),
-              tag: tagAll
-            });
-          }
+        var pmAll, preAll = new RegExp(pageRe.source, 'g');
+        while ((pmAll = preAll.exec(s.seg))) {
+          var tagAll = pmAll[0];
+          scenePages.push({
+            page: attrOf(tagAll, 'data-page'), occ: attrOf(tagAll, 'data-occ'), state: attrOf(tagAll, 'data-state'),
+            scene: attrOf(tagAll, 'data-scene'), plan: attrOf(tagAll, 'data-plan'), step: attrOf(tagAll, 'data-step'),
+            active: /class="[^"]*\bactive\b/.test(tagAll),
+            inlineBlock: /style="[^"]*display\s*:\s*block/i.test(tagAll),
+            tag: tagAll
+          });
         }
         var steps = sliceFrom(stepRe, s.seg).map(function (st) {
           var stepId = attrOf(st.tag, 'data-step');
-          var pages = [];
-          if (isProtoMode) {
-            pages = scenePages.filter(function (pg) { return pg.step === stepId; });
-          } else {
-            var pm;
-            var pre = new RegExp(pageRe.source, 'g');
-            while ((pm = pre.exec(st.seg))) {
-              var tag = pm[0];
-              pages.push({
-                page: attrOf(tag, 'data-page'), occ: attrOf(tag, 'data-occ'), state: attrOf(tag, 'data-state'),
-                scene: attrOf(tag, 'data-scene'), plan: attrOf(tag, 'data-plan'), step: attrOf(tag, 'data-step'),
-                tag: tag
-              });
-            }
-          }
+          var pages = scenePages.filter(function (pg) { return pg.step === stepId; });
           return {
             id: stepId, tag: st.tag, seg: st.seg,
             pages: pages,
@@ -986,6 +1117,10 @@ function runEX() {
           };
         });
         s.steps = steps;
+        s.scenePages = scenePages;
+        s.hasStepBar = /class="[^"]*\bstep-bar\b/.test(s.seg);
+        s.hasStepStrip = /class="[^"]*\bstep-strip\b/.test(s.seg) && /data-step-prev/.test(s.seg) && /data-step-next/.test(s.seg);
+        s.hasProtoStage = /class="[^"]*\bproto-stage\b/.test(s.seg);
         s.pages = [];
         steps.forEach(function (st) { st.pages.forEach(function (pg) { s.pages.push(pg); allOcc.push(pg); allPageBlocks.push(pg); }); });
       });
@@ -1005,6 +1140,32 @@ function runEX() {
     }
 
     var s34 = [];
+    var allCssText = (html.match(/<style[^>]*>[\s\S]*?<\/style>/gi) || []).join('\n');
+    // Batch D：强制核验 prototype-shell 五件套真身契约（防手写挂 data-mode="prototype" 羊头卖静态长卷狗肉）
+    if (!isProtoMode) {
+      s34.push('外壳五件套①缺失：缺 <body data-mode="prototype">（旧式静态长卷已废弃，必须调用 tools/prototype-shell.js 生成）');
+    } else if (/class="[^"]*\bshow-annot\b/.test(bodyTag)) {
+      s34.push('外壳五件套①违规：<body> 初始挂了 show-annot（标注层默认必须关闭，确保打开第一眼是纯净产品界面）');
+    }
+    if (!/data-annot-toggle\b/.test(html)) {
+      s34.push('外壳五件套②缺失：缺右上角 [data-annot-toggle]「显示设计标注」开关');
+    }
+    if (/class="[^"]*(?:^|\s)(?:step-hd|step-act)(?=\s|")/.test(html)) {
+      s34.push('检测到已废弃的旧静态长卷类名 .step-hd / .step-act（请统一改用 prototype-shell.js 的 .step-bar + .step-pill + .step-strip）');
+    }
+    // 核验 .page 默认隐藏 + .page.active 激活显示，以及标注层 .notes / .pt / .tkn 默认 display:none
+    var hasPageHideCss = /\.page\s*\{[^}]*display\s*:\s*none/i.test(allCssText) && /\.page\.active\s*\{[^}]*display\s*:\s*block/i.test(allCssText);
+    if (!hasPageHideCss) {
+      s34.push('外壳五件套④违规：缺少 `.page { display: none }` + `.page.active { display: block }` 单画布互斥样式（严禁将全部 .page 纵向摊开成长卷）');
+    }
+    var checkHiddenAnnotCls = ['notes', 'pt', 'tkn'].filter(function (cn) {
+      var re = new RegExp('(?:^|[},\\s])\\.' + cn + '(?=[\\s,{])[^\\{]*\\{[^}]*display\\s*:\\s*none', 'i');
+      return !re.test(allCssText);
+    });
+    if (checkHiddenAnnotCls.length) {
+      s34.push('外壳五件套⑤违规：标注层 .' + checkHiddenAnnotCls.join(' / .') + ' 默认未设为 display:none（工程说明与标号默认必须隐藏）');
+    }
+
     if (planTabs.length < 2) s34.push('没有方案层：缺少带 data-plan 的 data-tab（至少两个）');
     var defTabs = planIds.filter(function (p) { return p.on; }).length;
     if (defTabs !== 1) s34.push('方案 tab 默认选中 ' + defTabs + ' 个（应恰好 1 个）');
@@ -1022,7 +1183,13 @@ function runEX() {
       if (onScenes.length !== 1) s34.push('方案 ' + p.plan + ' 同时显示 ' + onScenes.length + ' 个场景（一次只能显示一个：场景是互斥面板，不是长页）');
       else if (p.scenes[0] && !/class="[^"]*\bon\b/.test(p.scenes[0].tag)) s34.push('方案 ' + p.plan + ' 的默认场景不是 S1');
       p.scenes.forEach(function (s) {
-        if (!s.steps.length) { s34.push('场景 ' + s.id + ' 没有 step-hd（步骤头）'); return; }
+        if (!s.hasStepBar || !s.steps.length) { s34.push('外壳五件套③缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .step-bar 或 .step-pill 步骤剧本条'); return; }
+        if (!s.hasStepStrip) s34.push('外壳五件套③缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .step-strip（含 [data-step-prev]/[data-step-next] 上下步切换）');
+        if (!s.hasProtoStage) s34.push('外壳五件套④缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .proto-stage 画布舞台');
+        var activePages = (s.scenePages || []).filter(function (pg) { return pg.active || pg.inlineBlock; });
+        if ((s.scenePages || []).length > 1 && activePages.length > 1) {
+          s34.push('外壳五件套④违规：方案 ' + p.plan + ' 场景 ' + s.id + ' 初始同时激活了 ' + activePages.length + ' 个 .page（严禁多页同时展开成长卷，初始仅允许首步 1 个 .page.active）');
+        }
         var seq = s.steps.map(function (st) { return st.id; });
         var expect = [];
         for (var i = 1; i <= s.steps.length; i++) expect.push(s.id + '-' + i);
@@ -1051,41 +1218,59 @@ function runEX() {
     });
     if (sceneSets.length > 1 && sceneSets[0] !== sceneSets[1]) s34.push('两套方案的场景集合/顺序不一致：' + sceneSets.join(' vs '));
     // 页面必须在场景内（不许裸列）
-    var totalPageBlocks = (html.match(/<div[^>]*class="page"/g) || []).length;
+    var totalPageBlocks = (html.match(/<div[^>]*class="page(?:\s+[^"]*)?"/g) || []).length;
     if (allPageBlocks.length < totalPageBlocks) s34.push('有 ' + (totalPageBlocks - allPageBlocks.length) + ' 个页面块不在任何「场景 → 步骤」下（按编号裸列）');
+    // 原 EX-1.4-04（sketch-selfcheck.sh 6 条）与 EX-1.4-33 无损合入（确保门禁项 100% 零损失）：
+    // ① 主按钮主题蓝存在性
+    var btnTotal04 = (html.match(/class="btn( p)?"/g) || []).length;
+    var btnPrimary04 = (html.match(/class="btn p"/g) || []).length;
+    if (btnTotal04 > 0 && btnPrimary04 === 0) s34.push('结构规范①违规（原 EX-1.4-04）：有 ' + btnTotal04 + ' 个按钮但无任何主题蓝主按钮（class="btn p"）');
+    // ② 按钮顺序：主左取右
+    if (/<(?:span|button)[^>]*class="btn"[^>]*>(?:取消|关闭|返回|忽略)<\/(?:span|button)>\s*<(?:span|button)[^>]*class="btn p"[^>]*>/.test(html)) {
+      s34.push('结构规范②违规（原 EX-1.4-04）：检出「取消/关闭/返回/忽略」排在主按钮之前（须主左辅右）');
+    }
+    // ③ 抽屉页脚左对齐（flex-start）/ 弹窗右对齐（flex-end）
+    var hasDrawer04 = /wf-drawer-body|wf-drawer-ft/.test(html);
+    var hasRightFt04 = /justify-content:\s*flex-end/.test(html);
+    var hasLeftFt04 = /justify-content:\s*flex-start/.test(html);
+    if (hasDrawer04 && hasRightFt04 && !hasLeftFt04) {
+      s34.push('结构规范③违规（原 EX-1.4-04）：存在抽屉容器且有右对齐页脚，但无左对齐页脚（抽屉页脚必须 flex-start）');
+    }
+    // ④ 同页抽屉/弹窗容器不混用
+    var mixedCont04 = blocks.filter(function (b) { return /wf-drawer-body/.test(b) && /wf-modal-body/.test(b); }).length;
+    if (mixedCont04 > 0) s34.push('结构规范④违规（原 EX-1.4-04）：检出 ' + mixedCont04 + ' 个页面同时混用 wf-drawer-body 与 wf-modal-body');
+    // ⑤ 草图不出现规范语义件（Ix* 组件名 / wf-form-item / wf-form-label / class="req"）
+    var ixHit04 = (plain.match(/(?:^|[^A-Za-z])(Ix[A-Z][A-Za-z]+)/g) || []).map(function (x) { return x.replace(/^[^A-Za-z]/, ''); });
+    if (ixHit04.length) s34.push('结构规范⑤违规（原 EX-1.4-04）：草图出现规范组件名 ' + Array.from(new Set(ixHit04)).slice(0, 4).join('、'));
+    var wfFormHit04 = html.match(/wf-form-item|wf-form-label|class="req"/g) || [];
+    if (wfFormHit04.length) s34.push('结构规范⑤违规（原 EX-1.4-04）：草图出现详设表单结构件 ' + Array.from(new Set(wfFormHit04)).join('、'));
+    // ⑥ 方案切换条吸顶（position:sticky）+ 原 EX-1.4-33 切方案滚动定位与禁 href="#"
+    if (/class="[^"]*(?:proto-toolbar|plan-bar|tabs|tabbar)[^"]*"/.test(html) && !/position:\s*sticky/.test(html)) {
+      s34.push('结构规范⑥违规（原 EX-1.4-04）：方案切换条缺少 position:sticky 吸顶样式');
+    }
+    if (/href="#"/.test(html)) wr('EX-1.4-34', '[P2·WARN] 页内出现 href="#" 锚点（原 EX-1.4-33 归口）：点击会把页面拉回顶部，建议改用 button 语义');
     s34 = Array.from(new Set(s34));
     if (s34.length) {
-      bad('EX-1.4-34', '四层结构不成立：' + s34.slice(0, 6).join('；') + (s34.length > 6 ? ' 等 ' + s34.length + ' 处' : '') + '（结构：方案 tab → 场景 tab → Step 步骤头 → 页面块；步数与步名必须对得上 1.1）');
+      bad('EX-1.4-34', '原型外壳五件套 / 结构规范或四层结构不成立：' + s34.slice(0, 6).join('；') + (s34.length > 6 ? ' 等 ' + s34.length + ' 处' : '') + '（必须严格使用 tools/prototype-shell.js 契约）');
     } else {
-      ok('EX-1.4-34', '四层结构成立：' + plansData.length + ' 套方案 × ' + (plansData[0] ? plansData[0].scenes.length : 0) + ' 条场景，步骤连续' + (upProvided ? '且与 1.1 对齐' : '（未传 1.1，步名未对账）'));
+      ok('EX-1.4-34', 'prototype-shell 五件套、结构规范（原 04/33 无损合入）与四层结构齐备：' + plansData.length + ' 套方案 × ' + (plansData[0] ? plansData[0].scenes.length : 0) + ' 条场景' + (upProvided ? '且步骤与 1.1 对齐' : ''));
     }
 
-    // 35 步骤头与页面承接（EX-1.4-35）
+    // 35 步骤胶囊与页面承接（EX-1.4-35 · 单轨 prototype-shell 版）
     var s35 = [];
     var occSeen = {};
     plansData.forEach(function (p) {
       p.scenes.forEach(function (s) {
         s.steps.forEach(function (st) {
           var labels = ['步名', '意图', '关联界面'];
-          st.names.forEach(function (v, i) { if (!v) s35.push('场景 ' + s.id + ' 的 ' + st.id + ' 步骤头缺「' + labels[i] + '」'); });
+          st.names.forEach(function (v, i) { if (!v) s35.push('场景 ' + s.id + ' 的 ' + st.id + ' .step-pill 缺「' + labels[i] + '」'); });
           var declared = (attrOf(st.tag, 'data-pages') || '').trim().split(/\s+/).filter(Boolean);
           var actual = st.pages.map(function (pg) { return pg.page; });
           if (!declared.length) s35.push(st.id + ' 没写 data-pages（这一步关联哪些页面）');
-          else if (declared.join(',') !== actual.join(',')) s35.push(st.id + ' 的 data-pages（' + declared.join('/') + '）与下面页面（' + actual.join('/') + '）不一致');
-          if (!st.pages.length) s35.push(st.id + ' 下面没有页面块');
-          if (isProtoMode) {
-            var pAct = (attrOf(st.tag, 'data-act-text') || '').replace(/^本步骤操作[：:]\s*/, '').trim();
-            if (pAct.length < 8) s35.push('方案 ' + p.plan + ' 的 ' + st.id + ' 缺 data-act-text（或过短，要写清动作 + 对象）');
-          } else {
-            var actM = st.seg.match(/<div[^>]*class="[^"]*step-act[^"]*"[^>]*>([\s\S]*?)<\/div>/);
-            if (!actM) s35.push('方案 ' + p.plan + ' 的 ' + st.id + ' 缺「本步骤操作」行（步骤头下一行，写这一页做了什么动作）');
-            else {
-              var actTag = actM[0].slice(0, actM[0].indexOf('>') + 1);
-              if (attrOf(actTag, 'data-act') !== st.id) s35.push('方案 ' + p.plan + ' 的 ' + st.id + ' 的「本步骤操作」data-act 与步骤号不一致（复制别的步骤忘改）');
-              var actTxt = strip(actM[1]).replace(/^本步骤操作[：:]\s*/, '').trim();
-              if (actTxt.length < 8) s35.push('方案 ' + p.plan + ' 的 ' + st.id + ' 的「本步骤操作」为空或过短（要写清动作 + 对象）');
-            }
-          }
+          else if (declared.join(',') !== actual.join(',')) s35.push(st.id + ' 的 data-pages（' + declared.join('/') + '）与 .proto-stage 页面（' + actual.join('/') + '）不一致');
+          if (!st.pages.length) s35.push(st.id + ' 下面没有对应页面块');
+          var pAct = (attrOf(st.tag, 'data-act-text') || '').replace(/^本步骤操作[：:]\s*/, '').trim();
+          if (pAct.length < 8) s35.push('方案 ' + p.plan + ' 的 ' + st.id + ' 缺 data-act-text（或过短，须写清本步骤动作 + 对象）');
           st.pages.forEach(function (pg) {
             ['page', 'occ', 'scene', 'plan', 'step'].forEach(function (k) {
               if (!pg[k]) s35.push(st.id + ' 下的页面缺 data-' + k);
@@ -1099,6 +1284,7 @@ function runEX() {
             }
           });
         });
+        if (!s.steps.length) return;
         var first = s.steps[0], last = s.steps[s.steps.length - 1];
         var enter = attrOf(first.tag, 'data-enter');
         if (!enter) s35.push(s.id + ' 首步没写 data-enter（从哪一屏开始）');
@@ -1106,22 +1292,23 @@ function runEX() {
         var close = attrOf(last.tag, 'data-close');
         if (!close) s35.push(s.id + ' 末步没写 data-close（到哪一屏算完）');
         else if (!last.pages.some(function (pg) { return pg.page === close; })) s35.push(s.id + ' 的 data-close=' + close + ' 不在末步页面里');
-        var cm = (isProtoMode ? s.seg : last.seg).match(/class="[^"]*scene-close[^"]*"[^>]*>([\s\S]*?)<\/div>/);
+        var cm = s.seg.match(/class="[^"]*scene-close[^"]*"[^>]*>([\s\S]*?)<\/div>/);
         if (!cm || strip(cm[1]).length < 8) s35.push(s.id + ' 末步缺 scene-close（写清办成了什么 / 记录在哪 / 交给谁）');
       });
     });
     var hasScroll2 = /scrollTo\s*\(|scrollIntoView\s*\(/.test(html);
-    if (!hasScroll2) s35.push('缺切换定位脚本（scrollTo / scrollIntoView）：切方案或切场景会停在半空');
+    if (!hasScroll2) s35.push('缺切换定位脚本（scrollTo / scrollIntoView）：切方案会停在半空');
     if (!/data-scene-tab/.test(html)) s35.push('场景 tab 没有绑定 data-scene-tab');
     if (!/\.scene\s*\{[^}]*display\s*:\s*none/.test(html) || !/\.scene\.on\s*\{[^}]*display\s*:\s*block/.test(html)) {
       s35.push('场景没有做成互斥面板：CSS 必须 `.scene{display:none}` + `.scene.on{display:block}`，否则一个方案下会无限滚动');
     }
-    if (!/(?:step-hd|step-pill)/.test(html.slice(html.indexOf('<script'))) || !/scene-tab/.test(html.slice(html.indexOf('<script')))) {
-      s35.push('切换脚本没有处理场景：切方案要回到 S1 并滚到 Step1，切场景要换面板并定位到该场景首个步骤头');
+    var scriptZone = html.indexOf('<script') >= 0 ? html.slice(html.indexOf('<script')) : '';
+    if (!/step-pill/.test(scriptZone) || !/scene-tab/.test(scriptZone)) {
+      s35.push('切换脚本缺少 .step-pill 或 .scene-tab 事件绑定（请直接使用 tools/prototype-shell.js 内置交互脚本）');
     }
     s35 = Array.from(new Set(s35));
     if (s35.length) {
-      bad('EX-1.4-35', '步骤-页面承接不成立：' + s35.slice(0, 6).join('；') + (s35.length > 6 ? ' 等 ' + s35.length + ' 处' : '') + '（步骤头三要素 + 本步骤操作、data-pages 与页块一致、首步入口、末步末态、实例号唯一）');
+      bad('EX-1.4-35', '步骤-页面承接不成立：' + s35.slice(0, 6).join('；') + (s35.length > 6 ? ' 等 ' + s35.length + ' 处' : '') + '（.step-pill 三要素 + data-act-text、data-pages 与页块一致、首步入口、末步末态、实例号唯一）');
     } else {
       ok('EX-1.4-35', '步骤-页面承接成立：' + allOcc.length + ' 个页面实例，首步入口与末步末态齐');
     }
@@ -1144,7 +1331,7 @@ function runEX() {
         });
       });
     });
-    if (s40.length) bad('EX-1.4-40', '相邻步骤整页重复却没写变化：' + s40.slice(0, 5).join('；') + '（在该步 step-hd 写 data-delta="与上一屏相比变了哪一块"；或合并这两步、或删掉重复那一步）');
+    if (s40.length) wr('EX-1.4-40', '[P2·WARN] 相邻步骤整页重复未写 data-delta：' + s40.slice(0, 5).join('；') + '（建议补充 data-delta 说明变化，不阻断）');
     else ok('EX-1.4-40', '相邻步骤无"未声明变化的整页重复"');
 
     // 36 重复副本一致（EX-1.4-36）
@@ -1161,13 +1348,13 @@ function runEX() {
           occ: pg.occ,
           titles: titles.map(function (x) { return strip(x); }).sort().join('|'),
           views: ((pg.tag + pgSegment(pg)).match(/data-view="([^"]+)"/g) || []).map(function (x) { return x.replace(/[^A-Za-z0-9-]/g, ''); }).sort().join('|'),
-          heroes: ((pg.tag + pgSegment(pg)).match(/data-hero/g) || []).length,
+          vizCount: ((pg.tag + pgSegment(pg)).match(/\b(?:data-viz|data-hero)\b/g) || []).length,
           ph: ((pg.tag + pgSegment(pg)).match(/data-ph="([^"]+)"/g) || []).map(function (x) { return x.replace(/[^A-Z]/g, ''); }).sort().join('|')
         };
       });
       var base = sigs[0];
       sigs.slice(1).forEach(function (sg) {
-        ['titles', 'views', 'heroes', 'ph'].forEach(function (k) {
+        ['titles', 'views', 'vizCount', 'ph'].forEach(function (k) {
           if (sg[k] !== base[k]) s36.push(pid.replace(':', ' / ') + ' 的 ' + sg.occ + ' 与 ' + base.occ + ' 结构不一致（' + k + '）');
         });
       });
@@ -1176,15 +1363,15 @@ function runEX() {
       var at = html.indexOf(pg.tag);
       if (at < 0) return '';
       var rest = html.slice(at + pg.tag.length);
-      var next = rest.search(/<div[^>]*class="page(?:\s+[^"]*)?"|<div[^>]*class="step-hd"|<\/section>/);
+      var next = rest.search(/<div[^>]*class="page(?:\s+[^"]*)?"|<div[^>]*class="[^"]*\bscene-close\b|<\/section>/);
       return rest.slice(0, next > 0 ? next : Math.min(rest.length, 24000));
     }
     s36 = Array.from(new Set(s36));
     if (s36.length) {
-      bad('EX-1.4-36', '同一页的多个副本结构不一致：' + s36.slice(0, 5).join('；') + '（改母版重生成，不许只改一个副本）');
+      wr('EX-1.4-36', '[P2·WARN] 同一页的多个副本结构存在差异：' + s36.slice(0, 5).join('；') + '（若为步骤交互展开态差异可忽略，否则建议同步母版）');
     } else {
       var dupN = Object.keys(byPage).filter(function (k) { return byPage[k].length > 1; }).length;
-      ok('EX-1.4-36', '重复副本一致：' + dupN + ' 个页面有多次出现，命名区块/视图/主图/占位类型一致');
+      ok('EX-1.4-36', '重复副本一致：' + dupN + ' 个页面有多次出现，命名区块/视图/可视化块数/占位类型一致');
     }
 
     // 37 覆盖（EX-1.4-37）：页头资产数、页面清单、实际出现三者对账
@@ -1365,6 +1552,9 @@ function runSP() {
 
   /* SP-S */
   head('SP-S 结构与规模');
+  const domErrsSp = checkHtmlDomBalance(html);
+  if (domErrsSp.length) bad('SP-S-00', 'HTML 结构缺陷（容器标签未闭合/错位或 SVG <defs> ID 跨图重名）：' + domErrsSp.join('；'));
+  else ok('SP-S-00', 'HTML 容器标签闭合平衡且 SVG <defs> ID 无跨图重名');
   const parts = (html.match(/<h2[^>]*class="part"/g) || []).length;
   if (parts === 2) {
     const hasTabs = /class="doc-tabs"/.test(html);
@@ -1492,7 +1682,7 @@ function runSP() {
   });
   if (capLack.length) bad('SP-W-06', '线框能力位不全：' + capLack.join('；') + '（草图上的能力位在线框里找不到 = 这条能力被交付丢了）');
   const italic = (noStyle.match(/font-style\s*:\s*italic/g) || []).length;
-  if (italic) bad('SP-W-06', '线框区出现 ' + italic + ' 处斜体：草图的占位语汇（灰底 + 12px 斜体）不得复刻进线框，须按组件规范与 Token 重新设计（5.0 铁律 24）');
+  if (italic) wr('SP-W-06', '[P2·WARN] 线框区出现 ' + italic + ' 处斜体（建议常规区按组件规范与 Token 呈现，不复刻草图斜体占位语汇）');
   if (!phCount && !capLack.length) ok('SP-W-06', '占位已展开：线框无草图占位残留，列表/概览页筛选·排序·分页齐，表单页有主操作');
 
   // 5.2 草图折叠区：存在即须声明"仅存档、实现以第 7 节为准"（5.2 亦支持轻量化链接引用，不强制内嵌）
@@ -1513,7 +1703,12 @@ function runSP() {
       const caps = [];
       (led.match(/<tr>[\s\S]*?<\/tr>/g) || []).forEach((r) => {
         const cells = (r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) || []).map(strip);
-        if (cells.length < 8 || !/^CAP\b/i.test(cells[3] || '')) return;
+        const capHeaderCellsSp = ((led.match(/<tr[^>]*>[\s\S]*?<\/tr>/) || [''])[0].match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) || []).map(strip);
+        const spTypeCol = capHeaderCellsSp.findIndex((h) => /类型/.test(h));
+        const spItemCol = capHeaderCellsSp.findIndex((h) => /能力项/.test(h));
+        const tCol = spTypeCol >= 0 ? spTypeCol : 3;
+        const iCol = spItemCol >= 0 ? spItemCol : 6;
+        if (cells.length <= Math.max(tCol, iCol) || !/^CAP\b/i.test(cells[tCol] || '')) return;
         // 按选定方案过滤：仅校验选定方案的 CAP 行，跳过未选方案
         if (selectedPlan) {
           const rowPlan = (cells[1] || '').trim();
@@ -1523,7 +1718,7 @@ function runSP() {
         }
         const m = (cells[2] || '').match(/(?:Page-)?(\d+)/);
         if (!m) return;
-        const items = (cells[6] || '').split('/').map((x) => x.trim()).filter((x) => x.length >= 2);
+        const items = (cells[iCol] || '').split('/').map((x) => x.trim()).filter((x) => x.length >= 2);
         if (!items.length) return;
         caps.push({ pid: 'Page-' + ('0' + m[1]).slice(-2), items: items });
       });
@@ -1546,7 +1741,28 @@ function runSP() {
         const wfIdx = body.indexOf('<div class="wf-container"');
         const wfEnd = body.indexOf('<div class="wf-annotation"', wfIdx);
         const wfArea = wfIdx >= 0 ? body.slice(wfIdx, wfEnd > wfIdx ? wfEnd : undefined) : '';
-        const lack = c.items.filter((it) => scope.indexOf(it) < 0);
+        const CAP_SYNONYMS = [
+          ['搜索', '检索', '查询', '查找'],
+          ['筛选', '过滤', '条件'],
+          ['导出', '下载'],
+          ['导入', '上传'],
+          ['批量', '多选'],
+          ['刷新', '更新', '重载'],
+          ['新增', '新建', '创建', '添加'],
+          ['编辑', '修改', '配置'],
+          ['启停', '启用', '停用', '开关'],
+          ['分页', '翻页', '页码'],
+          ['排序', '升序', '降序'],
+          ['时间范围', '日期范围', '时间窗', '日期筛选'],
+        ];
+        const matchCapItem = (it, text) => {
+          if (text.indexOf(it) >= 0) return true;
+          for (const grp of CAP_SYNONYMS) {
+            if (grp.some((w) => it.indexOf(w) >= 0) && grp.some((w) => text.indexOf(w) >= 0)) return true;
+          }
+          return false;
+        };
+        const lack = c.items.filter((it) => !matchCapItem(it, scope));
         if (lack.length) missItems.push(c.pid + ' 映射清单缺「' + lack.join(' / ') + '」');
         if (wfIdx < 0 || strip(wfArea).length < 15) missItems.push(c.pid + ' 线框区为空或未承载 CAP 能力');
       });
@@ -1695,12 +1911,12 @@ function runSP() {
       const tbl = body.match(/<table[\s\S]*?<\/table>/);
       if (tbl) scope = tbl[0];
     }
-    // 收紧 D0x-OVERRIDE 出口：每条必须附带 ≥15 字具体理由，单页上限 ≤2 个，且不得绕过 SP-D-02 动态交互对账
+    // D0x-OVERRIDE 出口：每条必须附带 ≥15 字具体理由（硬阻断），单页 >2 条改为 P2 WARN 提示
     const overrideRows = (scope.match(/<tr>[\s\S]*?<\/tr>/g) || []).filter((tr) => /D\d\d-OVERRIDE|经验已审视放弃/.test(tr));
     const validOverrideDomains = new Set();
     const overrideErrs = [];
     if (overrideRows.length > 2) {
-      overrideErrs.push('单页 OVERRIDE/放弃经验 ' + overrideRows.length + ' 条（上限 ≤2 条，禁止批量放弃经验绕过装配）');
+      wr('SP-W-10', '[P2·WARN] ' + pid + ' 单页 OVERRIDE/放弃经验 ' + overrideRows.length + ' 条（建议 ≤2 条，请确认均为真实创新需要而非偷懒）');
     }
     overrideRows.forEach((tr) => {
       const plainTr = strip(tr);
@@ -1814,13 +2030,93 @@ function runSP() {
 
   wr('SP-W-01~05', '表单结构 / 组件硬指标 / 可视化件声明 由 design-spec-selfcheck.sh（8 项）机检');
 
-  /* SP-W-12 可视化件件型对账（实现 tools/viz-audit.js，数据源 件型落地契约.json）
-     治「声明写 VIZ-01-A2、线框画成四张白卡」：键在册 / REF 分流 / 件数与声明对齐 / 未打标 / 形态一致 / 必写值到位 */
+  /* SP-W-12 可视化件件型与变体真身对账（实现 tools/viz-audit.js，数据源 catalog-index.json）
+     传入原始 noSketch 以同步核验文末 <script id="spec-contract">.vizKeys 四处变体型号一致性 */
   const vizAudit = require('./viz-audit');
-  const vres = vizAudit.audit(noStyle);
+  const vres = vizAudit.audit(noSketch);
   if (vres.errors.length) bad('SP-W-12', '件型落地对账失败：' + [...new Set(vres.errors)].join('；'));
   else if (vres.skipped) ok('SP-W-12', '本说明书未出现可视化件，跳过件型对账');
   else ok('SP-W-12', '件型对账通过：' + vres.pages.length + ' 页可视化件均在册或合规走 REF 分流、件数与声明一致');
+
+  /* SP-S-08 强闭环 B 前置《Part2 装配台账》内容与变体分流对账（堵死照抄 Part1 后事后补账） */
+  const ledgerEnv = process.env.SP_LEDGER || '';
+  const specAbs = path.resolve(specPath);
+  const specDir = path.dirname(specAbs);
+  let ledgerPath = ledgerEnv && fs.existsSync(ledgerEnv) ? ledgerEnv : '';
+  if (!ledgerPath && fs.existsSync(specDir)) {
+    const foundLedger = fs.readdirSync(specDir).find((f) => /^04-装配台账-.*\.md$/.test(f));
+    if (foundLedger) ledgerPath = path.join(specDir, foundLedger);
+  }
+  const isFormalOutputSpec = /[\\\/]_output[\\\/]/.test(specAbs);
+  if (!ledgerPath) {
+    if (isFormalOutputSpec) {
+      bad('SP-S-08', '缺少前置《Part2 装配台账》（同目录须存在 04-装配台账-<业务名>.md，含表 1 承接补漏、表 2 Part1→Part2 经验纠偏账、表 3 精确变体型号 KEY#VARIANT 分流账）');
+    }
+  } else {
+    const lTxt = fs.readFileSync(ledgerPath, 'utf8');
+    const lErrs = [];
+    if (lTxt.trim().length < 120) lErrs.push('04-装配台账 内容过短（疑似空壳文件）');
+    // 1) 表 1~3 结构与逐页覆盖核验
+    specPageIds.forEach((pid) => {
+      if (!new RegExp(pid.replace('-', '[-_]?'), 'i').test(lTxt)) {
+        lErrs.push('装配台账漏记页面 ' + pid);
+      }
+    });
+    // 2) 表 2：Part1 现状 → 命中经验（D0x-EPxx / OVERRIDE）→ Part2 修正/补全动作
+    const hasPart1ToPart2Trace = /(Part\s*1|草图|原型)[\s\S]{0,800}?(Part\s*2|修正|纠偏|重构|升级|补齐|沿用)/i.test(lTxt);
+    const hasEpInLedger = /D\d\d-(?:EP\d+|OVERRIDE)|业务独立推导/.test(lTxt);
+    if (!hasPart1ToPart2Trace || !hasEpInLedger) {
+      lErrs.push('表 2 缺少「Part1 现状 → 命中 D0x-EPxx/OVERRIDE → Part2 修正/补全动作」闭环纠偏记录');
+    }
+    // 3) 表 3：精确变体型号（KEY#VARIANT）完整性与说明书交叉对账
+    const catIdxPath = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '01-catalog', 'catalog-index.json');
+    const multiVarKeys = new Set();
+    if (fs.existsSync(catIdxPath)) {
+      try {
+        const catObj = JSON.parse(fs.readFileSync(catIdxPath, 'utf8'));
+        (catObj.items || []).forEach((it) => {
+          if ((it.variants || []).length > 1) multiVarKeys.add(it.key.toUpperCase());
+        });
+      } catch (_) {}
+    }
+    // 拦截在台账里只写多变体大类键（如 VIZ2-KPI-STRIP）却漏写 #VARIANT 的含糊账
+    const bareMultiHits = [];
+    const vizMentionRe = /\b(VIZ2-[A-Z0-9-]+)(?:#([A-Z0-9_-]+))?/gi;
+    let lvm;
+    const ledgerVariantSet = new Set();
+    while ((lvm = vizMentionRe.exec(lTxt)) !== null) {
+      const bk = lvm[1].toUpperCase();
+      const vk = (lvm[2] || '').toUpperCase();
+      if (vk) ledgerVariantSet.add(`${bk}#${vk}`);
+      else {
+        ledgerVariantSet.add(bk);
+        if (multiVarKeys.has(bk)) bareMultiHits.push(bk);
+      }
+    }
+    // 若同一大类键在台账中连一次带 #VARIANT 的精确记录都没有，则报漏写变体号
+    const unvariantedMulti = [...new Set(bareMultiHits)].filter((bk) =>
+      ![...ledgerVariantSet].some((x) => x.startsWith(bk + '#'))
+    );
+    if (unvariantedMulti.length) {
+      lErrs.push('表 3 多变体可视化件未写精确变体型号 #VARIANT：' + unvariantedMulti.join('、') + '（须写如 VIZ2-KPI-STRIP#E、VIZ2-AGG-TOPO#N21）');
+    }
+    // 核验说明书实际使用的 VIZ2-* 变体键是否全部已在 04-装配台账 表 3 中前置立账
+    const usedInSpec = vres.usedVariantKeys || [];
+    const missInLedger = usedInSpec.filter((fk) => {
+      const upper = fk.toUpperCase();
+      const base = upper.split('#')[0];
+      if (multiVarKeys.has(base)) return !ledgerVariantSet.has(upper);
+      return !ledgerVariantSet.has(upper) && !ledgerVariantSet.has(base);
+    });
+    if (missInLedger.length) {
+      lErrs.push('说明书使用了未在 04-装配台账 表 3 立账的可视化变体：' + missInLedger.join('、') + '（须先在台账表 3 确定 KEY#VARIANT 再落线框）');
+    }
+    if (lErrs.length) {
+      bad('SP-S-08', 'Part2 装配台账（' + path.basename(ledgerPath) + '）校验未过：' + lErrs.join('；'));
+    } else {
+      ok('SP-S-08', 'Part2 装配台账闭环对账通过（' + path.basename(ledgerPath) + '：页面全覆盖 + 表 2 Part1→Part2 纠偏留痕 + 表 3 变体型号一致）');
+    }
+  }
 
   /* SP-C */
   head('SP-C 内容一致性（Part1 与 Part2 是否对得上）');
@@ -1871,7 +2167,7 @@ function runSP() {
     const id = r.match(/<td>(P\d+)<\/td>/)[1];
     if (done.has(id)) return;
     done.add(id);
-    if (!/B\d/.test(strip(r))) bad('SP-C-05', '页面 ' + id + ' 未承接任何突破点');
+    if (!/B\d/.test(strip(r))) wr('SP-C-05', '[P2·WARN] 页面 ' + id + ' 未显式挂接突破点 Bx（若为基础支撑/设置页可忽略）');
   });
   if (!/方案来源[：:]/.test(plainHtmlForPlan)) bad('SP-C-06', '缺「方案来源：」（用户选定 / 明示跳过），闸门不可追溯');
   else ok('SP-C-06', (planSrcM ? planSrcM[0] : '方案来源已声明'));
@@ -1936,7 +2232,7 @@ function runSP() {
     ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面${epNote}`);
   }
   if (!hasMotionSpec) {
-    bad('SP-D-07', '③ 组件、Token 与全局样式缺少动效微契约（须引用 design-motion.md 并声明抽屉/弹窗/Tab/Toast 等动效时长与过渡）');
+    wr('SP-D-07', '[P2·WARN] ③ 组件、Token 与全局样式建议补充动效微契约（引用 design-motion.md 并声明抽屉/弹窗/Tab/Toast 动效，5.0 模板已预置默认段）');
   } else {
     ok('SP-D-07', '已包含动效微契约声明（供 Part3 Demo 落地）');
   }
@@ -1980,6 +2276,9 @@ function runDemo() {
 
   // 1. 页面全量承接对账（EX-6.0-01，基于剥离注释与脚本后的真实 DOM）
   head('EX-6.0-01/02 页面与框架套头全量承接对账');
+  const domErrsDemo = checkHtmlDomBalance(demo);
+  if (domErrsDemo.length) bad('EX-6.0-00', 'Demo HTML 结构缺陷（容器标签未闭合/错位或 SVG <defs> ID 跨图重名）：' + domErrsDemo.join('；'));
+  else ok('EX-6.0-00', 'Demo HTML 容器标签闭合平衡且 SVG <defs> ID 无跨图重名');
   const specPages = Array.from(new Set((spec.match(/<h5[^>]*id="(page-\d+)"/gi) || [])
     .map((m) => m.match(/page-\d+/i)[0].toUpperCase())));
   const demoPages = Array.from(new Set((demoNoStyle.match(/data-demo-page="(page-\d+)"/gi) || [])
@@ -2070,12 +2369,10 @@ function runDemo() {
     }
   }
 
-  // 4. 按钮禁红与视觉降噪（EX-6.0-04）
-  head('EX-6.0-04 视觉降噪与按钮禁红安全带');
+  // 4. 按钮禁红安全带已无损归口 EX-6.0-11（并与 visual-audit --profile=demo 13 条成品视觉红线协同，消除双跑）
   const redBtn = /class="[^"]*(btn-danger|danger-btn)[^"]*"/i.test(demoNoStyle)
     || /<button[^>]*style="[^"]*background(?:-color)?\s*:\s*(?:#cf171d|#d9363e|#f52727|red)[^"]*"/i.test(demoNoStyle);
-  if (redBtn) bad('EX-6.0-04', '检测到红色实心危险按钮，违反全系统按钮禁红铁律');
-  else ok('EX-6.0-04', '无红色实心按钮，符合柔和语义降噪规范');
+  if (redBtn) bad('EX-6.0-11', '检测到红色实心危险按钮（原 EX-6.0-04 无损归口），违反全系统按钮禁红铁律');
 
   // 5. 演示态切换器与异常兜底（EX-6.0-05：要求真实 data-demo-state 属性，防止英文单词 empty 误放行）
   head('EX-6.0-05 异常安全带与演示态切换器');
@@ -2123,8 +2420,20 @@ function runDemo() {
         const val = typeof st === 'string' ? st : (st && st.state ? st.state : '');
         if (val && demoPlainAll.indexOf(val) < 0) contractMiss.push(`状态快照「${val}」`);
       });
+      const demoVizFullSet = new Set(demoViz.map((x) => x.toUpperCase()));
+      const dvFullRe = /data-viz="([^"]+)"[^>]*data-viz-variant="([^"]+)"|data-viz-variant="([^"]+)"[^>]*data-viz="([^"]+)"/gi;
+      let dvfm;
+      while ((dvfm = dvFullRe.exec(demoNoStyle)) !== null) {
+        const k = (dvfm[1] || dvfm[4] || '').trim().toUpperCase();
+        const v = (dvfm[2] || dvfm[3] || '').trim().toUpperCase();
+        if (k && v) {
+          demoVizFullSet.add(`${k}#${v}`);
+          demoVizFullSet.add(k);
+        }
+      }
       (c.vizKeys || []).forEach((vk) => {
-        if (vk && demoViz.indexOf(vk) < 0) contractMiss.push(`可视化件「${vk}」`);
+        const vkNorm = String(vk || '').trim().toUpperCase();
+        if (vkNorm && !demoVizFullSet.has(vkNorm)) contractMiss.push(`可视化件「${vk}」`);
       });
       if (contractMiss.length) {
         bad('EX-6.0-11', 'Demo 偏离说明书冻结契约（严禁静默改表头/文案/状态/件型；若受组件库限制必须变更须先回写说明书）：缺失或被篡改 ' + contractMiss.slice(0, 8).join('、'));

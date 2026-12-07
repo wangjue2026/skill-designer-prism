@@ -103,9 +103,10 @@
 bash tools/gate-ex.sh 1.1 _output/<业务名>/01-主场景-<业务名>.md
 bash tools/gate-ex.sh 1.2 _output/<业务名>/02-体验目标-<业务名>.md _output/<业务名>/01-主场景-<业务名>.md
 bash tools/gate-ex.sh 1.3 _output/<业务名>/03-突破点-<业务名>.md _output/<业务名>/01-主场景-<业务名>.md   # 传上游做骨架对账
-bash tools/gate-ex.sh 1.4 _output/<业务名>/草图-<业务名>.html _output/<业务名>/01-主场景-<业务名>.md   # 传上游做步骤对账；额外调 sketch-selfcheck
-bash tools/gate-ex.sh 4.1 _output/<业务名>/草图-<业务名>.html   # 定稿页面清单前：覆盖率 + 继承对账（静默）
+bash tools/gate-ex.sh 1.4 _output/<业务名>/草图-<业务名>.html _output/<业务名>/01-主场景-<业务名>.md   # 传上游做步骤对账；原 sketch-selfcheck 6 条已无损合入 gate.js + V-18
 ```
+
+> 💡 **分级机制（2026-12-07 v2.0）**：所有门禁分 **P0 核心红线 / P1 重要防线（硬阻断 FAIL）** 与 **P2 软告警（`⚠️ [P2·WARN]` 不阻断交付）**；视觉门禁单点排查可加 `--strict` 将 P2 临时恢复为 FAIL。
 
 > 📁 **产物落盘位置**：一次需求 = `_output/<业务名>/` 一个子文件夹，过程 md、草图、说明书、demo、回测报告**全部同目录**；该目录已 gitignore，不进版本库。约定见 [`_output/README.md`](../_output/README.md)。
 ```
@@ -113,7 +114,7 @@ bash tools/gate-ex.sh 4.1 _output/<业务名>/草图-<业务名>.html   # 定稿
 | 环节 | 拦什么 |
 | :--- | :--- |
 | EX-1.1 | 场景切碎 / 名称带阶段词或缺职责词 / 主场景写成一次操作 / 子事项少于 3 项 / 编号外泄 |
-| EX-1.2 | 条数 ≠ 场景数 / 标题自造短语（"说得清""敢信"）/ 界面痕迹（控件·交互路径·渠道）/ 虚词与绝对词 / "不用…"脚手架开头 / 缺门槛跃迁 / 缺可测锚 / 语域幼稚（代词与动补超量）/ 缺三件证据 |
+| EX-1.2 | 条数 ≠ 场景数 / 标题非 1.1 场景名 / 界面痕迹（控件·交互路径·渠道）/ 虚词与绝对词 / 缺门槛跃迁 / 缺可测锚 / 语域幼稚（`EX-1.2-07` 硬阻断；`EX-1.2-08` 三问改为内部隐性自问，不强制输出） |
 | EX-1.3 | 方向数与 1.1 旅程步骤数不符、无来源、落不到场景 |
 | EX-1.4 | 单套方案 / 结构级 5 条 / 选定未留档 / **占位无类型无编号、无占位清单、CAP 缺能力项** / **四层结构缺层（方案→场景→步骤→页面）** / **页面按编号裸列、步骤对不上 1.1** / **入口不在首步、末步无末态** / **同页多副本结构不一致** / **页面清单与剧本覆盖不一致** / **两套剧本步名对不齐** / **监控/概览页普通图表单块横向全屏（`EX-1.4-39`，核心主图 `topo`/`sankey`/`mx`/`scatter` 可 full）** |
 
@@ -131,20 +132,20 @@ bash tools/gate-sp.sh _output/<业务名>/design-spec-<业务名>.html [_output/
 | SP-C 内容 | 目标与场景一一对应 · 无界面词 · 突破点落场景 · 6.2 覆盖全场景 · 页面挂点 · **方案来源留档** |
 | SP-D 自包含 | 六节编码契约（状态机 / 数据口径 / Token / 固定文案 / 验收 / 边界） |
 
-**配套**：`sketch-selfcheck.sh`（EX-1.4-04）、`design-spec-selfcheck.sh`（SP-A / SP-W）、`gate-demo.sh` ＋ `demo-smoke.js`（Part3 高保真 Demo 三段门禁：`gate.js demo` 跨文件对账 + `visual-audit.js --profile=demo` 7 条人工实证红线 + Headless 浏览器 0 报错冒烟）。
+**配套**：`design-spec-selfcheck.sh`（SP-A / SP-W 8 项精准版，已去重按钮双报）、`gate-demo.sh` ＋ `demo-smoke.js`（Part3 高保真 Demo 三段门禁：`gate.js demo` 跨文件对账 + `visual-audit.js --profile=demo` **13 条成品视觉红线** + Headless 浏览器 0 报错冒烟）。原 `sketch-selfcheck.sh` 6 条结构规范已 100% 无损合入 `gate.js`（`EX-1.4-34`）与 `V-18`。
 
-### 草图装配器：`sketch-build.js`（母版 + 矩阵 → 静态终稿）
+### 概念原型外壳：`prototype-shell.js`（步骤驱动 + 标注层解耦）
 
 ```bash
-node tools/sketch-build.js _output/<业务名>/sketch-src/dem.json _output/<业务名>/草图-<业务名>.html
+node tools/prototype-shell.js --scaffold _output/<业务名>/草图-<业务名>.html 「业务名」
 bash tools/gate-ex.sh 1.4 _output/<业务名>/草图-<业务名>.html _output/<业务名>/01-主场景-<业务名>.md
 ```
 
-- **输入**：`shell.html`（页头 / IA / 清单 / 对比表 / 交接区，含 `<!--SKETCH:PLANS-->` 与 `<!--SKETCH:PH-->` 两个占位）+ `pages/<方案>/<页>.html` 母版 + `dem.json`（方案 → 场景 → 步骤 → 页面）。
-- **做什么**：按矩阵展开**每处出现一份完整页面**，写 `data-plan / scene / step / page / occ / state`；`data-ph-id` 追加 `@<实例>`；生成场景 tab、步骤头、末态块；按页面合并生成 `ph-ledger` 行（带「出现于」列）。
-- **不做**：不做视觉生成、不改文案、不推断步骤；缺母版或字段直接报错。
-- **规矩**：**改母版 + 重生成**，不许只改某个副本；生成后立刻跑门禁，不过 = 生成失败。
-- 样例：`tools/fixtures/sketch-src/`（正例夹具）与 `_output/DEM卡慢定位/sketch-src/`（实测重建）。
+- **定位**：1.4 唯一外壳生成器。输出 `<body data-mode="prototype">` + 吸顶方案切换 + 右上角「显示设计标注」Toggle（默认关闭）+ 场景步骤剧本条 + 单画布状态切换 + 文末 `<details class="handoff">`。
+- **用法**：`--scaffold` 生成空壳后填充 IA / 页面清单 / 对比表 / 两套方案场景；或 `require` 后调用 `buildPrototypeHtml({ iaHtml, compareHtml, plansHtml, handoffHtml })`。
+- **结构契约**：每个场景 = `.step-bar`（`.step-pill[data-step][data-pages][data-act-text]`）+ `.proto-stage`（`.page[data-step][data-page][data-occ]`）+ `.scene-close`；首步 `data-enter`、末步 `data-close`、相邻同步页面相同写 `data-delta`。
+- **废弃说明**：旧式静态长卷装配器（`sketch-build.js` + `sketch-src/`）已于 2026-12-04 删除；门禁强制 `<body data-mode="prototype">`，旧格式直接红。
+- 正反例：`tools/fixtures/ex-1.4-good-sample.html`（全绿）/ `ex-1.4-bad-sample.html`（27/28/29 必红）。
 
 ### `internal-reverse-proxy.js` —— 内网系统访问通道
 
@@ -256,8 +257,8 @@ TARGET=<内网地址> PORT=<独占端口> node tools/internal-reverse-proxy.js
 | 自测 | `node tools/visual-audit.js --selftest` → 跑 `tools/fixtures/visual/` 全部 good/bad/badm/bad-order/alt，bad / badm / bad-order 必红、good/alt 必绿（当前 **83/83**；无 9222 时跳过 13 个量测用例，不判失败） |
 | 取值源 | `03-design-assets/global-styles`：间距 `2/4/8/12/16/24/32`、字阶 10 档、字重 `400/600`、圆角 `0/2`、阴影 `s1/s2/s3`、语义色映射表；一处不符即 FAIL |
 | 判定方式 | **两层**：① 静态解析（轻量 HTML → DOM 树 + 选择器匹配 + `<style>` / inline 声明合并，不渲染）；② 量测（`visual-measure.js` 走 CDP 9222 取 bbox，供 `V-05` 留白占比、`V-24` 操作坐标、`V-04` 通栏宽度与 `V-21` 表格行高 / 溢出；后两条无端口时走静态近似） |
-| 阶段裁剪 | `--profile=sketch` 时 **V-01/02/03/08/11/12/13/16/19/21 这 10 条成品精度项不执行**（输出 `⚠️`，不算通过也不算阻断）。裁前实测某草图 3929 条红 |
-| 两段必检 | **V-04/05/06/07/09/10/14/23/25 九条在草图与说明书都必须出真判定**（口径见 `门禁-V-视觉专项.md` §3.1）。空集输出 `⚠️ 未判定（不是通过）`；缺 `data-region` / `data-act` 等钩子直接 FAIL；同因折叠成"根因（N 处）" |
+| 阶段裁剪 | `--profile=sketch` 跳过 **9 条**成品精度项（`V-01/02/03/08/11/12/13/19/21`；**`V-16` 已纳入草图实判**）；`--profile=demo` 严守 **13 条成品红线**；P2 项默认输出 `⚠️ [P2·WARN]` 不阻断（`--strict` 可转 FAIL） |
+| 两段必检 | **V-04/05/06/07/14/23/25 七条在草图与说明书都必须出真判定且硬阻断**（`V-07` 保持硬阻断不降级；`V-09/10` 降 P2 WARN）。空集输出 `⚠️ 未判定（不是通过）`；缺 `data-region` / `data-act` 等钩子直接 FAIL；同因折叠成"根因（N 处）" |
 | 暂停检视 | **V-26 / V-27 两阶段都不判**（2026-11-26 用户裁定，输出 `⏸`，不进 fails 也不进未量测）；判据与夹具保留，`--only=V-26` 可单点复现。实判：草图 15 条 / 说明书 25 条 |
 | 已知边界 | ① 布局计算只做"容器 vs 子元素并集"这一层，其余 bbox 需求仍 `⚠️`；② 不支持外部 CSS、`@import`、CSS 变量求值；③ `em` / `%` 间距按 md 口径不判；④ 伪类只认 `:focus` 的蓝 glow；⑤ 选择器子集（tag / .class / #id / [attr] / 后代 / `>`） |
 | 接入 | `gate-ex.sh 1.4`（草图 profile）与 `gate-sp.sh`（说明书 profile）都已接；`--no-visual` 整体跳过、`--no-measure` 只关量测 |

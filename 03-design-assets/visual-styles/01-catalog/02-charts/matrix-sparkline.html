@@ -110,7 +110,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 
     <div class="grid-2">
       <!-- 1. 7×24h 热力矩阵 -->
-      <div class="card">
+      <div class="card" data-viz-variant="HEATMAP">
         <div class="card-hd">
           <div class="card-title">敏感外发时段热力矩阵 <span class="card-sub">7 天 × 12 双小时槽</span></div>
           <div class="hm-legend" id="hm-legend">
@@ -131,7 +131,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       </div>
 
       <!-- 2. 行内微图 Sparkline 表格 -->
-      <div class="card">
+      <div class="card" data-viz-variant="SPARKLINE">
         <div class="card-hd">
           <div class="card-title">表格行内微图 Sparkline <span class="card-sub">零轴线 · 面积 / 细柱 / 占比</span></div>
           <span style="font-size:11px;color:var(--text-weak);">悬浮微图查看极值</span>

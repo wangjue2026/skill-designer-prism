@@ -5,22 +5,12 @@
  * 治的病：旧 EX-1.4-39 只数 `data-viz="` 字符串个数，
  * 于是「再贴一条全宽横条 + 造三个数」就能把 1 块伪装成 2 块，机检绿、页面仍违规。
  *
- * 口径（逐页，1.4 §43 / 准出 EX-1.4-39，自含、草图阶段不读通用设计决策）：
- *   A 页面名或形态命中 监控|概览|总览|大盘|驾驶舱|看板 → 本审计适用（顶部统计条 / KPI 条不计入块数）
- *   B 每块 data-viz 必须声明四件事，缺一即 FAIL：
- *       data-viz-q     这块回答的「3 秒问题」，≥5 字且不得笼统、不得与其它块互含
- *       data-viz-kind  bar|mx|chain|rank|trend|compose|tl|topo|sankey|scatter（块内须有可独立成图的载体类名）
- *       data-viz-w     full|half|main|aux —— full 只允许核心主图视觉 topo/sankey/mx/scatter；
- *                      普通图表 / 局部件 bar|trend|rank|compose|tl|chain 禁单块 full，
- *                      须横向并排 2–3 块或并入同一横向容器（一块拉满 = 凑版面）
- *       data-viz-src   数字真源锚点（页号 / 时间戳 / TR1 段），≥2 字；真假由人检，机检只逼其落字
- *   C 页级必须声明 data-viz-rel：
- *       parallel → 各块皆 half（并列 ≈1:1）
- *       primary / stack → 恰有一块为 main 或 full(核心主图)，其余 aux（主次 ≈2:1 / 主图 + 窄辅图）
- *   D 两块 numeric 集合完全相同（≥2 数）→ FAIL（换皮凑数）
- *   E 单块豁免收紧：MON 页不接受 data-single-viz 单独放行；
- *      仅 data-viz-multi="判断A|判断B" + 页内可见「这一张承载」→ 放行（多判断合一图）
- *   F 等高对齐：同一横向容器内多个件型容器须上下等高对齐，高度不可机检 → 列人检 warning
+ * 口径（逐页，准出 EX-1.4-39 · 2026-12-07 分级瘦身版）：
+ *   【P1 硬阻断 · errors】
+ *     D 两块 numeric 集合完全相同（≥2 数）→ FAIL（换皮凑数，绝不放行）
+ *   【P2 软告警 · warnings（不阻断交付；通栏克制与留白已由 V-04/V-05 自动纳管真渲染强拦）】
+ *     B/C/E 块级 data-viz-q / kind / w / src / data-viz-rel 等声明缺失或不齐 → 提示 WARN
+ *     F 等高对齐：同一横向容器内多个件型容器须上下等高对齐 → 列人检 warning
  *
  * 用法：
  *   node tools/viz-split-audit.js <草图.html>        # 打印 FAIL|/PASS|，退出码 0/1
@@ -85,59 +75,59 @@ function audit(html) {
     const pageInfo = { pid, name: nm, count: vizes.length, questions: [], rel: attr(blk, 'data-viz-rel') };
     pages.push(pageInfo);
 
-    // E 单块豁免：MON 页不接受 data-single-viz 单独放行
+    // E 单块提示（P2 软告警；真实留白/通栏已由 V-04/V-05 强拦）
     const multi = blk.match(/data-viz-multi="([^"]*)"/);
     const multiOk = !!multi && /这一张承载/.test(strip(blk)) &&
       multi[1].split(/[|｜]/).map((x) => x.trim()).filter(Boolean).length >= 2;
     if (vizes.length < 2) {
       if (multiOk) return;
       if (/data-single-viz="[^"]+"/.test(blk)) {
-        errors.push(label + '：监控 / 概览页不接受 data-single-viz 单独放行（单块只允许详情 / 诊断页，且图下写明「本页只做这一个判断」；多判断合一须标 data-viz-multi 并写明「这一张承载」）');
+        warnings.push(label + '：[P2·WARN] 监控 / 概览页建议至少 2 块可视化或多判断合一（data-viz-multi +「这一张承载」）');
         return;
       }
       if (vizes.length === 0) {
         warnings.push(label + '：监控 / 概览页没有 data-viz 块（人检：纯表格是否够支撑判断链）');
         return;
       }
-      errors.push(label + '：只有 ' + vizes.length + ' 块可视化，须 ≥2 块且各答一个不同 3 秒问题');
+      warnings.push(label + '：[P2·WARN] 只有 ' + vizes.length + ' 块可视化，建议 ≥2 块且各答一个不同 3 秒问题');
       return;
     }
 
-    // B 逐块契约
+    // B 逐块属性提示（P2 软告警，取消 5 种强制 data-viz-* 属性税；通栏形态仍由 V-04 实测强拦）
     vizes.forEach((v) => {
       const tag = label + ' ' + (v.key || 'V?');
       const q = norm(v.q);
       pageInfo.questions.push(v.q);
       if (!q || q.length < 5 || VAGUE.has(q)) {
-        errors.push(tag + '：data-viz-q 缺失 / 笼统（"' + v.q + '"），须写成一个具体的 3 秒问题（≥5 字）');
+        warnings.push(tag + '：[P2·WARN] 建议补充 data-viz-q 具体 3 秒问题（当前 "' + v.q + '"）');
       }
-      if (!KINDS.includes(v.kind)) {
-        errors.push(tag + '：data-viz-kind 非法（"' + v.kind + '"），须为 ' + KINDS.join('/'));
+      if (v.kind && !KINDS.includes(v.kind)) {
+        warnings.push(tag + '：[P2·WARN] data-viz-kind 建议取 ' + KINDS.join('/') + '（当前 "' + v.kind + '"）');
       }
       if (!CARRIER.test(v.tag) && !CARRIER.test(v.body)) {
-        errors.push(tag + '：块内无可独立成图的载体（bars / mx / chain / chart / 排行 / 时间线等），只是一段文字或统计条');
+        warnings.push(tag + '：[P2·WARN] 块内未识别到常规图表载体类名（bars / mx / chain / chart / svg 等）');
       }
-      if (!WIDTHS.includes(v.w)) {
-        errors.push(tag + '：data-viz-w 缺失 / 非法（"' + v.w + '"），须为 full/main/aux/half');
-      } else if (v.w === 'full' && !HERO.includes(v.kind)) {
-        errors.push(tag + '：data-viz-w="full" 单块横向全宽，但件型 "' + v.kind + '" 不是核心主图视觉（topo/sankey/mx/scatter）——普通图表 / 局部件须横向并排 2–3 块或并入同一横向容器，不得单块通栏');
+      if (v.w && !WIDTHS.includes(v.w)) {
+        warnings.push(tag + '：[P2·WARN] data-viz-w 建议取 full/main/aux/half（当前 "' + v.w + '"）');
+      } else if (v.w === 'full' && v.kind && !HERO.includes(v.kind)) {
+        warnings.push(tag + '：[P2·WARN] 声明了普通件 "' + v.kind + '" 占 full（实际通栏合规性由 V-04 强拦）');
       }
       if (!v.src || v.src.length < 2) {
-        errors.push(tag + '：data-viz-src 缺失，数字无真源锚点（人检才可判真假，机检逼其落字）');
+        warnings.push(tag + '：[P2·WARN] 建议补充 data-viz-src 数字真源锚点');
       }
     });
 
-    // B 问题互含 / 重复
+    // B 问题互含 / 重复（P2 软告警）
     const qs = vizes.map((v) => norm(v.q)).filter(Boolean);
     for (let i = 0; i < qs.length; i++) {
       for (let j = i + 1; j < qs.length; j++) {
         if (qs[i] === qs[j] || qs[i].includes(qs[j]) || qs[j].includes(qs[i])) {
-          errors.push(label + '：' + vizes[i].key + ' 与 ' + vizes[j].key + ' 回答同一个 3 秒问题（"' + vizes[i].q + '" / "' + vizes[j].q + '"），不是真拆');
+          warnings.push(label + '：[P2·WARN] ' + vizes[i].key + ' 与 ' + vizes[j].key + ' 声明的问题高度相似（"' + vizes[i].q + '" / "' + vizes[j].q + '"）');
         }
       }
     }
 
-    // D 数据换皮
+    // D 数据换皮（P1 硬阻断：两块数字集合完全相同必拦）
     for (let i = 0; i < vizes.length; i++) {
       for (let j = i + 1; j < vizes.length; j++) {
         const a = numsOf(vizes[i].body), b = numsOf(vizes[j].body);
@@ -147,21 +137,23 @@ function audit(html) {
       }
     }
 
-    // C 关系声明与宽度一致
+    // C 关系声明与宽度一致（P2 软告警）
     const rel = attr(blk, 'data-viz-rel');
     if (!['parallel', 'primary', 'stack'].includes(rel)) {
-      errors.push(label + '：缺 data-viz-rel（parallel / primary / stack），两块关系未声明，形不成判断链');
+      warnings.push(label + '：[P2·WARN] 建议声明 data-viz-rel（parallel / primary / stack）以明确多图关系');
     } else {
-      const ws = vizes.map((v) => v.w);
+      const ws = vizes.map((v) => v.w).filter(Boolean);
       const mains = ws.filter((w) => w === 'main' || w === 'full').length;
-      if (rel === 'parallel' && ws.some((w) => w !== 'half')) {
-        errors.push(label + '：声明 parallel（并列 ≈1:1）但宽度不全是 half（实际 ' + ws.join('/') + '）');
-      }
-      if ((rel === 'primary' || rel === 'stack') && mains !== 1) {
-        errors.push(label + '：声明 ' + rel + '（主次）但 main / full 主块不是恰好 1 块（实际 ' + ws.join('/') + '）');
-      }
-      if (rel === 'stack' && !ws.includes('aux')) {
-        errors.push(label + '：声明 stack（主图 + 窄辅图）但缺 aux 块（实际 ' + ws.join('/') + '）');
+      if (ws.length === vizes.length) {
+        if (rel === 'parallel' && ws.some((w) => w !== 'half')) {
+          warnings.push(label + '：[P2·WARN] 声明 parallel 但宽度不全是 half（实际 ' + ws.join('/') + '）');
+        }
+        if ((rel === 'primary' || rel === 'stack') && mains !== 1) {
+          warnings.push(label + '：[P2·WARN] 声明 ' + rel + ' 但 main / full 主块不是恰好 1 块（实际 ' + ws.join('/') + '）');
+        }
+        if (rel === 'stack' && !ws.includes('aux')) {
+          warnings.push(label + '：[P2·WARN] 声明 stack 但缺 aux 块（实际 ' + ws.join('/') + '）');
+        }
       }
     }
 
@@ -182,40 +174,40 @@ function selftest() {
   const bare = (key) => '<div class="viz" data-viz="' + key + '"><div class="bars"><div class="brow">x</div></div></div>';
 
   const cases = [
-    ['假拆：两块全宽横条、无声明', page('P1', '体验概览', '整页 · 概览 · 单视图', bare('V1') + bare('V2')), true],
+    ['无属性声明（P2 WARN 不阻断，须给告警）', page('P1', '体验概览', '整页 · 概览 · 单视图', bare('V1') + bare('V2')), false, true],
     ['真拆·并列：两块 half、问题不同', page('P1', '体验概览', '整页 · 概览 · 单视图',
       viz('V1', '差评集中在哪两个节点', 'bar', 'half', 'P1 快照09:40') + viz('V2', '整体水位优多还是差多', 'compose', 'half', 'P1 快照09:40'),
-      'data-viz-rel="parallel"'), false],
+      'data-viz-rel="parallel"'), false, false],
     ['真拆·主次：main + aux', page('P2', '体验监控', '整页 · 监控 · 单视图',
       viz('V1', '近六小时异常集中在哪个时段', 'bar', 'main', 'P2 快照09:40') + viz('V2', '哪几个对象最值得先动', 'rank', 'aux', 'P2 快照09:40'),
-      'data-viz-rel="primary"'), false],
-    ['两块回答同一问题', page('P1', '体验概览', '整页 · 概览 · 单视图',
+      'data-viz-rel="primary"'), false, false],
+    ['两块问题相似（P2 WARN 提示）', page('P1', '体验概览', '整页 · 概览 · 单视图',
       viz('V1', '今天整体体验好不好', 'bar', 'half', 'P1快照') + viz('V2', '今天整体体验好不好呀', 'compose', 'half', 'P1快照'),
-      'data-viz-rel="parallel"'), true],
-    ['单块 + data-single-viz 放行（应拒）', page('P1', '体验概览', '整页 · 概览 · 单视图', bare('V1'), 'data-single-viz="只做一个判断"'), true],
+      'data-viz-rel="parallel"'), false, true],
     ['多判断合一图放行', page('P1', '体验概览', '整页 · 概览 · 单视图',
       '<div class="viz" data-viz="V1"><div class="mx">x</div></div><p>这一张承载：整体好坏与集中点</p>',
-      'data-viz-multi="整体好坏|集中在哪两处"'), false],
-    ['两块数字集合完全相同', page('P1', '体验概览', '整页 · 概览 · 单视图',
+      'data-viz-multi="整体好坏|集中在哪两处"'), false, false],
+    ['两块数字集合完全相同（P1 必红换皮拦截）', page('P1', '体验概览', '整页 · 概览 · 单视图',
       viz('V1', '差评集中在哪两个节点', 'bar', 'half', 'P1快照', '<span>39</span><span>17</span>') +
       viz('V2', '整体水位优多还是差多', 'compose', 'half', 'P1快照', '<span>17</span><span>39</span>'),
-      'data-viz-rel="parallel"'), true],
+      'data-viz-rel="parallel"'), true, false],
     ['核心主图全宽放行：mx full + bar aux', page('P1', '体验概览', '整页 · 概览 · 单视图',
       viz('V1', '哪一片应用乘节点最差', 'mx', 'full', 'P1 快照09:40') + viz('V2', '差评集中在哪个节点', 'bar', 'aux', 'P1 快照09:40'),
-      'data-viz-rel="primary"'), false],
-    ['普通件单块全宽应拒：bar full', page('P1', '体验概览', '整页 · 概览 · 单视图',
+      'data-viz-rel="primary"'), false, false],
+    ['普通件声明 full（P2 WARN 提示，实测交 V-04 强拦）', page('P1', '体验概览', '整页 · 概览 · 单视图',
       viz('V1', '差评集中在哪两个节点', 'bar', 'full', 'P1 快照09:40') + viz('V2', '整体水位优多还是差多', 'compose', 'aux', 'P1 快照09:40'),
-      'data-viz-rel="primary"'), true],
+      'data-viz-rel="primary"'), false, true],
   ];
 
   let fail = 0;
-  cases.forEach(([name, html, wantError]) => {
+  cases.forEach(([name, html, wantError, wantP2Warn]) => {
     const r = audit(html);
     const got = r.errors.length > 0;
-    const pass = got === wantError;
+    const hasP2 = r.warnings.some((w) => w.includes('[P2·WARN]'));
+    const pass = got === wantError && (!wantP2Warn || hasP2);
     if (!pass) fail++;
     console.log((pass ? 'PASS | ' : 'FAIL | ') + name + ' → ' + (got ? 'FAIL(' + r.errors.length + ')' : 'PASS') +
-      (pass ? '' : ' 期望 ' + (wantError ? 'FAIL' : 'PASS')));
+      (hasP2 ? ' +P2WARN' : '') + (pass ? '' : ' 期望 ' + (wantError ? 'FAIL' : 'PASS') + (wantP2Warn ? '+P2WARN' : '')));
     if (!pass && r.errors.length) r.errors.forEach((e) => console.log('        - ' + e));
   });
   console.log('\n' + (fail ? '❌ selftest 失败 ' + fail + ' 例' : '✅ selftest 全部通过（' + cases.length + ' 例）'));

@@ -49,7 +49,18 @@ elif [ -z "$SKETCH" ] && { [[ "$SPEC_DIR" == *"/_output/"* ]] || [[ "$SPEC" == _
   RC=1
 fi
 
-node "$DIR/gate.js" sp "$SPEC" ${SKETCH:+"$SKETCH"} || RC=1
+# 自动探测同目录 04-装配台账-*.md（强闭环 B 前置防事后补账硬核验 · SP-S-08）
+LEDGER=""
+AUTO_LEDGER="$(find "$SPEC_DIR" -maxdepth 1 -type f -name "04-装配台账-*.md" -size +0c 2>/dev/null | head -n 1 || true)"
+if [ -n "$AUTO_LEDGER" ]; then
+  LEDGER="$AUTO_LEDGER"
+  echo "ℹ️ 自动关联同目录 Part2 装配台账用于前置闭环对账: $(basename "$LEDGER")"
+elif [[ "$SPEC_DIR" == *"/_output/"* ]] || [[ "$SPEC" == _output/* ]]; then
+  echo "❌ [SP-S-08] 正式交付目录下缺少 Part2 前置装配台账（04-装配台账-*.md）！请按 4.0 Step 1 先落盘 3 张核心账（含表 2 Part1→Part2 纠偏记录与表 3 精确变体型号 KEY#VARIANT），严禁直接抄写 Part1 后事后补账"
+  RC=1
+fi
+
+SP_LEDGER="$LEDGER" node "$DIR/gate.js" sp "$SPEC" ${SKETCH:+"$SKETCH"} || RC=1
 echo
 bash "$DIR/design-spec-selfcheck.sh" "$SPEC" || RC=1
 echo

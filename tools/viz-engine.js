@@ -15,6 +15,12 @@
  */
 'use strict';
 
+let _svgUid = 0;
+function nextSvgUid(spec, prefix) {
+  if (spec && spec.idPrefix) return esc(spec.idPrefix);
+  return prefix + (++_svgUid);
+}
+
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -39,16 +45,20 @@ function renderLayeredTopoSVG(spec) {
   const nodeH = 54;
   const pos = {};
   const parts = [];
+  const uid = nextSvgUid(spec, 'lt');
+  const shId = `viz-sh-${uid}`;
+  const arrNId = `arr-n-${uid}`;
+  const arrRId = `arr-r-${uid}`;
 
-  // defs: 阴影滤镜 + 箭头
+  // defs: 阴影滤镜 + 箭头（加唯一后缀，防多步骤/多 Tab 切换前图 display:none 时 url(#id) 失效）
   parts.push(`<defs>
-    <filter id="viz-sh" x="-10%" y="-10%" width="120%" height="130%">
+    <filter id="${shId}" x="-10%" y="-10%" width="120%" height="130%">
       <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.07"/>
     </filter>
-    <marker id="arr-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+    <marker id="${arrNId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#94A3B8"/>
     </marker>
-    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+    <marker id="${arrRId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#CF171D"/>
     </marker>
   </defs>`);
@@ -79,7 +89,7 @@ function renderLayeredTopoSVG(spec) {
     const stroke = e.risk ? '#CF171D' : '#94A3B8';
     const sw = e.weight || (e.risk ? 2.4 : 1.5);
     const dash = e.dashed ? ' stroke-dasharray="5 4"' : '';
-    const marker = e.risk ? 'url(#arr-r)' : 'url(#arr-n)';
+    const marker = e.risk ? `url(#${arrRId})` : `url(#${arrNId})`;
     parts.push(`<path d="M ${x1.toFixed(1)},${y1.toFixed(1)} C ${(x1 + dx).toFixed(1)},${y1.toFixed(1)} ${(x2 - dx).toFixed(1)},${y2.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${sw}"${dash} marker-end="${marker}"/>`);
     if (e.label) {
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 6;
@@ -98,7 +108,7 @@ function renderLayeredTopoSVG(spec) {
       const fill = nd.risk ? '#FFFDFD' : '#FFFFFF';
       const goAttr = nd.go ? ` data-go="${esc(nd.go)}" data-act="node-${esc(nd.id)}"` : '';
       parts.push(`<g class="svg-node"${goAttr} data-node="${esc(nd.id)}">`);
-      parts.push(`  <rect x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" width="${p.w}" height="${p.h}" rx="6" fill="${fill}" stroke="${border}" stroke-width="${nd.risk ? 1.25 : 1}" filter="url(#viz-sh)"/>`);
+      parts.push(`  <rect x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" width="${p.w}" height="${p.h}" rx="6" fill="${fill}" stroke="${border}" stroke-width="${nd.risk ? 1.25 : 1}" filter="url(#${shId})"/>`);
       parts.push(`  <text x="${(p.x + 14).toFixed(1)}" y="${(p.y + 23).toFixed(1)}" font-size="12" font-weight="600" fill="#1E293B">${esc(nd.label)}</text>`);
       if (nd.sub) {
         parts.push(`  <text x="${(p.x + 14).toFixed(1)}" y="${(p.y + 41).toFixed(1)}" font-size="12" fill="#64748B">${esc(nd.sub)}</text>`);
@@ -249,10 +259,14 @@ function renderAggTopoSVG(spec) {
     curX += cw + gapX;
   });
 
+  const uid = nextSvgUid(spec, 'at');
+  const okId = `agg-arr-ok-${uid}`;
+  const warnId = `agg-arr-warn-${uid}`;
+  const errId = `agg-arr-err-${uid}`;
   const defs = `<defs>
-    <marker id="agg-arr-ok" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#12A679" fill-opacity="0.45"/></marker>
-    <marker id="agg-arr-warn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#FA721B"/></marker>
-    <marker id="agg-arr-err" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#D9363E"/></marker>
+    <marker id="${okId}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#12A679" fill-opacity="0.45"/></marker>
+    <marker id="${warnId}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#FA721B"/></marker>
+    <marker id="${errId}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#D9363E"/></marker>
   </defs>`;
 
   const colTitles = colMeta.map((c) => c.title
@@ -274,7 +288,7 @@ function renderAggTopoSVG(spec) {
     const sw = st === 'err' ? 2.4 : (st === 'warn' ? 1.8 : 1.2);
     const op = st === 'err' ? 0.96 : (st === 'warn' ? 0.85 : 0.26);
     const dash = st === 'err' ? ' stroke-dasharray="5 3"' : '';
-    const arr = st === 'err' ? 'url(#agg-arr-err)' : (st === 'warn' ? 'url(#agg-arr-warn)' : 'url(#agg-arr-ok)');
+    const arr = st === 'err' ? `url(#${errId})` : (st === 'warn' ? `url(#${warnId})` : `url(#${okId})`);
     return `<g data-link-from="${esc(l.from)}" data-link-to="${esc(l.to)}" data-link-status="${st}">
       <path d="${d}" fill="none" stroke="transparent" stroke-width="14"/>
       <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${op}"${dash} marker-end="${arr}"/>

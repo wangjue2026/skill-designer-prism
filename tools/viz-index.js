@@ -23,14 +23,20 @@ const END = '<!-- VIZ-INDEX:END -->';
 function build() {
   const cat = JSON.parse(fs.readFileSync(CATALOG_INDEX, 'utf-8'));
   const lines = [
-    '| 件型键（v2） | 名称 | 适用场景 | 兼容旧键 | 单件真源（规格卡 / 样板） | 取码命令 |',
-    '| :--- | :--- | :--- | :--- | :--- | :--- |',
+    '| 件型键（v2） | 名称 | 子变体型号与选型速查 | 适用场景 | 兼容旧键 | 单件真源（规格卡 / 样板） | 无损嵌入命令 |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
   ];
   for (const it of cat.items || []) {
     const scenarios = (it.scenarios || []).join(' / ');
     const aliases = (it.legacyAliases || []).length ? '`' + it.legacyAliases.join('`, `') + '`' : '—';
     const src = `\`${it.spec}\` / \`${it.template}\`` + (it.engine ? `<br>引擎 \`${it.engine}\`` : '');
-    lines.push(`| \`${it.key}\` | ${it.name} | ${scenarios} | ${aliases} | ${src} | \`node tools/viz-ref.js ${it.key}\` |`);
+    const vars = (it.variants || []);
+    const varSummary = vars.length
+      ? vars.map((v) => `\`#${v.id}\` ${v.name}`).join('<br>')
+      : '`#DEFAULT`';
+    const defVar = it.defaultVariant || (vars[0] && vars[0].id) || 'DEFAULT';
+    const cmdKey = vars.length > 1 ? `${it.key}#${defVar}` : it.key;
+    lines.push(`| \`${it.key}\` | ${it.name} | ${varSummary} | ${scenarios} | ${aliases} | ${src} | \`node tools/viz-ref.js "${cmdKey}" --embed\` |`);
   }
   lines.push('');
   lines.push(`> **创新保护**：${cat.refPolicy}`);

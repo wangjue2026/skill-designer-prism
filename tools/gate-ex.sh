@@ -13,8 +13,8 @@
 #        # 定稿页面清单前（EX-4.1-01/02/04，静默执行）
 #        # 第三参数 = 逐页决策域扫读表；不传则 EX-4.1-05 只告警，不阻断
 #
-# 1.4 会额外调用 sketch-selfcheck.sh（EX-1.4-04 结构级 6 条，含吸顶）
-# 1.4 会额外调用 visual-audit.js --profile=sketch（视觉专项 V-01~V-27，判据见 门禁-V-视觉专项.md）
+# 1.4 原 sketch-selfcheck.sh 结构级 6 条已于 2026-12-07 无损合入 gate.js（EX-1.4-34 结构组）与 V-18，消除独立双跑
+# 1.4 会额外调用 visual-audit.js --profile=sketch（视觉专项 V-01~V-25，判据见 门禁-V-视觉专项.md）
 #     27 条全量可执行；端口未开时 V-01/V-02/V-05/V-24 报 ⚠️ 未量测；V-04/V-21 有 metrics 用 bbox、无端口走静态近似；V-05/V-24 量测部分观察期至 2026-12-10 只 WARN
 # 1.4 额外硬检（仅对 _output/<业务名>/ 产物生效，不误伤 tools/fixtures/）：
 #     - EX-1.4-41 上游过程文档三件套完整性：同目录必须存在非空的 01-主场景-*.md / 02-体验目标-*.md / 03-突破点-*.md
@@ -103,8 +103,7 @@ EX_UPSTREAM_13="$UP13" node "$DIR/gate.js" ex "$STAGE" "$ART" ${UP:+"$UP"} || RC
 
 if [ "$STAGE" = "1.4" ]; then
   echo
-  bash "$DIR/sketch-selfcheck.sh" "$ART" || RC=1
-  echo
+  # 原 sketch-selfcheck.sh 6 条结构规范已 100% 无损合入 gate.js + V-18，不再单独双跑
 
   # 视觉专项（V 组）：Fail-Closed，不允许用 --no-visual / --no-measure 静默拿绿灯
   if [ "$NO_VISUAL" -eq 1 ]; then

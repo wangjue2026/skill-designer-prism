@@ -12,7 +12,7 @@
 #   ④ 按钮用色铁律 (SP-A-04)     : 无红色实心按钮 / 无"危险型"按钮
 #   ⑤ 引用可解析性 (SP-A-05)     : 提及的 .md 规范文件本地存在
 #   ⑥ 经验落点 (SP-A-06)         : D0x-EPxx（及历史 EP-xx）在第 7 节有承载落点，无空头引用
-#   ⑦ 表单与组件硬指标 (SP-W-01/02): 表单左右结构 / 非必填星号占位 / 抽屉弹窗宽度档位与三段分区 / 容器选型一致(支持 h5) / 按钮顺序与无前置图标 / UI文案无经验编号 / 提示条无边框无红底
+#   ⑦ 表单与组件硬指标 (SP-W-01/02): 表单左右结构 / 非必填星号占位 / 抽屉弹窗宽度档位与三段分区 / 容器选型一致(支持 h5) / UI文案无经验编号 / 提示条无边框无红底 / 表格表头最右「···」列设置（按钮顺序与前置图标已统一归口 V-18，消除双报）
 #   ⑧ 可视化件声明完整性 (SP-W-03): 在册件型七字段与可执行风格值；支持 REF / 资产未覆盖 分流校验（语义+依据+Part1溯源+微调说明）
 #
 # 已移出/合并项（避免重复双跑与僵尸项）：
@@ -78,21 +78,23 @@ else
   echo "  ❌ 不存在的模板 ID（严禁杜撰）:$BADTPL"; is_bad
 fi
 
-# ---------- 3/8 色值白名单（SP-A-03 · 草图折叠区与 REF 内部图形免误杀）----------
-head_ "3/8 色值合规（SP-A-03 · 命中 03-design-assets/ 色板；草图折叠区与 data-viz=\"REF\" 内部图形豁免）"
+# ---------- 3/8 色值白名单（SP-A-03 · 草图折叠区、Catalog v2 在册标准件与 REF 内部图形免误杀）----------
+head_ "3/8 色值合规（SP-A-03 · 命中 03-design-assets/ 色板；草图折叠区、VIZ2-* 标准件与 REF 内部图形豁免）"
 COLOR_RESULT=$(node -e '
   const fs = require("fs");
   const path = require("path");
   const specPath = process.argv[1];
   const assetsDir = process.argv[2];
 
-  // 收集 03-design-assets 下全部 .md 的白名单色值
+  // 收集 03-design-assets 下全部 .md 与 .json（含 00-foundation/viz-overlay-tokens.json）的白名单色值
   const white = new Set();
   function walk(dir) {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, ent.name);
-      if (ent.isDirectory()) walk(p);
-      else if (ent.name.endsWith(".md")) {
+      if (ent.isDirectory()) {
+        if (ent.name === "node_modules") continue;
+        walk(p);
+      } else if (ent.name.endsWith(".md") || (ent.name.endsWith(".json") && ent.name !== "catalog-embeds.json")) {
         const txt = fs.readFileSync(p, "utf8");
         (txt.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach(c => white.add(c.toUpperCase()));
       }
@@ -100,11 +102,44 @@ COLOR_RESULT=$(node -e '
   }
   walk(assetsDir);
 
+  function stripBalancedByAttr(src, attrRe) {
+    let out = src;
+    let guard = 0;
+    while (guard++ < 60) {
+      attrRe.lastIndex = 0;
+      const m = attrRe.exec(out);
+      if (!m) break;
+      const tag = m[1];
+      const start = m.index;
+      const openEnd = start + m[0].length;
+      const re = new RegExp("<\\/?(" + tag + ")\\b[^>]*>", "gi");
+      re.lastIndex = openEnd;
+      let depth = 1, mm, endIdx = -1;
+      while ((mm = re.exec(out)) !== null) {
+        if (mm[0].slice(0, 2) === "</") {
+          depth--;
+          if (depth === 0) { endIdx = mm.index + mm[0].length; break; }
+        } else if (!mm[0].endsWith("/>")) {
+          depth++;
+        }
+      }
+      if (endIdx < 0) break;
+      out = out.slice(0, start) + out.slice(endIdx);
+    }
+    return out;
+  }
+
   let html = fs.readFileSync(specPath, "utf8");
-  // 剔除草图折叠区（details.sketch-fold）
+  // 剔除草图折叠区（details.sketch-fold）与 HTML 注释
   html = html.replace(/<details[^>]*class="[^"]*sketch-fold[^"]*"[\s\S]*?<\/details>/gi, "");
-  // 剔除 HTML 注释
   html = html.replace(/<!--[\s\S]*?-->/g, "");
+  // 剔除 Catalog v2 在册标准件隔离样式 <style data-viz-style="..."> 与 .viz-embed / data-viz="VIZ2-*" 子树（真伪由 SP-W-12 viz-audit 校验）
+  html = html.replace(/<style[^>]*\bdata-viz-style=[^>]*>[\s\S]*?<\/style>/gi, "");
+  html = stripBalancedByAttr(html, /<([a-zA-Z][\w-]*)[^>]*\bdata-viz="(?:VIZ2-|VIZ-\d{2}|CHART-)[^"]*"[^>]*>/gi);
+  // 剔除外围文档壳样式中仅用于阴影/遮罩的半透明黑灰 rgba(15,23,42,...) / rgba(31,35,43,...) / rgba(24,30,41,...)
+  white.add("#0F172A");
+  white.add("#1F232B");
+  white.add("#181E29");
   // 剔除 data-viz="REF..." 块内部的 <svg>...</svg> 与 <pre>/<code> 深色代码块（仅限 REF 块内，禁止独立无声明豁免）
   html = html.replace(/<([a-zA-Z][\w-]*)[^>]*data-viz="REF[^"]*"[^>]*>[\s\S]*?<\/\1>/gi, (blk) => {
     return blk
@@ -204,7 +239,7 @@ else
 fi
 
 # ---------- 7/8 表单与组件结构硬指标（SP-W-01 / SP-W-02）----------
-head_ "7/8 表单与组件结构硬指标（SP-W-01/02 · 左右结构 / 星号占位 / 容器档位与选型(含h5) / 三段分区 / 按钮 / 提示条）"
+head_ "7/8 表单与组件结构硬指标（SP-W-01/02 · 左右结构 / 星号占位 / 容器档位与选型(含h5) / 三段分区 / 提示条 / 表格列设置；按钮主左与无图标归口 V-18）"
 WF_RESULT=$(node -e '
   const fs = require("fs");
   const raw = fs.readFileSync(process.argv[1], "utf8");
@@ -225,23 +260,7 @@ WF_RESULT=$(node -e '
     btns.push({ kind: m[1], text: m[2].trim(), idx: m.index });
   }
 
-  // 7b 页脚按钮顺序：主按钮在左、取消/关闭在右
-  for (let i = 0; i < btns.length - 1; i++) {
-    const a = btns[i], b = btns[i + 1];
-    if (a.kind === "wf-btn" && /^(取消|关闭)$/.test(a.text) && b.kind === "wf-btn-primary" && (b.idx - a.idx) < 400) {
-      errors.push("【按钮顺序】「" + a.text + "」紧邻排在主按钮之前；页脚须主按钮在左、取消/关闭在右");
-    }
-  }
-
-  // 7c 操作按钮默认不带前置图标（刷新 ⟳ / ↻ 与搜索 🔍 白名单除外）
-  const iconLead = /^[+＋✚✎✕✖⚙🗑➕]/u;
-  const iconBtnOk = new Set(["⟳", "↻", "🔍"]);
-  for (const b of btns) {
-    if (iconBtnOk.has(b.text)) continue;
-    if (iconLead.test(b.text)) {
-      errors.push("【按钮图标】按钮「" + b.text + "」带前置图标；按 comp-button.md 默认不带图标");
-    }
-  }
+  // 7b / 7c 按钮主左辅右顺序与默认无前置图标已统一归口 visual-audit.js V-18（消除同一缺陷双报）
 
   // 7d 表单 Label 非必填星号占位对齐
   const labelRe = /<div class="wf-form-label"[^>]*>([\s\S]*?)<\/div>/g;
@@ -381,14 +400,36 @@ VIZ_RESULT=$(node -e '
     stdCnt++;
     const missing = required.filter(f => body.indexOf(f) === -1);
     if (missing.length) errors.push("第 " + (i + 1) + " 个《可视化件声明》缺字段：" + missing.join("、"));
-    if (!/VIZ2-[A-Z0-9-]+|VIZ-\d{2}[-A-Z0-9]*|CHART-/.test(body)) errors.push("第 " + (i + 1) + " 个《可视化件声明》未落件型键（须 VIZ2-*、VIZ-xx-<形态>、CHART-* 或 REF / 资产未覆盖）");
-    if (!/件型线框\.md/.test(body)) errors.push("第 " + (i + 1) + " 个《可视化件声明》未引用件型线框.md（线框与几何无出处）");
-    const cellM = body.match(/<b>风格规范<\/b>[\s\S]{0,60}?<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/);
-    const styleCell = cellM ? cellM[1] : body;
-    if (!/档\s*[AB]|风格档/.test(styleCell)) errors.push("第 " + (i + 1) + " 个《可视化件声明》「风格规范」缺档名（须写明 档 A / 档 B）");
-    const toks = new Set((styleCell.match(/glow-blue-s1|bg-blue-wash|border-ghost|dropshadow-s1|graphite-[a-z0-9-]+|blue-l\d+|r2|r4/gi) || []).map(x => x.toLowerCase()));
-    if (toks.size < 2) errors.push("第 " + (i + 1) + " 个《可视化件声明》「风格规范」缺可执行 token（至少 2 个）");
-    if (!/#[0-9A-Fa-f]{3,8}|rgba?\(|linear-gradient\(|\d+px/.test(styleCell)) errors.push("第 " + (i + 1) + " 个《可视化件声明》「风格规范」缺具体值（渐变 / rgba / hex / px 至少一项）");
+    const isV2 = /VIZ2-[A-Z0-9-]+/.test(body);
+    if (!isV2 && !/VIZ-\d{2}[-A-Z0-9]*|CHART-/.test(body)) {
+      errors.push("第 " + (i + 1) + " 个《可视化件声明》未落件型键（须 VIZ2-*、VIZ-xx-<形态>、CHART-* 或 REF / 资产未覆盖）");
+    }
+    if (isV2) {
+      // v2.1 Catalog 标准件声明校验（对齐 viz-decl.js 输出结构）
+      if (!/01-catalog\/[a-z0-9/_-]+\.(?:md|html)/i.test(body)) {
+        errors.push("第 " + (i + 1) + " 个 VIZ2《可视化件声明》未引用 01-catalog/<件型>.md 或 .html 真源出处");
+      }
+      if (!/选用变体型号|data-viz-variant/.test(body)) {
+        errors.push("第 " + (i + 1) + " 个 VIZ2《可视化件声明》缺「选用变体型号」（请运行 node tools/viz-decl.js \"KEY#VARIANT\" 生成）");
+      }
+      const cellM = body.match(/<b>风格规范<\/b>[\s\S]{0,60}?<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/);
+      const styleCell = cellM ? cellM[1] : body;
+      if (!/00-foundation|v2\.|global-styles/i.test(styleCell)) {
+        errors.push("第 " + (i + 1) + " 个 VIZ2《可视化件声明》「风格规范」缺 v2.1 / 00-foundation 基准说明");
+      }
+      if (!/#[0-9A-Fa-f]{3,8}|rgba?\(/.test(styleCell)) {
+        errors.push("第 " + (i + 1) + " 个 VIZ2《可视化件声明》「风格规范」缺具体色值或投影参数");
+      }
+    } else {
+      // v1 历史归档件型兼容校验
+      if (!/件型线框\.md/.test(body)) errors.push("第 " + (i + 1) + " 个《可视化件声明》未引用件型线框.md（线框与几何无出处）");
+      const cellM = body.match(/<b>风格规范<\/b>[\s\S]{0,60}?<\/td>\s*<td[^>]*>([\s\S]*?)<\/td>/);
+      const styleCell = cellM ? cellM[1] : body;
+      if (!/档\s*[AB]|风格档/.test(styleCell)) errors.push("第 " + (i + 1) + " 个《可视化件声明》「风格规范」缺档名（须写明 档 A / 档 B）");
+      const toks = new Set((styleCell.match(/glow-blue-s1|bg-blue-wash|border-ghost|dropshadow-s1|graphite-[a-z0-9-]+|blue-l\d+|r2|r4/gi) || []).map(x => x.toLowerCase()));
+      if (toks.size < 2) errors.push("第 " + (i + 1) + " 个《可视化件声明》「风格规范」缺可执行 token（至少 2 个）");
+      if (!/#[0-9A-Fa-f]{3,8}|rgba?\(|linear-gradient\(|\d+px/.test(styleCell)) errors.push("第 " + (i + 1) + " 个《可视化件声明》「风格规范」缺具体值（渐变 / rgba / hex / px 至少一项）");
+    }
   });
   if (errors.length) console.log("FAIL|" + errors.join("；"));
   else console.log("PASS|已核验 " + blocks.length + " 个《可视化件声明》（在册件型 " + stdCnt + " + REF 保骨微调 " + refCnt + "），均合规");

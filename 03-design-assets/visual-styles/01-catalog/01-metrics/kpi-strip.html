@@ -1248,7 +1248,7 @@ body { padding: 20px 24px 48px; }
       <!-- 正常态 -->
       <div class="state-normal">
         <!-- 变体 A -->
-        <div data-pane-group="kpi" data-pane="triage">
+        <div data-pane-group="kpi" data-pane="triage" data-viz-variant="A">
           <div class="kpi-triage-wrap">
             <div class="kpi-group-card">
               <div class="kpi-group-hd">
@@ -1320,7 +1320,7 @@ body { padding: 20px 24px 48px; }
         </div>
 
         <!-- 变体 B -->
-        <div data-pane-group="kpi" data-pane="spark" style="display:none;">
+        <div data-pane-group="kpi" data-pane="spark" data-viz-variant="B" style="display:none;">
           <div class="kpi-strip-4">
             <div class="kpi-spark-card">
               <div class="kpi-spark-top">
@@ -1386,7 +1386,7 @@ body { padding: 20px 24px 48px; }
         </div>
 
         <!-- 变体 C：轻洗蓝渐变通栏指标条（VIZ-01-A 新审美重绘） -->
-        <div data-pane-group="kpi" data-pane="wash" style="display:none;">
+        <div data-pane-group="kpi" data-pane="wash" data-viz-variant="C" style="display:none;">
           <div class="kpi-wash-bar">
             <div class="kpi-wash-item" data-kpi-filter="状态：在线用户 (1,284)">
               <span class="kpi-wash-icon" style="background:var(--sem-ok-bg);color:var(--sem-ok-text);">
@@ -1420,7 +1420,7 @@ body { padding: 20px 24px 48px; }
         </div>
 
         <!-- 变体 D：纯白通栏（竖线分隔 · 跨产线通用型） -->
-        <div data-pane-group="kpi" data-pane="white-strip" style="display:none;">
+        <div data-pane-group="kpi" data-pane="white-strip" data-viz-variant="D" style="display:none;">
           <div class="kpi-white-strip">
             <div class="kpi-ws-item is-lead" data-kpi-filter="范围：全部有效攻击路径 (2,846)">
               <div class="kpi-ws-label">有效攻击路径</div>
@@ -1461,7 +1461,7 @@ body { padding: 20px 24px 48px; }
         </div>
 
         <!-- 变体 E：非对称总分构成多栏卡（1 构成主卡 + 2 业务影响卡） -->
-        <div data-pane-group="kpi" data-pane="composite" style="display:none;">
+        <div data-pane-group="kpi" data-pane="composite" data-viz-variant="E" style="display:none;">
           <div class="kpi-comp-grid">
             <div class="kpi-comp-card">
               <div class="kpi-comp-hd">
@@ -1515,7 +1515,7 @@ body { padding: 20px 24px 48px; }
         </div>
 
         <!-- 变体 F：极简多栏状态/队列卡（4 栏独立白卡 · 无折线） -->
-        <div data-pane-group="kpi" data-pane="status-cards" style="display:none;">
+        <div data-pane-group="kpi" data-pane="status-cards" data-viz-variant="F" style="display:none;">
           <div class="kpi-status-grid">
             <div class="kpi-status-card" style="--accent:var(--sem-err-text);" data-kpi-filter="任务状态：待处理 (7)">
               <div class="kpi-status-top">

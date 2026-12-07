@@ -190,7 +190,7 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
 </div>
 
 <div class="sample-wrap" data-viz="VIZ2-AGG-TOPO">
-  <div class="card">
+  <div class="card" data-viz-variant="N21">
     <div class="card-hd">
       <div class="card-title-group">
         <span class="title-bar"></span>
@@ -526,13 +526,13 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
       var dot = n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#12A679');
       var badge = n.badge
         ? '<rect x="' + (p.w - 44) + '" y="26" width="36" height="15" rx="2" fill="' + (n.status === 'err' ? '#FFE4E2' : '#E8F4FF') + '"/>' +
-          '<text x="' + (p.w - 26) + '" y="37" text-anchor="middle" font-size="9.5" font-weight="600" fill="' + (n.status === 'err' ? '#D9363E' : '#1C6EFF') + '">' + n.badge + '</text>'
+          '<text x="' + (p.w - 26) + '" y="37" text-anchor="middle" font-size="9.5" font-weight="600" fill="' + (n.status === 'err' ? '#82010E' : '#1458CC') + '">' + n.badge + '</text>'
         : '';
       return '<g class="topo-node topo-trans' + (isDim ? ' topo-dim' : '') + '" data-node-id="' + id + '" transform="translate(' + p.x + ',' + p.y + ')">' +
         '<rect x="0" y="0" width="' + p.w + '" height="' + p.h + '" rx="5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>' +
         '<circle cx="14" cy="16" r="3.5" fill="' + dot + '"/>' +
         '<text x="25" y="20" font-size="12" font-weight="600" fill="#1E232B">' + n.label + '</text>' +
-        '<text x="25" y="36" font-size="10.5" fill="#6F7785">' + n.sub + '</text>' +
+        '<text x="25" y="36" font-size="10.5" fill="#454C59">' + n.sub + '</text>' +
         badge + '</g>';
     }).join('');
 
@@ -619,6 +619,8 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
       document.querySelectorAll('#topo-mode-tabs .seg-tab').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
       currentMode = btn.getAttribute('data-mode');
+      var hostCard = btn.closest('[data-viz-variant]');
+      if (hostCard) hostCard.setAttribute('data-viz-variant', String(currentMode || '').toUpperCase());
       focused = null;
       expandedCol0 = false;
       syncFocusBar();

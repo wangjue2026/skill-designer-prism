@@ -25,7 +25,7 @@ const PROTOTYPE_CSS = `
     --bg-muted: #EDF1F7;
     --text-primary: #1F232B;
     --text-secondary: #4E5969;
-    --text-muted: #86909C;
+    --text-muted: #5C6573;
     --border-hairline: #E5E8EF;
     --border-soft: #EEF1F6;
     --brand: #1C6EFF;
@@ -92,7 +92,7 @@ const PROTOTYPE_CSS = `
     padding: 7px 18px; border-radius: 4px; font-size: 14px; font-weight: 400; cursor: pointer;
     transition: background .15s, color .15s;
   }
-  .tab.on { background: var(--brand); color: #FFFFFF; font-weight: 600; box-shadow: 0 1px 3px rgba(28, 110, 255, 0.25); }
+  .tab.on { background: #1C6EFF; color: #FFFFFF; font-weight: 600; box-shadow: 0 1px 3px rgba(28, 110, 255, 0.25); }
 
   /* 标注层 Toggle 开关 */
   .annot-toggle {
@@ -204,14 +204,23 @@ const PROTOTYPE_CSS = `
     background: var(--bg-muted); padding: 2px 8px; border-radius: 4px;
   }
 
-  /* 按钮与占位 */
+  /* 按钮与标准工具栏控件原语（Batch C：明确区分业务动作 .btn、带下拉指示选择器 .ui-select、过滤开关 .ui-FilterToggle） */
   .btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-primary); background: var(--bg-surface); cursor: pointer; }
-  .btn.p { background: var(--brand); color: #FFFFFF; border-color: var(--brand); font-weight: 600; }
+  .btn.p { background: #1C6EFF; color: #FFFFFF; border-color: #1C6EFF; font-weight: 600; }
   .btn.dis { background: var(--bg-subtle); color: var(--text-muted); border-color: var(--border-soft); cursor: not-allowed; }
+  .filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; flex-wrap: nowrap; }
+  .filter-bar .act-group { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .filter-bar .query-group { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: nowrap; }
   /* 概念高保真原型中 .cap 承载真实轻量 UI 控件组（不再用灰底斜体文字块破坏画面），.ph 用于数据缺口/不做声明 */
   .cap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-style: normal; font-size: 12px; color: var(--text-secondary); }
   .ui-ctrl { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: 4px; font-size: 12px; color: var(--text-secondary); }
   .ui-ctrl.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); font-weight: 600; }
+  .ui-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 112px; height: 28px; padding: 0 10px; background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: 4px; font-size: 12px; color: var(--text-primary); cursor: pointer; }
+  .ui-select::after { content: "▾"; font-size: 12px; color: var(--text-muted); flex: 0 0 auto; line-height: 1; }
+  .ui-FilterToggle, .ui-filter-toggle { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-subtle); border: 1px solid var(--border-hairline); border-radius: 14px; font-size: 12px; color: var(--text-secondary); cursor: pointer; user-select: none; }
+  .ui-FilterToggle::before, .ui-filter-toggle::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #C9CDD4; flex: 0 0 auto; }
+  .ui-FilterToggle.on, .ui-filter-toggle.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); font-weight: 600; }
+  .ui-FilterToggle.on::before, .ui-filter-toggle.on::before { background: var(--brand); }
   .ui-input { display: inline-flex; align-items: center; justify-content: space-between; min-width: 150px; height: 28px; padding: 0 10px; background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: 4px; font-size: 12px; color: var(--text-muted); }
   .ph { display: inline-flex; align-items: center; gap: 4px; background: #F2F4F7; color: #6F7785; font-size: 12px; padding: 4px 10px; border-radius: 4px; }
 
@@ -222,9 +231,10 @@ const PROTOTYPE_CSS = `
   /* 页内 Tab 互斥切换 */
   .tabbar { display: flex; gap: 20px; border-bottom: 1px solid var(--border-hairline); margin: 12px 0; }
   .tabx { border: none; background: transparent; padding: 8px 2px; font-size: 14px; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; }
-  .tabx.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+  .tabx.on { color: #1458CC; border-bottom-color: var(--brand); font-weight: 600; }
   .pane { display: none; }
   .pane.on { display: block; }
+  .viz-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; margin: 0 0 14px; }
 
   /* ===== 工艺层基础原语（仅保留 V-23 必需钩子与 SVG 响应式容器；业务形态自由创作，不锁死模板） ===== */
   .wf-kpi--strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 16px; }

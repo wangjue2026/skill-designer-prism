@@ -1,57 +1,569 @@
-<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><title>回归坏例</title>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>概念高保真原型 · 回归坏例</title>
 <style>
-body{font-family:sans-serif;padding:20px}
-.steps{display:flex;flex-wrap:wrap;gap:8px}
-.step{flex:1 1 150px;border:1px solid #ccc;padding:8px}
-.wf-drawer{border:1px solid #999;margin-left:auto;width:70%}
-.wf-drawer-ft{display:flex;justify-content:flex-start;gap:6px;padding:6px}
-.hero{border:1px dashed #ccc;padding:8px}
-.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.kpi{border:1px solid #ddd;padding:6px}
-.pt{color:#1C6EFF}
-</style></head><body>
-<div class="tabs"><div class="tab on" data-tab="plan-a">方案一</div><div class="tab" data-tab="plan-b">方案二</div></div>
+  :root {
+    --bg-canvas: #F5F7FA;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F7F9FC;
+    --bg-muted: #EDF1F7;
+    --text-primary: #1F232B;
+    --text-secondary: #4E5969;
+    --text-muted: #86909C;
+    --border-hairline: #E5E8EF;
+    --border-soft: #EEF1F6;
+    --brand: #1C6EFF;
+    --brand-soft: #E8F4FF;
+    --brand-deep: #00258C;
+    --crit: #CF171D;
+    --crit-soft: #FFF1F0;
+    --high: #FA721B;
+    --high-soft: #FFF7E8;
+    --ok: #12A679;
+    --ok-soft: #E8F9F2;
+    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+    --shadow-float: 0 12px 32px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.05);
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 24px 24px 72px; }
 
-<div class="panel on" id="plan-a">
-  <div class="page">
-    <div class="page-hd"><span class="pid">P1</span><h3>路径详情</h3><span class="form">右侧抽屉</span></div>
-    <div class="frame">
-      <div class="blk"><i class="pt">1</i> 抽屉外的内容块</div>
-      <div class="wf-drawer">
-        <div class="wf-drawer-hd">PT-2087 路径详情</div>
-        <div class="wf-drawer-body"><div class="hero" data-hero><div class="bars"><div class="bar-track"><div class="bar-fill" style="width:40%">9</div></div></div></div></div>
-        <div class="wf-drawer-ft"><span class="btn p">关闭</span></div>
-      </div>
-    </div>
-    <ul class="notes"><li><span class="n">1</span><span class="txt"><b>做法</b>：内容画在抽屉外。<br><b>为什么</b>：验证浮层判据。</span></li></ul>
-  </div>
-  <div class="page">
-    <div class="page-hd"><span class="pid">P2</span><h3>计算记录</h3><span class="form">三级菜单页面</span></div>
-    <div class="frame">
-      <div class="hero" data-hero>
-        <div class="steps">
-          <div class="step">段 1</div><div class="step">段 2</div><div class="step">段 3</div><div class="step">段 4</div><div class="step">段 5</div>
-        </div>
-      </div>
-      <div class="kpis">
-        <div class="kpi"><div class="v">1</div></div><div class="kpi"><div class="v">2</div></div><div class="kpi"><div class="v">3</div></div>
-        <div class="kpi"><div class="v">4</div></div><div class="kpi"><div class="v">5</div></div><div class="kpi"><div class="v">6</div></div>
-      </div>
-    </div>
-    <ul class="notes"><li><span class="n">1</span><span class="txt"><b>做法</b>：五段用 steps。<br><b>为什么</b>：验证换行判据。</span></li></ul>
-  </div>
-</div>
+  /* 页头与概览区（轻量去框线） */
+  .doc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+  .doc-head h1 { font-size: 20px; font-weight: 600; margin: 0; color: var(--text-primary); }
+  .doc-sub { color: var(--text-secondary); font-size: 12px; margin: 4px 0 14px; }
+  .meta-bar {
+    background: var(--bg-surface); border-radius: var(--radius-md); padding: 10px 16px;
+    margin: 0 0 16px; font-size: 12px; color: var(--text-secondary); box-shadow: var(--shadow-card);
+  }
+  .sec-title { font-size: 16px; font-weight: 600; margin: 24px 0 12px; color: var(--text-primary); }
+  .card-flat {
+    background: var(--bg-surface); border-radius: var(--radius-md); padding: 16px 20px;
+    margin: 10px 0 16px; box-shadow: var(--shadow-card);
+  }
 
-<div class="panel" id="plan-b">
-  <div class="page">
-    <div class="page-hd"><span class="pid">P3</span><h3>路径全景</h3><span class="form">三级菜单页面</span></div>
-    <div class="frame">
-      <div class="hero" data-hero>
-        <div class="kpis"><div class="kpi"><div class="v">486</div></div><div class="kpi"><div class="v">96</div></div></div>
-      </div>
-    </div>
-    <ul class="notes"><li><span class="n">1</span><span class="txt"><b>做法</b>：主图只有卡片。<br><b>为什么</b>：验证卡片墙判据。</span></li></ul>
+  /* 信息架构树：右对齐级别列 */
+  .ia-tree .row { display: flex; align-items: center; padding: 6px 4px; border-bottom: 1px dashed var(--border-soft); font-size: 14px; }
+  .ia-tree .row:last-child { border-bottom: none; }
+  .ia-tree .lv { margin-left: auto; color: var(--text-muted); font-size: 12px; background: var(--bg-subtle); padding: 2px 8px; border-radius: var(--radius-sm); }
+
+  /* 通用表格（无竖线、轻横线） */
+  table.clean { width: 100%; border-collapse: collapse; background: var(--bg-surface); border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-card); margin: 8px 0 16px; }
+  table.clean th { background: var(--bg-subtle); color: var(--text-secondary); font-weight: 600; font-size: 12px; text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-hairline); }
+  table.clean td { font-size: 12px; color: var(--text-primary); padding: 10px 14px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  table.clean tr:last-child td { border-bottom: none; }
+  table.clean td.num, table.clean th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* 吸顶控制栏：方案切换 + 标注层 Toggle */
+  .proto-toolbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(245, 247, 250, 0.92); backdrop-filter: blur(8px);
+    padding: 12px 0; margin: 12px 0 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .plan-bar { display: inline-flex; background: #E4E8F0; padding: 3px; border-radius: 6px; gap: 4px; }
+  .tab {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 7px 18px; border-radius: 4px; font-size: 14px; font-weight: 400; cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .tab.on { background: #1458CC; color: #FFFFFF; font-weight: 600; box-shadow: 0 1px 3px rgba(28, 110, 255, 0.25); }
+
+  /* 标注层 Toggle 开关 */
+  .annot-toggle {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--bg-surface); border: 1px solid var(--border-hairline);
+    border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--text-secondary);
+    cursor: pointer; user-select: none; box-shadow: var(--shadow-card);
+  }
+  .annot-toggle .switch {
+    width: 28px; height: 16px; border-radius: 10px; background: #D3D7DE; position: relative; transition: background .15s;
+  }
+  .annot-toggle .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
+    border-radius: 50%; background: #FFFFFF; transition: transform .15s;
+  }
+  body.show-annot .annot-toggle { border-color: var(--brand); color: var(--brand-deep); background: var(--brand-soft); }
+  body.show-annot .annot-toggle .switch { background: var(--brand); }
+  body.show-annot .annot-toggle .switch::after { transform: translateX(12px); }
+
+  /* 方案面板与场景互斥 */
+  .panel { display: none; }
+  .panel.on { display: block; }
+  .scene-tabs { display: flex; gap: 8px; margin: 4px 0 12px; }
+  .scene-tab {
+    border: 1px solid var(--border-hairline); background: var(--bg-surface); color: var(--text-secondary);
+    padding: 5px 14px; border-radius: 6px; font-size: 12px; cursor: pointer;
+  }
+  .scene-tab.on { background: var(--brand-soft); color: var(--brand-deep); border-color: var(--brand); font-weight: 600; }
+  .scene { display: none; }
+  .scene.on { display: block; }
+
+  /* 步骤驱动剧本条 */
+  .step-bar {
+    display: flex; align-items: stretch; gap: 8px; margin: 0 0 14px;
+    background: var(--bg-surface); padding: 10px 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-card);
+    overflow-x: auto;
+  }
+  .step-pill {
+    flex: 1 1 0; min-width: 140px; border: 1px solid transparent; background: var(--bg-subtle);
+    border-radius: 6px; padding: 8px 12px; text-align: left; cursor: pointer; transition: all .15s;
+  }
+  .step-pill:hover { background: #EEF4FF; }
+  .step-pill.on { background: var(--brand-soft); border-color: var(--brand); }
+  .step-pill .step-name { display: block; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+  .step-pill.on .step-name { color: var(--brand-deep); }
+  .step-pill .step-intent { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .step-pill .step-pages { display: none; }
+
+  /* 当前步骤操作引导条（精简一行，不抢画面） */
+  .step-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 14px; margin: 0 0 12px; border-radius: 6px;
+    background: #FFFFFF; border-left: 3px solid var(--brand); box-shadow: var(--shadow-card);
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .step-strip .step-nav-btns { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+  .step-strip button {
+    border: 1px solid var(--border-hairline); background: var(--bg-surface); color: var(--text-secondary);
+    border-radius: 4px; padding: 3px 10px; font-size: 12px; cursor: pointer;
+  }
+  .step-strip button:hover { border-color: var(--brand); color: var(--brand); }
+  .scene-close {
+    margin-top: 12px; padding: 10px 14px; border-radius: 6px;
+    background: var(--ok-soft); color: #015945; font-size: 12px; border-left: 3px solid var(--ok);
+  }
+
+  /* 产品画布（去框线高保真舞台） */
+  .proto-stage {
+    background: var(--bg-surface); border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-float); overflow: hidden; min-height: 520px; position: relative;
+  }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-hd {
+    display: flex; align-items: center; gap: 8px; padding: 12px 20px;
+    background: var(--bg-subtle); border-bottom: 1px solid var(--border-soft); flex-wrap: wrap;
+  }
+  .pid { background: #454C59; color: #FFFFFF; border-radius: 4px; padding: 2px 7px; font-size: 12px; font-weight: 600; }
+  .page-hd h3 { margin: 0; font-size: 14px; font-weight: 600; }
+  .page-hd .form { color: var(--text-muted); font-size: 12px; }
+  .page-hd .from {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; font-weight: 600; color: #1F232B;
+    background: #E8EEF5; padding: 2px 10px; border-radius: 4px; margin-left: 4px;
+  }
+  .frame { padding: 20px; background: var(--bg-canvas); }
+
+  /* 标注层默认完全隐形，开启 body.show-annot 时优雅浮现 */
+  .dx { position: relative; border: 1px solid transparent; border-radius: var(--radius-md); transition: border-color .15s; }
+  .pt, .notes, .tkn, .pane-tag, .view-decl { display: none; }
+  body.show-annot .dx { border: 1.5px dashed var(--brand); padding: 8px; background: rgba(28, 110, 255, 0.02); }
+  body.show-annot .pt {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: -10px; right: -10px; width: 22px; height: 22px;
+    background: var(--brand); color: #FFFFFF; border-radius: 50%; font-size: 12px; font-style: normal; font-weight: 600;
+    box-shadow: 0 2px 6px rgba(28, 110, 255, 0.35); z-index: 5;
+  }
+  body.show-annot .notes {
+    display: block; list-style: none; margin: 12px 20px 8px; padding: 12px 16px;
+    background: #F8FAFF; border-left: 3px solid var(--brand); border-radius: 4px; font-size: 12px; color: var(--text-secondary);
+  }
+  body.show-annot .notes li { margin: 4px 0; line-height: 1.6; }
+  body.show-annot .tkn {
+    display: block; margin: 0 20px 14px; padding: 6px 12px; font-size: 12px; color: var(--text-muted);
+    background: var(--bg-subtle); border-radius: 4px;
+  }
+  body.show-annot .view-decl {
+    display: inline-block; margin-left: auto; font-size: 12px; color: var(--text-muted);
+    background: var(--bg-muted); padding: 2px 8px; border-radius: 4px;
+  }
+
+  /* 按钮与占位 */
+  .btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border: 1px solid var(--border-hairline); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-primary); background: var(--bg-surface); cursor: pointer; }
+  .btn.p { background: #1458CC; color: #FFFFFF; border-color: #1458CC; font-weight: 600; }
+  .btn.dis { background: var(--bg-subtle); color: var(--text-muted); border-color: var(--border-soft); cursor: not-allowed; }
+  /* 概念高保真原型中 .cap 承载真实轻量 UI 控件组（不再用灰底斜体文字块破坏画面），.ph 用于数据缺口/不做声明 */
+  .cap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-style: normal; font-size: 12px; color: var(--text-secondary); }
+  .ui-ctrl { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: 4px; font-size: 12px; color: var(--text-secondary); }
+  .ui-ctrl.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-deep); font-weight: 600; }
+  .ui-input { display: inline-flex; align-items: center; justify-content: space-between; min-width: 150px; height: 28px; padding: 0 10px; background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: 4px; font-size: 12px; color: var(--text-muted); }
+  .ph { display: inline-flex; align-items: center; gap: 4px; background: #F2F4F7; color: #6F7785; font-size: 12px; padding: 4px 10px; border-radius: 4px; }
+
+  /* 抽屉与弹窗（现代浮层阴影，无厚重边框） */
+  .wf-drawer-ft { padding: 14px 20px; border-top: 1px solid var(--border-soft); display: flex; justify-content: flex-start; gap: 8px; background: var(--bg-surface); }
+  .wf-modal-ft { padding: 14px 20px; border-top: 1px solid var(--border-soft); display: flex; justify-content: flex-end; gap: 8px; background: var(--bg-surface); }
+
+  /* 页内 Tab 互斥切换 */
+  .tabbar { display: flex; gap: 20px; border-bottom: 1px solid var(--border-hairline); margin: 12px 0; }
+  .tabx { border: none; background: transparent; padding: 8px 2px; font-size: 14px; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabx.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; }
+  .pane { display: none; }
+  .pane.on { display: block; }
+
+  /* ===== 工艺层基础原语（仅保留 V-23 必需钩子与 SVG 响应式容器；业务形态自由创作，不锁死模板） ===== */
+  .wf-kpi--strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 16px; }
+  .wf-kpi-item { background: var(--bg-surface); border-radius: var(--radius-md); padding: 14px 16px; box-shadow: var(--shadow-card); }
+  .viz-svg { width: 100%; height: auto; display: block; font-family: inherit; }
+  .viz-svg .svg-node { cursor: pointer; transition: opacity .15s, transform .15s; }
+  .viz-svg .svg-node:hover { opacity: 0.9; }
+
+  /* 文末折叠交接区 */
+  details.handoff { margin-top: 32px; background: var(--bg-surface); border-radius: var(--radius-md); padding: 12px 18px; box-shadow: var(--shadow-card); }
+  details.handoff summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); font-size: 12px; }
+
+.steps{display:flex;flex-wrap:wrap;gap:8px}.step{flex:1 1 150px;border:1px solid #ccc;padding:8px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.kpi{border:1px solid #ddd;padding:6px}</style>
+</head>
+<body data-mode="prototype">
+<div class="wrap">
+  <div class="doc-head">
+    <h1>概念高保真原型 · 回归坏例</h1>
   </div>
+  <p class="doc-sub">概念方案原型（核心主战场页整屏准高保真，可点击步骤条与界面元素体验交互；点击右上角「显示设计标注」可查看设计思考与 Token）。</p>
+  <div class="meta-bar">示例环境：演示租户 · 快照时间 2026-12-04 10:00 · 规模 38 台终端。仿真数据，不构成客户事实。</div>
+
+  <h2 class="sec-title">模块定位与信息架构</h2>
+<div class="card-flat">
+  <p class="doc-sub" style="margin:0 0 8px">模块定位：挂在「体验诊断」下，只读消费路径台账。</p>
+  <pre class="ia-tree">数字体验            一级菜单
+└─ 体验诊断        二级菜单
+   └─ 路径详情     三级菜单</pre>
 </div>
-</body></html>
+<h2 class="sec-title">页面清单</h2>
+<p class="doc-sub" style="margin:0 0 8px">本次需求一共 3 个页面。</p>
+<table class="clean">
+<tr><th>编号</th><th>所属菜单</th><th>页面名称</th><th>类型</th><th>说明</th></tr>
+<tr><td>P1</td><td>体验诊断</td><td><b>路径详情</b></td><td>三级菜单页面</td><td>看一条路径断在哪段</td></tr>
+<tr><td>P2</td><td>体验诊断</td><td><b>计算记录</b></td><td>三级菜单页面</td><td>看五段各花多久</td></tr>
+<tr><td>P3</td><td>体验诊断</td><td><b>路径全景</b></td><td>三级菜单页面</td><td>看总量与分布</td></tr>
+</table>
+  <h2 class="sec-title">方案一和方案二的设计对比</h2>
+<table class="clean">
+<tr><th>对比项</th><th>方案一</th><th>方案二</th></tr>
+<tr><td>整体设计说明</td><td>方案一：系统先判完，人只确认。代价：要改看清单的习惯。</td><td>方案二：人先说范围，系统再判。代价：要先学会看图。</td></tr>
+</table>
+<h3 class="sec-title" style="font-size:14px">设计思考点</h3>
+<table class="clean">
+<tr><th>方案</th><th>编号</th><th>思考点</th><th>为什么这么想</th></tr>
+<tr><td>方案一</td><td>1</td><td>先给要办的三件</td><td>现状里人要从 38 行里自己挑</td></tr>
+<tr><td>方案二</td><td>1</td><td>先看哪片红</td><td>现状里人不知道问题集中在哪</td></tr>
+</table>
+
+  <h2 class="sec-title">概念原型交互体验</h2>
+  <div class="proto-toolbar">
+    <div class="plan-bar">
+      <div class="tab on" data-tab="pa" data-plan="A" role="button" tabindex="0">方案一</div>
+      <div class="tab" data-tab="pb" data-plan="B" role="button" tabindex="0">方案二</div>
+    </div>
+    <button type="button" class="annot-toggle" data-annot-toggle data-act="toggle-annot" aria-pressed="false">
+      <span class="switch"></span><span>显示设计标注</span>
+    </button>
+  </div>
+
+  <section class="panel on" id="pa" data-plan="A">
+  <nav class="scene-tabs"><button type="button" class="scene-tab on" data-scene-tab="S1">场景 S1 · 卡慢定位</button></nav>
+  <section class="scene on" data-scene="S1" data-name="卡慢定位">
+    <div class="step-bar">
+    <button type="button" class="step-pill on" data-step="S1-1" data-pages="P1" data-act-text="打开路径详情，核对断点段与耗时" data-enter="P1">
+      <b class="step-name">Step 1：【路径详情】</b>
+      <span class="step-intent">意图：打开路径详情，核对断点段与耗时</span>
+      <span class="step-pages">关联界面：P1 路径详情</span>
+    </button>
+    <button type="button" class="step-pill" data-step="S1-2" data-pages="P2" data-act-text="查看五段计算记录，确认各段耗时">
+      <b class="step-name">Step 2：【计算记录】</b>
+      <span class="step-intent">意图：查看五段计算记录，确认各段耗时</span>
+      <span class="step-pages">关联界面：P2 计算记录</span>
+    </button>
+    <button type="button" class="step-pill" data-step="S1-3" data-pages="P3" data-act-text="回到路径全景，确认总量与分布" data-close="P3">
+      <b class="step-name">Step 3：【路径全景】</b>
+      <span class="step-intent">意图：回到路径全景，确认总量与分布</span>
+      <span class="step-pages">关联界面：P3 路径全景</span>
+    </button>
+    </div>
+    <div class="step-strip"><span class="step-act-live">本步骤操作：打开路径详情，核对断点段与耗时</span><span class="step-nav-btns"><button type="button" data-step-prev>上一步</button><button type="button" data-step-next>下一步</button></span></div>
+    <div class="proto-stage">
+<div class="page" data-plan="A" data-scene="S1" data-step="S1-1" data-page="P1" data-occ="A-S1-1-P1" data-state="default">
+  <div class="page-hd"><span class="pid">P1</span><h3>路径详情</h3><span class="form">右侧抽屉</span></div>
+  <div class="frame" data-single-view="本页只有一个判断：这条路径断在哪段">
+    <div class="hero viz chart" data-hero><svg class="chart" width="440" height="100" viewBox="0 0 440 100" role="img" aria-label="链路耗时">
+  <rect x="10" y="40" width="120" height="20" rx="4" fill="#CF171D"></rect>
+  <rect x="140" y="40" width="120" height="20" rx="4" fill="#E1E5EB"></rect>
+  <text x="14" y="34">入口段 1.8 秒</text>
+  <text x="144" y="34">响应段 0.2 秒</text>
+  <text x="10" y="82">总耗时 2.2 秒 / 基线 0.9 秒</text>
+</svg></div>
+    <div class="box"><b class="t">抽屉外的内容块</b><i class="pt">1</i>　这段内容画在了浮层容器之前</div>
+    <div class="wf-drawer">
+      <div class="wf-drawer-body">
+        <div class="box"><b class="t">路径详情</b>　PT-2087 入口段 1.8 秒</div>
+        <div class="box"><b class="t">判定结论</b>　入口段越线，建议交网络组</div>
+      </div>
+      <div class="wf-drawer-ft"><span class="btn p">关闭</span></div>
+    </div>
+    <p class="cap" data-ph="CAP" data-ph-id="PH-A-P1-01@A-S1-1-P1">筛选区：时间 / 对象</p>
+    <p><i class="go" data-go="P2">查看计算记录 →</i></p>
+  </div>
+  <ul class="notes"><li><span class="n">1</span><b>做法</b>：内容画在抽屉外。<b>为什么</b>：验证浮层判据。</li></ul>
+</div>
+<div class="page" data-plan="A" data-scene="S1" data-step="S1-2" data-page="P2" data-occ="A-S1-2-P2" data-state="default">
+  <div class="page-hd"><span class="pid">P2</span><h3>计算记录</h3><span class="form">整页 · 单视图</span></div>
+  <div class="frame" data-single-view="本页只有一个判断：五段各花了多久">
+    <div class="hero viz chart" data-hero><svg class="chart" width="420" height="90" viewBox="0 0 420 90" role="img" aria-label="分段耗时">
+  <rect x="10" y="30" width="90" height="24" rx="4" fill="#CF171D"></rect>
+  <rect x="110" y="30" width="70" height="24" rx="4" fill="#E1E5EB"></rect>
+  <text x="14" y="24">段 1 · 1.8 秒</text>
+  <text x="114" y="24">段 2 · 0.2 秒</text>
+  <text x="10" y="76">五段合计 2.2 秒</text>
+</svg></div>
+    <div class="steps">
+      <div class="step">段 1</div><div class="step">段 2</div><div class="step">段 3</div><div class="step">段 4</div><div class="step">段 5</div>
+    </div>
+    <div class="box"><b class="t">分段耗时</b><i class="pt">1</i>　入口段 1.8 秒，其余四段合计 0.4 秒</div>
+    <p class="cap" data-ph="CAP" data-ph-id="PH-A-P2-01@A-S1-2-P2">筛选区：时间 / 对象</p>
+  </div>
+  <ul class="notes"><li><span class="n">1</span><b>做法</b>：五段用 steps。<b>为什么</b>：验证换行判据。</li></ul>
+</div>
+<div class="page" data-plan="A" data-scene="S1" data-step="S1-3" data-page="P3" data-occ="A-S1-3-P3" data-state="default">
+  <div class="page-hd"><span class="pid">P3</span><h3>路径全景</h3><span class="form">三级菜单页面 · 单视图</span></div>
+  <div class="frame" data-single-view="本页只有一个判断：一共多少条路径">
+    <div class="hero viz chart" data-hero>
+      <svg class="chart" width="440" height="90" viewBox="0 0 440 90" role="img" aria-label="路径总量">
+        <rect x="10" y="34" width="200" height="20" rx="4" fill="#1C6EFF"></rect>
+        <rect x="220" y="34" width="90" height="20" rx="4" fill="#CF171D"></rect>
+        <text x="14" y="28">486 条路径</text>
+        <text x="224" y="28">96 条越线</text>
+        <text x="10" y="76">27 条断在入口段</text>
+      </svg>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">486</div></div><div class="kpi"><div class="v">96</div></div><div class="kpi"><div class="v">27</div></div>
+      <div class="kpi"><div class="v">11</div></div><div class="kpi"><div class="v">6</div></div><div class="kpi"><div class="v">3</div></div>
+    </div>
+    <div class="box"><b class="t">路径总量</b><i class="pt">1</i>　共 486 条路径，其中 96 条越线</div>
+    <p class="cap" data-ph="CAP" data-ph-id="PH-A-P3-01@A-S1-3-P3">筛选区：时间 / 状态</p>
+  </div>
+  <ul class="notes"><li><span class="n">1</span><b>做法</b>：主图只有卡片。<b>为什么</b>：验证卡片墙判据。</li></ul>
+</div>
+    </div>
+    <div class="scene-close">末态：PT-2087 已定位入口段并登记交接</div>
+  </section>
+</section>
+<section class="panel" id="pb" data-plan="B">
+  <nav class="scene-tabs"><button type="button" class="scene-tab on" data-scene-tab="S1">场景 S1 · 卡慢定位</button></nav>
+  <section class="scene on" data-scene="S1" data-name="卡慢定位">
+    <div class="step-bar">
+    <button type="button" class="step-pill on" data-step="S1-1" data-pages="P1" data-act-text="打开路径详情，核对断点段与耗时" data-enter="P1">
+      <b class="step-name">Step 1：【路径详情】</b>
+      <span class="step-intent">意图：打开路径详情，核对断点段与耗时</span>
+      <span class="step-pages">关联界面：P1 路径详情</span>
+    </button>
+    <button type="button" class="step-pill" data-step="S1-2" data-pages="P2" data-act-text="查看五段计算记录，确认各段耗时">
+      <b class="step-name">Step 2：【计算记录】</b>
+      <span class="step-intent">意图：查看五段计算记录，确认各段耗时</span>
+      <span class="step-pages">关联界面：P2 计算记录</span>
+    </button>
+    <button type="button" class="step-pill" data-step="S1-3" data-pages="P3" data-act-text="回到路径全景，确认总量与分布" data-close="P3">
+      <b class="step-name">Step 3：【路径全景】</b>
+      <span class="step-intent">意图：回到路径全景，确认总量与分布</span>
+      <span class="step-pages">关联界面：P3 路径全景</span>
+    </button>
+    </div>
+    <div class="step-strip"><span class="step-act-live">本步骤操作：打开路径详情，核对断点段与耗时</span><span class="step-nav-btns"><button type="button" data-step-prev>上一步</button><button type="button" data-step-next>下一步</button></span></div>
+    <div class="proto-stage">
+<div class="page" data-plan="B" data-scene="S1" data-step="S1-1" data-page="P1" data-occ="B-S1-1-P1" data-state="default">
+  <div class="page-hd"><span class="pid">P1</span><h3>路径详情</h3><span class="form">右侧抽屉</span></div>
+  <div class="frame" data-single-view="本页只有一个判断：这条路径断在哪段">
+    <div class="hero viz chart" data-hero><svg class="chart" width="440" height="100" viewBox="0 0 440 100" role="img" aria-label="链路耗时">
+  <rect x="10" y="40" width="120" height="20" rx="4" fill="#CF171D"></rect>
+  <rect x="140" y="40" width="120" height="20" rx="4" fill="#E1E5EB"></rect>
+  <text x="14" y="34">入口段 1.8 秒</text>
+  <text x="144" y="34">响应段 0.2 秒</text>
+  <text x="10" y="82">总耗时 2.2 秒 / 基线 0.9 秒</text>
+</svg></div>
+    <div class="box"><b class="t">抽屉外的内容块</b><i class="pt">1</i>　这段内容画在了浮层容器之前</div>
+    <div class="wf-drawer">
+      <div class="wf-drawer-body">
+        <div class="box"><b class="t">路径详情</b>　PT-2087 入口段 1.8 秒</div>
+        <div class="box"><b class="t">判定结论</b>　入口段越线，建议交网络组</div>
+      </div>
+      <div class="wf-drawer-ft"><span class="btn p">关闭</span></div>
+    </div>
+    <p class="cap" data-ph="CAP" data-ph-id="PH-A-P1-01@B-S1-1-P1">筛选区：时间 / 对象</p>
+    <p><i class="go" data-go="P2">查看计算记录 →</i></p>
+  </div>
+  <ul class="notes"><li><span class="n">1</span><b>做法</b>：内容画在抽屉外。<b>为什么</b>：验证浮层判据。</li></ul>
+</div>
+<div class="page" data-plan="B" data-scene="S1" data-step="S1-2" data-page="P2" data-occ="B-S1-2-P2" data-state="default">
+  <div class="page-hd"><span class="pid">P2</span><h3>计算记录</h3><span class="form">整页 · 单视图</span></div>
+  <div class="frame" data-single-view="本页只有一个判断：五段各花了多久">
+    <div class="hero viz chart" data-hero><svg class="chart" width="420" height="90" viewBox="0 0 420 90" role="img" aria-label="分段耗时">
+  <rect x="10" y="30" width="90" height="24" rx="4" fill="#CF171D"></rect>
+  <rect x="110" y="30" width="70" height="24" rx="4" fill="#E1E5EB"></rect>
+  <text x="14" y="24">段 1 · 1.8 秒</text>
+  <text x="114" y="24">段 2 · 0.2 秒</text>
+  <text x="10" y="76">五段合计 2.2 秒</text>
+</svg></div>
+    <div class="steps">
+      <div class="step">段 1</div><div class="step">段 2</div><div class="step">段 3</div><div class="step">段 4</div><div class="step">段 5</div>
+    </div>
+    <div class="box"><b class="t">分段耗时</b><i class="pt">1</i>　入口段 1.8 秒，其余四段合计 0.4 秒</div>
+    <p class="cap" data-ph="CAP" data-ph-id="PH-A-P2-01@B-S1-2-P2">筛选区：时间 / 对象</p>
+  </div>
+  <ul class="notes"><li><span class="n">1</span><b>做法</b>：五段用 steps。<b>为什么</b>：验证换行判据。</li></ul>
+</div>
+<div class="page" data-plan="B" data-scene="S1" data-step="S1-3" data-page="P3" data-occ="B-S1-3-P3" data-state="default">
+  <div class="page-hd"><span class="pid">P3</span><h3>路径全景</h3><span class="form">三级菜单页面 · 单视图</span></div>
+  <div class="frame" data-single-view="本页只有一个判断：一共多少条路径">
+    <div class="hero viz chart" data-hero>
+      <svg class="chart" width="440" height="90" viewBox="0 0 440 90" role="img" aria-label="路径总量">
+        <rect x="10" y="34" width="200" height="20" rx="4" fill="#1C6EFF"></rect>
+        <rect x="220" y="34" width="90" height="20" rx="4" fill="#CF171D"></rect>
+        <text x="14" y="28">486 条路径</text>
+        <text x="224" y="28">96 条越线</text>
+        <text x="10" y="76">27 条断在入口段</text>
+      </svg>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">486</div></div><div class="kpi"><div class="v">96</div></div><div class="kpi"><div class="v">27</div></div>
+      <div class="kpi"><div class="v">11</div></div><div class="kpi"><div class="v">6</div></div><div class="kpi"><div class="v">3</div></div>
+    </div>
+    <div class="box"><b class="t">路径总量</b><i class="pt">1</i>　共 486 条路径，其中 96 条越线</div>
+    <p class="cap" data-ph="CAP" data-ph-id="PH-A-P3-01@B-S1-3-P3">筛选区：时间 / 状态</p>
+  </div>
+  <ul class="notes"><li><span class="n">1</span><b>做法</b>：主图只有卡片。<b>为什么</b>：验证卡片墙判据。</li></ul>
+</div>
+    </div>
+    <div class="scene-close">末态：PT-2087 已定位入口段并登记交接</div>
+  </section>
+</section>
+
+  <hr style="display:none">
+  <details class="handoff">
+    <summary>📦 交接件（给下游 4.1 / 5.0 读，不参与方案阅读）</summary>
+    <table class="flow-ledger">
+<tr><th>场景</th><th>步骤</th><th>页面</th><th>触发元素</th><th>到哪</th><th>到这步看到什么</th><th>末态判定</th></tr>
+<tr><td>S1</td><td>1</td><td>P1</td><td>行末「查看路径」</td><td>P1</td><td>断点段与耗时</td><td>未到末态</td></tr>
+<tr><td>S1</td><td>2</td><td>P2</td><td>Tab「计算记录」</td><td>P2</td><td>五段计算记录</td><td>未到末态</td></tr>
+<tr><td>S1</td><td>3</td><td>P3</td><td>返回全景</td><td>P3</td><td>总量与分布</td><td>是，已登记交接</td></tr>
+</table>
+<table class="ph-ledger">
+<tr><th>占位编号</th><th>方案</th><th>页面</th><th>类型</th><th>位置（图上锚点）</th><th>占位文案（逐字）</th><th>能力项（/ 分隔）</th><th>下游动作（线框怎么落）</th><th>出现于</th></tr>
+<tr><td>PH-A-P1-01</td><td>两套</td><td>P1</td><td>CAP</td><td>页面内能力位</td><td>筛选区：时间 / 对象</td><td>时间 / 对象</td><td>按实例展开为可点控件，位置不变</td><td>A-S1-1-P1 / B-S1-1-P1</td></tr>
+<tr><td>PH-A-P2-01</td><td>两套</td><td>P2</td><td>CAP</td><td>页面内能力位</td><td>筛选区：时间 / 对象</td><td>时间 / 对象</td><td>按实例展开为可点控件，位置不变</td><td>A-S1-2-P2 / B-S1-2-P2</td></tr>
+<tr><td>PH-A-P3-01</td><td>两套</td><td>P3</td><td>CAP</td><td>页面内能力位</td><td>筛选区：时间 / 状态</td><td>时间 / 状态</td><td>按实例展开为可点控件，位置不变</td><td>A-S1-3-P3 / B-S1-3-P3</td></tr>
+</table>
+  </details>
+</div>
+<script>
+(function () {
+  // 1. 设计标注层 Toggle（默认关闭）
+  var annotBtn = document.querySelector('[data-annot-toggle]');
+  if (annotBtn) {
+    annotBtn.addEventListener('click', function () {
+      document.body.classList.toggle('show-annot');
+      annotBtn.setAttribute('aria-pressed', document.body.classList.contains('show-annot') ? 'true' : 'false');
+    });
+  }
+
+  // 2. 跨方案切换（切方案自动滚回原型起点并激活 S1 + Step 1）
+  var planTabs = document.querySelectorAll('.tab[data-tab]');
+  var anchor = document.querySelector('.proto-toolbar');
+  planTabs.forEach(function (t) {
+    t.addEventListener('click', function () {
+      var id = t.getAttribute('data-tab');
+      planTabs.forEach(function (x) { x.classList.toggle('on', x === t); });
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.toggle('on', p.id === id); });
+      if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  // 3. 场景切换（互斥）
+  document.querySelectorAll('.panel').forEach(function (panel) {
+    var sTabs = panel.querySelectorAll('.scene-tab[data-scene-tab]');
+    sTabs.forEach(function (st) {
+      st.addEventListener('click', function () {
+        var sid = st.getAttribute('data-scene-tab');
+        sTabs.forEach(function (x) { x.classList.toggle('on', x === st); });
+        panel.querySelectorAll('.scene').forEach(function (sc) {
+          sc.classList.toggle('on', sc.getAttribute('data-scene') === sid);
+        });
+      });
+    });
+
+    // 4. 步骤剧本驱动（切换当前激活步骤对应的页面与状态）
+    panel.querySelectorAll('.scene').forEach(function (scene) {
+      var pills = Array.prototype.slice.call(scene.querySelectorAll('.step-pill[data-step]'));
+      var pages = Array.prototype.slice.call(scene.querySelectorAll('.page[data-step]'));
+      var actOut = scene.querySelector('.step-act-live');
+      function activateStep(idx) {
+        if (idx < 0 || idx >= pills.length) return;
+        var pill = pills[idx];
+        var sid = pill.getAttribute('data-step');
+        pills.forEach(function (x, i) { x.classList.toggle('on', i === idx); });
+        var targetPage = pill.getAttribute('data-target-page') || '';
+        pages.forEach(function (pg) {
+          var match = pg.getAttribute('data-step') === sid || (targetPage && pg.getAttribute('data-page') === targetPage && pg.getAttribute('data-step') === sid);
+          pg.classList.toggle('active', match);
+        });
+        if (actOut) actOut.textContent = pill.getAttribute('data-act-text') || '';
+        scene.setAttribute('data-active-step', String(idx));
+      }
+      pills.forEach(function (pill, i) {
+        pill.addEventListener('click', function () { activateStep(i); });
+      });
+      var prevBtn = scene.querySelector('[data-step-prev]');
+      var nextBtn = scene.querySelector('[data-step-next]');
+      if (prevBtn) prevBtn.addEventListener('click', function () { activateStep(Number(scene.getAttribute('data-active-step') || 0) - 1); });
+      if (nextBtn) nextBtn.addEventListener('click', function () { activateStep(Number(scene.getAttribute('data-active-step') || 0) + 1); });
+      if (pills.length) activateStep(0);
+    });
+  });
+
+  // 5. 页内 Tab 互斥切换（不改变页面滚动位置）
+  document.querySelectorAll('.tabbar').forEach(function (bar) {
+    var btns = Array.prototype.slice.call(bar.querySelectorAll('.tabx'));
+    var scope = bar.parentElement;
+    var panes = Array.prototype.slice.call(scope.querySelectorAll(':scope > .pane, :scope > .dx > .pane'));
+    btns.forEach(function (btn, idx) {
+      btn.addEventListener('click', function () {
+        var name = btn.textContent.trim();
+        btns.forEach(function (b) { b.classList.toggle('on', b === btn); });
+        panes.forEach(function (p, pi) {
+          var dp = (p.getAttribute('data-pane') || '').trim();
+          p.classList.toggle('on', dp ? dp === name : pi === idx);
+        });
+      });
+    });
+  });
+
+  // 6. data-go 锚点点击跳转对应步骤/页面
+  document.querySelectorAll('[data-go]').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var target = el.getAttribute('data-go');
+      var scene = el.closest('.scene');
+      if (!scene || !target) return;
+      var pills = Array.prototype.slice.call(scene.querySelectorAll('.step-pill[data-pages]'));
+      for (var i = 0; i < pills.length; i++) {
+        if ((pills[i].getAttribute('data-pages') || '').split(/s+/).indexOf(target) >= 0) {
+          pills[i].click();
+          break;
+        }
+      }
+    });
+  });
+})();
+
+</script>
+</body>
+</html>

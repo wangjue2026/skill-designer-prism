@@ -1,6 +1,7 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "foundation": "../00-foundation/viz-overlay-tokens.json",
+  "embedsBundle": "./catalog-embeds.json",
   "refPolicy": "库外自创可视化走 data-viz=\"REF\" 通道，但命中高频 Catalog 语义（攻击路径/拓扑、桑基、≥3 KPI 指标）时须在声明中显式写出排除对应 VIZ2-* 的对比理由（≥15 字），且不豁免基础对比度/可读性红线。",
   "items": [
     {
@@ -11,7 +12,16 @@
       "spec": "01-metrics/kpi-strip.md",
       "template": "01-metrics/kpi-strip.html",
       "legacyAliases": ["VIZ-01-A", "VIZ-01-A2", "VIZ-01-B2"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "D",
+      "variants": [
+        { "id": "A", "name": "粉彩无框分诊组卡（左总右分）", "whenToUse": "资产/终端列表顶，需同时展示总量分布+风险分项（≤2组）", "extractSel": "[data-viz-variant=\"A\"]", "clickSel": "button.seg-tab[data-tab=\"triage\"]", "fingerprints": ["kpi-triage-wrap", "kpi-group-card", "tint-card"] },
+        { "id": "B", "name": "4 列独立白卡 + Sparkline 微折线", "whenToUse": "监控大盘/统计首页，仅限有真实时序趋势数据的指标", "extractSel": "[data-viz-variant=\"B\"]", "clickSel": "button.seg-tab[data-tab=\"spark\"]", "fingerprints": ["kpi-strip-4", "kpi-spark-card"] },
+        { "id": "C", "name": "轻洗蓝渐变通栏（4 列等宽+图标徽章）", "whenToUse": "SASE/终端接入类列表顶，4 项状态平级概览", "extractSel": "[data-viz-variant=\"C\"]", "clickSel": "button.seg-tab[data-tab=\"wash\"]", "fingerprints": ["kpi-wash-bar", "kpi-wash-item"] },
+        { "id": "D", "name": "纯白去框线通栏（竖线居中分隔·跨产线通用）", "whenToUse": "XDR/aES/通用分析页，4~6 项指标以首格总量为主锚点", "extractSel": "[data-viz-variant=\"D\"]", "clickSel": "button.seg-tab[data-tab=\"white-strip\"]", "fingerprints": ["kpi-white-strip", "kpi-ws-item"] },
+        { "id": "E", "name": "非对称总分构成多栏卡（1 构成主卡 + 2 业务影响卡）", "whenToUse": "总量=高/中/低危拆解+业务影响/遏制点混合指标（如攻击路径全景）", "extractSel": "[data-viz-variant=\"E\"]", "clickSel": "button.seg-tab[data-tab=\"composite\"]", "fingerprints": ["kpi-comp-grid", "kpi-comp-card", "kpi-stack-bar"] },
+        { "id": "F", "name": "极简多栏状态/队列卡（顶部贴合 3px 语义横条）", "whenToUse": "治理任务、工单队列、告警处置页（待处理/治理中/已闭环）", "extractSel": "[data-viz-variant=\"F\"]", "clickSel": "button.seg-tab[data-tab=\"status-cards\"]", "fingerprints": ["kpi-status-grid", "kpi-status-card"] }
+      ]
     },
     {
       "key": "VIZ2-AI-INSIGHT",
@@ -21,7 +31,13 @@
       "spec": "01-metrics/ai-insight-card.md",
       "template": "01-metrics/ai-insight-card.html",
       "legacyAliases": ["VIZ-11-A"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "A",
+      "variants": [
+        { "id": "A", "name": "详情页结构化 AI 研判洞察卡", "whenToUse": "告警/事件详情页顶部或主区，呈现置信度+一句话结论+三支柱证据", "extractSel": "[data-viz-variant=\"A\"]", "clickSel": "button.seg-tab[data-tab=\"detail\"]", "fingerprints": ["ai-card", "ai-headline", "ai-pillars"] },
+        { "id": "B", "name": "列表顶 AI 巡检状态条", "whenToUse": "列表分诊页顶部轻量呈现 AI 后台巡检结论与一键聚焦入口", "extractSel": "[data-viz-variant=\"B\"]", "clickSel": "button.seg-tab[data-tab=\"banner\"]", "fingerprints": ["ai-banner", "pulse-dot"] },
+        { "id": "C", "name": "轻量 AI 总结容器（VIZ-11-A）", "whenToUse": "日志/会话/报告内嵌一段可收起复制的模型生成摘要", "extractSel": "[data-viz-variant=\"C\"]", "clickSel": "button.seg-tab[data-tab=\"summary\"]", "fingerprints": ["ai-summary-card"] }
+      ]
     },
     {
       "key": "VIZ2-OBJ-DIST",
@@ -31,7 +47,13 @@
       "spec": "01-metrics/object-distribution.md",
       "template": "01-metrics/object-distribution.html",
       "legacyAliases": ["VIZ-09-A", "VIZ-09-B", "VIZ-09-C", "VIZ-10-A", "VIZ-10-B"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "A",
+      "variants": [
+        { "id": "A", "name": "三色分段分布 + 2px 细竖条风险榜", "whenToUse": "体验质量/风险等级三段分布 + 共性特征聚类或高频风险 TOP5", "extractSel": "[data-viz-variant=\"A\"]", "clickSel": "button.seg-tab[data-tab=\"triage\"]", "fingerprints": ["obj-dist-3", "cluster-grid", "rank-list"] },
+        { "id": "B", "name": "多列网格分布 + 双列 Top10 名次排行卡", "whenToUse": "OS/版本/类型多格占比分布 + 双列紧凑 Top10 榜单", "extractSel": "[data-viz-variant=\"B\"]", "clickSel": "button.seg-tab[data-tab=\"gridrank\"]", "fingerprints": ["gridrank-row", "grid-dist-2col"] },
+        { "id": "C", "name": "紧凑多类微卡分布（无描边微底色）", "whenToUse": "半宽/窄栏空间内展示 3~4 类互斥定位去向占比微卡", "extractSel": "[data-viz-variant=\"C\"]", "clickSel": "button.seg-tab[data-tab=\"compact\"]", "fingerprints": ["compact-dist-4"] }
+      ]
     },
     {
       "key": "VIZ2-OBJ-HEADER",
@@ -41,7 +63,11 @@
       "spec": "01-metrics/object-header-card.md",
       "template": "01-metrics/object-header-card.html",
       "legacyAliases": ["VIZ-02"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "DEFAULT",
+      "variants": [
+        { "id": "DEFAULT", "name": "详情页顶部单对象身份摘要卡", "whenToUse": "下钻详情页或宽抽屉顶部承载单对象名称、状态与核心键值属性", "extractSel": "[data-viz-variant=\"DEFAULT\"]", "fingerprints": ["obj-header-card", "obj-hd-top", "obj-fields"] }
+      ]
     },
     {
       "key": "VIZ2-CHARTS-CORE",
@@ -51,7 +77,13 @@
       "spec": "02-charts/standard-charts.md",
       "template": "02-charts/standard-charts.html",
       "legacyAliases": ["CHART-柱状图·基础-竖向", "CHART-折线图·面积", "CHART-饼图·环形带总数"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "BAR",
+      "variants": [
+        { "id": "BAR", "name": "基础竖向柱状图（短分类名 TOP 对比）", "whenToUse": "分类数 ≤8 且名称简短的单序列数值对比", "extractSel": "[data-viz-variant=\"BAR\"]", "fingerprints": ["chart-box", "bar-rect"] },
+        { "id": "AREA", "name": "面积趋势折线图（含均值虚线与异常峰值点）", "whenToUse": "连续时间序列单/双指标波动趋势（采样点 ≥7）", "extractSel": "[data-viz-variant=\"AREA\"]", "fingerprints": ["chart-box", "chart-legend"] },
+        { "id": "DONUT", "name": "中心带总数环形构成图", "whenToUse": "互斥分类 ≤6 项的构成占比且需突出总量锚点", "extractSel": "[data-viz-variant=\"DONUT\"]", "fingerprints": ["donut-layout"] }
+      ]
     },
     {
       "key": "VIZ2-CHART-BAR",
@@ -61,7 +93,14 @@
       "spec": "02-charts/bar-charts.md",
       "template": "02-charts/bar-charts.html",
       "legacyAliases": ["CHART-柱状图·基础-横向", "CHART-柱状图·分组-竖向", "CHART-柱状图·堆叠-竖向", "CHART-柱状图·参考线"],
-      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"],
+      "defaultVariant": "HBAR",
+      "variants": [
+        { "id": "HBAR", "name": "横向柱状图（长分类名排行）", "whenToUse": "URL/规则名/部门名等长标签分类排行，免除文字旋转", "extractSel": "[data-viz-variant=\"HBAR\"]", "fingerprints": ["chart-box", "hb-row"] },
+        { "id": "GROUPED", "name": "分组对比柱状图（双系列对照）", "whenToUse": "本周 vs 上周、阻断 vs 告警等双系列并列对照", "extractSel": "[data-viz-variant=\"GROUPED\"]", "fingerprints": ["chart-box", "chart-legend"] },
+        { "id": "STACKED", "name": "堆叠柱状图（总量与等级构成）", "whenToUse": "既看各类目总量高低，又看内部高/中/低危构成比例", "extractSel": "[data-viz-variant=\"STACKED\"]", "fingerprints": ["chart-box", "chart-legend"] },
+        { "id": "MARKLINE", "name": "阈值参考线柱状图（超基线红标）", "whenToUse": "存在明确 SLA/安全水位基线，需一眼识别越界对象", "extractSel": "[data-viz-variant=\"MARKLINE\"]", "fingerprints": ["chart-box"] }
+      ]
     },
     {
       "key": "VIZ2-CHART-LINE",
@@ -71,7 +110,12 @@
       "spec": "02-charts/line-charts.md",
       "template": "02-charts/line-charts.html",
       "legacyAliases": ["CHART-折线图·基础", "CHART-折线图·平滑", "CHART-折线图·双Y轴"],
-      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"],
+      "defaultVariant": "MULTI",
+      "variants": [
+        { "id": "MULTI", "name": "多系列平滑折线图（≤4 线）", "whenToUse": "多区域/多节点/多协议同量纲时序趋势对比", "extractSel": "[data-viz-variant=\"MULTI\"]", "fingerprints": ["chart-box", "chart-legend"] },
+        { "id": "DUAL", "name": "双 Y 轴趋势图（量级与比率/时延同屏）", "whenToUse": "请求量(左轴柱/线) vs 错误率/时延(右轴线)因果关联对照", "extractSel": "[data-viz-variant=\"DUAL\"]", "fingerprints": ["chart-box", "chart-legend"] }
+      ]
     },
     {
       "key": "VIZ2-CHART-PIE",
@@ -81,7 +125,12 @@
       "spec": "02-charts/pie-charts.md",
       "template": "02-charts/pie-charts.html",
       "legacyAliases": ["CHART-饼图·环形", "CHART-饼图·图例带数值百分比", "CHART-饼图·玫瑰"],
-      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"],
+      "defaultVariant": "RING",
+      "variants": [
+        { "id": "RING", "name": "带数值与百分比对齐图例环形图", "whenToUse": "需精确核对各分项绝对数值与占比百分比的构成分析", "extractSel": "[data-viz-variant=\"RING\"]", "fingerprints": ["pie-layout", "pie-legend"] },
+        { "id": "ROSE", "name": "南丁格尔玫瑰图（半径面积编码层级差异）", "whenToUse": "分类间量级差距显著、需强化头部突出感的构成展示", "extractSel": "[data-viz-variant=\"ROSE\"]", "fingerprints": ["pie-layout", "pie-legend"] }
+      ]
     },
     {
       "key": "VIZ2-CHART-MATRIX",
@@ -91,7 +140,12 @@
       "spec": "02-charts/matrix-sparkline.md",
       "template": "02-charts/matrix-sparkline.html",
       "legacyAliases": ["CHART-热力矩阵", "CHART-行内微图"],
-      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"]
+      "states": ["normal", "loading", "empty", "zero_or_missing", "error_degraded"],
+      "defaultVariant": "HEATMAP",
+      "variants": [
+        { "id": "HEATMAP", "name": "7×24h 双维色阶热力矩阵", "whenToUse": "星期×时段、部门×风险类型等双维交叉密度分布", "extractSel": "[data-viz-variant=\"HEATMAP\"]", "fingerprints": ["hm-legend", "hm-cell"] },
+        { "id": "SPARKLINE", "name": "表格行内 Sparkline 微图组（面积/细柱/占比）", "whenToUse": "高密列表单元格内嵌近 7 天微趋势或配额微条", "extractSel": "[data-viz-variant=\"SPARKLINE\"]", "fingerprints": ["spark-table"] }
+      ]
     },
     {
       "key": "VIZ2-SANKEY",
@@ -102,7 +156,11 @@
       "template": "03-topology/sankey-flow.html",
       "engine": "tools/viz-engine.js#renderSankeySVG",
       "legacyAliases": [],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "DEFAULT",
+      "variants": [
+        { "id": "DEFAULT", "name": "多级流量分流/漏斗收敛桑基图", "whenToUse": "入口来源 → 风险分类/关键节点 → 处置去向的多级分流与收敛", "extractSel": "[data-viz-variant=\"DEFAULT\"]", "fingerprints": ["viz-svg-wrap", "sankey-flow", "sankey-node"] }
+      ]
     },
     {
       "key": "VIZ2-ATTACK-PATH",
@@ -113,7 +171,11 @@
       "template": "03-topology/attack-path.html",
       "engine": "tools/viz-engine.js#renderLayeredTopoSVG",
       "legacyAliases": ["VIZ-08-B", "VIZ-08-E"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "DEFAULT",
+      "variants": [
+        { "id": "DEFAULT", "name": "因果攻击链路拓扑 + 底部选中节点证据抽屉条", "whenToUse": "单起安全事件/失陷主机详情页还原完整因果链路并就地核验证据", "extractSel": "[data-viz-variant=\"DEFAULT\"]", "fingerprints": ["viz-svg-wrap", "evidence-drawer-bar"] }
+      ]
     },
     {
       "key": "VIZ2-LINK-SEGMENTS",
@@ -123,7 +185,12 @@
       "spec": "03-topology/link-segments.md",
       "template": "03-topology/link-segments.html",
       "legacyAliases": ["VIZ-08-C"],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "A",
+      "variants": [
+        { "id": "A", "name": "极简线性单链路（无分叉单行指标）", "whenToUse": "终端→网关→应用等 3~5 段单一路径快速定界哪一段慢/断", "extractSel": "[data-viz-variant=\"A\"]", "clickSel": "button.seg-tab[data-variant=\"linear\"]", "fingerprints": ["linear-track", "lin-node", "lin-seg"] },
+        { "id": "B", "name": "双胶囊精细分段诊断版", "whenToUse": "需在每个节点与分段同时呈现双指标胶囊与详细探针回执", "extractSel": "[data-viz-variant=\"B\"]", "clickSel": "button.seg-tab[data-variant=\"capsule\"]", "fingerprints": ["link-track", "link-node", "link-seg"] }
+      ]
     },
     {
       "key": "VIZ2-AGG-TOPO",
@@ -134,7 +201,13 @@
       "template": "03-topology/aggregated-link-topo.html",
       "engine": "tools/viz-engine.js#renderAggTopoSVG",
       "legacyAliases": [],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "N21",
+      "variants": [
+        { "id": "N21", "name": "多对 1 汇聚型链路拓扑", "whenToUse": "多分支/多入口汇聚访问单一核心应用或高杠杆遏制点", "extractSel": "[data-viz-variant=\"N21\"]", "clickSel": "button.seg-tab[data-mode=\"n21\"]", "fingerprints": ["topo-stage", "focus-bar"] },
+        { "id": "12N", "name": "1 对多扇出型链路拓扑", "whenToUse": "单失陷源/单跳板向外横向扩散波及多个目标资产", "extractSel": "[data-viz-variant=\"12N\"]", "clickSel": "button.seg-tab[data-mode=\"12n\"]", "fingerprints": ["topo-stage", "focus-bar"] },
+        { "id": "M2N", "name": "多对多网状分层链路拓扑", "whenToUse": "多入口 → 多跳板/遏制点 → 多核心资产的全景攻击路径网", "extractSel": "[data-viz-variant=\"M2N\"]", "clickSel": "button.seg-tab[data-mode=\"m2n\"]", "fingerprints": ["topo-stage", "focus-bar"] }
+      ]
     },
     {
       "key": "VIZ2-TIME-SLICE",
@@ -144,7 +217,11 @@
       "spec": "04-timeline/time-slice-bar.md",
       "template": "04-timeline/time-slice-bar.html",
       "legacyAliases": [],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "DEFAULT",
+      "variants": [
+        { "id": "DEFAULT", "name": "等距时间切片探针连通轴", "whenToUse": "按固定周期（如每5分钟）拨测/心跳连通性的离散正常/抖动/异常切片定位", "extractSel": "[data-viz-variant=\"DEFAULT\"]", "fingerprints": ["slice-stage", "slice-track", "slice-detail-bar"] }
+      ]
     },
     {
       "key": "VIZ2-STATUS-TIMELINE",
@@ -154,7 +231,12 @@
       "spec": "04-timeline/status-band-timeline.md",
       "template": "04-timeline/status-band-timeline.html",
       "legacyAliases": [],
-      "states": ["normal", "loading", "empty", "error_degraded"]
+      "states": ["normal", "loading", "empty", "error_degraded"],
+      "defaultVariant": "FAULT",
+      "variants": [
+        { "id": "FAULT", "name": "含连续恶化段的三档状态区间时间线", "whenToUse": "聚焦异常/劣化时间窗口，隐藏原始复杂指标数值映射为正常/一般/差三档", "extractSel": "[data-viz-variant=\"FAULT\"]", "clickSel": "button.mode-tab[data-mode=\"fault\"]", "fingerprints": ["band-stage", "band-canvas", "summary-bar"] },
+        { "id": "HEALTHY", "name": "全时段健康基线状态区间时间线", "whenToUse": "展示治理后恢复平稳或全时段健康守护状态证明", "extractSel": "[data-viz-variant=\"HEALTHY\"]", "clickSel": "button.mode-tab[data-mode=\"healthy\"]", "fingerprints": ["band-stage", "band-canvas", "summary-bar"] }
+      ]
     }
   ]
 }

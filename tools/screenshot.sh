@@ -113,6 +113,7 @@ trap 'rm -rf "$TMP_PROFILE"' EXIT
 FILE_URL="file://${ABS_HTML}"
 
 COMMON_FLAGS=(
+  "--no-sandbox"
   "--disable-gpu"
   "--no-first-run"
   "--no-default-browser-check"
@@ -127,7 +128,7 @@ COMMON_FLAGS=(
 )
 
 if [ "$KIND" = "headless_shell" ]; then
-  "$BIN" "${COMMON_FLAGS[@]}" "$FILE_URL" >/dev/null 2>&1
+  "$BIN" "--headless" "${COMMON_FLAGS[@]}" "$FILE_URL" >/dev/null 2>&1
 else
   "$BIN" "--headless=new" "${COMMON_FLAGS[@]}" "$FILE_URL" >/dev/null 2>&1
 fi
