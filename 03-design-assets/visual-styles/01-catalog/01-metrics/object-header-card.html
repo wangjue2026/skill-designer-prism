@@ -3,116 +3,126 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>VIZ2-OBJ-HEADER · 顶部对象信息卡</title>
+<title>VIZ2-OBJ-HEADER · 顶部对象信息卡（4 种排版变体）</title>
 <style>
 :root {
   --color-blue-l50: #E8F4FF;
+  --color-blue-l10: #4FA1FF;
   --color-blue: #1C6EFF;
+  --color-blue-d10: #1458CC;
   --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;
   --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;
   --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;
   --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;
-
   --bg-canvas: #F2F5F9;
   --bg-surface: #FFFFFF;
   --bg-sub: #F7F9FC;
   --border-hairline: #E5E9F0;
+  --border-light: #EEF1F6;
   --text-primary: #1E232B;
   --text-secondary: #454C59;
   --text-muted: #6F7785;
   --text-weak: #94A0B2;
-
   --font-sans: "Inter", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
   --font-num: "Outfit", "DIN Alternate", "Inter", "PingFang SC", sans-serif;
   --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-
   --motion-dur-fast: 150ms;
   --motion-dur-base: 220ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --motion-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
-
   --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
   --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-primary);
-  background: var(--bg-canvas);
-  padding: 20px 24px 48px;
-  -webkit-font-smoothing: antialiased;
+  font-family: var(--font-sans); font-size: 13px; line-height: 1.5;
+  color: var(--text-primary); background: var(--bg-canvas);
+  -webkit-font-smoothing: antialiased; padding: 20px 24px 48px;
 }
-.mono { font-family: var(--font-mono); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .sample-bar {
   max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center;
   justify-content: space-between; gap: 12px; flex-wrap: wrap;
 }
-.sample-wrap { max-width: 1280px; margin: 0 auto; }
 .state-switcher {
-  display: flex; align-items: center; gap: 6px; background: var(--bg-sub);
-  padding: 3px; border-radius: 6px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 2px;
+  background: #fff; padding: 3px; border-radius: 6px; box-shadow: 0 1px 2px rgba(15,23,42,.05);
 }
-.state-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+.state-label { font-size: 11px; color: var(--text-muted); padding: 0 8px; }
 .state-btn {
-  border: none; background: transparent; color: var(--text-secondary);
-  font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
-  font-family: inherit; transition: all var(--motion-dur-fast) var(--motion-ease-std);
+  border: none; background: transparent; color: var(--text-secondary); font-size: 12px;
+  padding: 4px 10px; border-radius: 4px; cursor: pointer; font-family: inherit;
+  transition: all var(--motion-dur-fast);
 }
 .state-btn:hover { color: var(--color-blue); }
-.state-btn.active {
-  background: #fff; color: var(--color-blue); font-weight: 600;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
+.state-btn.active { background: var(--color-blue-l50); color: var(--color-blue); font-weight: 600; }
+
+.sample-wrap { max-width: 1280px; margin: 0 auto; }
 .section { display: flex; flex-direction: column; gap: 12px; }
-.sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sec-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sec-title-group { display: flex; align-items: center; gap: 10px; }
 .sec-num {
   font-family: var(--font-num); font-size: 11px; font-weight: 700;
-  color: var(--color-blue); background: var(--color-blue-l50);
-  padding: 2px 7px; border-radius: 4px;
+  color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px;
 }
 .sec-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
-.sec-tag {
-  font-size: 11px; color: var(--text-muted); background: #fff;
-  padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+.seg-tabs {
+  display: inline-flex; background: #fff; padding: 3px; border-radius: 6px;
+  gap: 2px; box-shadow: 0 1px 2px rgba(15,23,42,.04); flex-wrap: wrap;
 }
+.seg-tab {
+  border: none; background: transparent; color: var(--text-muted); font-size: 12px;
+  padding: 5px 11px; border-radius: 4px; cursor: pointer; font-family: inherit;
+  transition: all var(--motion-dur-fast);
+}
+.seg-tab:hover { color: var(--text-primary); }
+.seg-tab.active { background: var(--color-blue-l50); color: var(--color-blue); font-weight: 600; }
+
 .btn-ghost {
   border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary);
   font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 5px; font-family: inherit;
+  display: inline-flex; align-items: center; gap: 5px; font-family: inherit; white-space: nowrap;
   transition: all var(--motion-dur-fast);
 }
 .btn-ghost:hover { border-color: var(--color-blue); color: var(--color-blue); }
+.btn-primary {
+  border: 1px solid var(--color-blue); background: var(--color-blue); color: #fff;
+  font-size: 12px; height: 28px; padding: 0 12px; border-radius: 4px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; font-family: inherit; font-weight: 500; white-space: nowrap;
+  transition: all var(--motion-dur-fast);
+}
+.btn-primary:hover { background: var(--color-blue-d10); border-color: var(--color-blue-d10); }
 .pill {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11px;
-  font-weight: 500; padding: 2px 8px; border-radius: 3px; line-height: 16px;
+  font-weight: 500; padding: 2px 8px; border-radius: 3px; line-height: 16px; white-space: nowrap;
 }
 .pill-ok { background: var(--sem-ok-bg); color: var(--sem-ok-text); }
 .pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
 .pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
+.pill-blue { background: var(--color-blue-l50); color: var(--color-blue); }
 .pill-mute { background: var(--sem-mute-bg); color: var(--sem-mute-text); }
 
-/* 顶部对象信息卡（VIZ-02 新审美重绘） */
+/* 公共外壳（轻洗蓝三段渐变） */
 .obj-header-card {
   background: linear-gradient(180deg, #EBF4FF 0%, #F7FAFF 52%, #FFFFFF 100%);
   border: 1px solid #DCEBFF;
   border-radius: 6px;
   box-shadow: var(--shadow-card);
-  padding: 18px 22px 20px;
+  padding: 16px 20px 18px;
 }
 .obj-hd-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
 }
-.obj-identity { display: flex; align-items: center; gap: 10px; }
+.obj-identity { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.obj-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.obj-hd-meta { font-size: 12px; color: var(--text-muted); }
+.obj-hd-sub {
+  font-size: 12.5px; color: var(--text-secondary); margin: -6px 0 14px;
+  line-height: 1.5; word-break: break-all;
+}
 .obj-icon {
-  width: 28px; height: 28px; border-radius: 6px;
+  width: 28px; height: 28px; border-radius: 6px; flex-shrink: 0;
   background: rgba(28, 110, 255, 0.1); color: var(--color-blue);
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -121,18 +131,61 @@ body {
   cursor: pointer; transition: color var(--motion-dur-fast);
 }
 .obj-name:hover { color: var(--color-blue); }
+
+/* 变体 A：标准 4~6 列自由字段网格 */
 .obj-fields {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px 18px;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 18px;
 }
 .obj-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .obj-field label { font-size: 12px; color: var(--text-muted); }
 .obj-field span {
   font-size: 13px; font-weight: 500; color: var(--text-primary);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
 }
 .obj-field span.is-empty { color: var(--text-weak); font-weight: 400; }
+
+/* 变体 B：左身份摘要 + 右侧无框等距核心指标（上文本下数字，去子容器） */
+.obj-header-card.is-metrics {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 28px; padding: 16px 22px; flex-wrap: wrap;
+}
+.obj-metrics-left { flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 6px; }
+.obj-metrics-left .obj-hd-top { margin-bottom: 0; }
+.obj-metrics-left .obj-hd-sub { margin: 2px 0 0; }
+.obj-metrics-strip {
+  display: flex; align-items: center; gap: 32px; flex-shrink: 0;
+}
+.obj-metric-cell {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 56px;
+}
+.obj-metric-lbl { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.obj-metric-val { font-size: 20px; font-weight: 700; line-height: 1.15; color: var(--text-primary); text-align: left; }
+
+/* 变体 C：左侧风险/健康评分环 + 身份属性 + 右侧处置操作组 */
+.obj-header-card.is-score {
+  display: flex; align-items: center; gap: 18px; padding: 16px 20px; flex-wrap: wrap;
+}
+.obj-score-ring {
+  width: 64px; height: 64px; flex-shrink: 0; position: relative;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.obj-score-body { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 10px; }
+.obj-score-body .obj-hd-top { margin-bottom: 0; }
+.obj-score-body .obj-hd-sub { margin: -4px 0 0; }
+
+/* 变体 D：抽屉 / 窄栏紧凑两行身份头（高度 ~72px） */
+.obj-header-card.is-compact {
+  padding: 12px 16px; background: linear-gradient(180deg, #F0F6FF 0%, #FFFFFF 100%);
+}
+.obj-header-card.is-compact .obj-hd-top { margin-bottom: 8px; }
+.obj-header-card.is-compact .obj-name { font-size: 15px; }
+.obj-compact-kv {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px;
+  font-size: 12px; color: var(--text-muted);
+}
+.obj-compact-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.obj-compact-item b { color: var(--text-primary); font-weight: 500; }
+.obj-compact-sep { width: 1px; height: 11px; background: #DCE3EE; }
 
 /* 四态切换 */
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
@@ -141,8 +194,8 @@ body {
   background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px;
 }
 .state-overlay {
-  display: none; min-height: 112px; align-items: center; justify-content: center;
-  flex-direction: column; gap: 8px; text-align: center; padding: 20px;
+  display: none; min-height: 96px; align-items: center; justify-content: center;
+  flex-direction: column; gap: 8px; text-align: center; padding: 18px;
 }
 body[data-demo-state="loading"] .state-normal,
 body[data-demo-state="empty"] .state-normal,
@@ -167,7 +220,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 <div class="sample-bar">
   <div style="display:flex;align-items:center;gap:8px;">
     <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-OBJ-HEADER</span>
-    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">顶部对象信息卡</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">顶部对象信息卡（4 种通用排版）</span>
   </div>
   <div class="state-switcher" role="group" aria-label="五态演练">
     <span class="state-label">五态演练</span>
@@ -183,29 +236,124 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
     <div class="sec-hd">
       <div class="sec-title-group">
         <span class="sec-num">07</span>
-        <h2 class="sec-title">顶部对象信息卡（VIZ-02 新审美重绘）</h2>
-        <span class="sec-tag">适配场景：详情页 / 抽屉顶部单对象身份摘要</span>
+        <h2 class="sec-title">顶部对象信息卡（任意单对象自由字段通用）</h2>
+      </div>
+      <div class="seg-tabs" data-tab-group="objhd">
+        <button class="seg-tab active" data-tab="grid">变体 A · 标准属性网格头</button>
+        <button class="seg-tab" data-tab="metrics">变体 B · 左摘要 + 右核心指标带</button>
+        <button class="seg-tab" data-tab="score">变体 C · 风险评分环 + 处置操作</button>
+        <button class="seg-tab" data-tab="compact">变体 D · 抽屉紧凑两行头</button>
       </div>
     </div>
 
-    <div class="obj-header-card state-normal" data-viz-variant="DEFAULT">
-      <div class="obj-hd-top">
-        <div class="obj-identity">
-          <span class="obj-icon">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-          </span>
-          <b class="obj-name mono" onclick="showToast('已复制对象标识：PC-DEV-001')">PC-DEV-001</b>
-          <span class="pill pill-ok" style="cursor:pointer;" onclick="showToast('状态变更记录：08:42 上线 · 持续稳定')">在线</span>
+    <!-- 变体 A：标准 4~6 列自由属性网格头 -->
+    <div data-pane-group="objhd" data-pane="grid" data-viz-variant="A">
+      <div class="obj-header-card state-normal">
+        <div class="obj-hd-top">
+          <div class="obj-identity">
+            <span class="obj-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            </span>
+            <b class="obj-name mono" onclick="showToast('已复制对象标识：PC-DEV-001')">PC-DEV-001</b>
+            <span class="pill pill-ok" style="cursor:pointer;" onclick="showToast('状态变更记录：08:42 上线 · 持续稳定')">在线</span>
+          </div>
+          <div class="obj-actions"><button class="btn-ghost" onclick="showToast('已复制终端基础摘要')">复制信息</button></div>
         </div>
-        <button class="btn-ghost" onclick="showToast('已复制终端基础摘要')">复制信息</button>
+        <div class="obj-fields">
+          <div class="obj-field"><label>所属组织</label><span>研发一部</span></div>
+          <div class="obj-field"><label>操作系统</label><span>Windows 11 22H2</span></div>
+          <div class="obj-field"><label>接入网关</label><span class="mono">GW-SZ-01</span></div>
+          <div class="obj-field"><label>在线时长</label><span>3 小时 12 分</span></div>
+          <div class="obj-field"><label>健康状态</label><span style="color:var(--sem-ok-text);">正常</span></div>
+          <div class="obj-field"><label>最近活动</label><span>2 分钟前</span></div>
+        </div>
       </div>
-      <div class="obj-fields">
-        <div class="obj-field"><label>所属组织</label><span>研发一部</span></div>
-        <div class="obj-field"><label>操作系统</label><span>Windows 11 22H2</span></div>
-        <div class="obj-field"><label>接入网关</label><span class="mono">GW-SZ-01</span></div>
-        <div class="obj-field"><label>在线时长</label><span>3 小时 12 分</span></div>
-        <div class="obj-field"><label>健康状态</label><span style="color:var(--sem-ok-text);">正常</span></div>
-        <div class="obj-field"><label>最近活动</label><span>2 分钟前</span></div>
+    </div>
+
+    <!-- 变体 B：左身份摘要 + 右侧核心大数指标带（路径/事件/任务详情专用） -->
+    <div data-pane-group="objhd" data-pane="metrics" data-viz-variant="B" style="display:none;">
+      <div class="obj-header-card is-metrics state-normal">
+        <div class="obj-metrics-left">
+          <div class="obj-hd-top">
+            <div class="obj-identity">
+              <span class="obj-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg></span>
+              <b class="obj-name mono" onclick="showToast('已复制编号：PATH-1042')">PATH-1042</b>
+              <span class="pill pill-err">高危</span>
+              <span class="pill pill-blue">外网接入</span>
+              <span class="obj-hd-meta">最近更新 2026-12-07 09:40</span>
+            </div>
+          </div>
+          <div class="obj-hd-sub">外网接入面 → 前置应用节点 → 接入网关 → 运维堡垒 → 统一身份目录 → 核心账务库</div>
+        </div>
+        <div class="obj-metrics-strip">
+          <div class="obj-metric-cell"><span class="obj-metric-lbl">跳数</span><span class="obj-metric-val num">6</span></div>
+          <div class="obj-metric-cell"><span class="obj-metric-lbl">证据数</span><span class="obj-metric-val num">6</span></div>
+          <div class="obj-metric-cell"><span class="obj-metric-lbl">核心资产</span><span class="obj-metric-val num" style="color:var(--sem-err-text);">2</span></div>
+          <div class="obj-metric-cell"><span class="obj-metric-lbl">置信度</span><span class="obj-metric-val num" style="color:var(--color-blue);">0.92</span></div>
+        </div>
+        <div class="obj-actions">
+          <button class="btn-ghost" onclick="showToast('已复制编号 PATH-1042')">复制编号</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 变体 C：左侧风险/健康评分环 + 身份属性 + 右侧主次处置按钮 -->
+    <div data-pane-group="objhd" data-pane="score" data-viz-variant="C" style="display:none;">
+      <div class="obj-header-card is-score state-normal">
+        <div class="obj-score-ring" title="风险评分 92 / 100">
+          <svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#FFE4E2" stroke-width="5"/>
+            <circle cx="32" cy="32" r="26" fill="none" stroke="#D9363E" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.3 163.4" transform="rotate(-90 32 32)"/>
+            <text x="32" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#D9363E" class="num">92</text>
+            <text x="32" y="46" text-anchor="middle" font-size="9.5" fill="#6F7785">高危分</text>
+          </svg>
+        </div>
+        <div class="obj-score-body">
+          <div class="obj-hd-top">
+            <div class="obj-identity">
+              <b class="obj-name mono" onclick="showToast('已复制主机标识：SRV-FIN-DB01')">SRV-FIN-DB01</b>
+              <span class="pill pill-err">失陷风险</span>
+              <span class="pill pill-warn">待隔离处置</span>
+              <span class="obj-hd-meta">核心财务数据区 · 10.12.99.5</span>
+            </div>
+            <div class="obj-actions">
+              <button class="btn-primary" onclick="showToast('已发起一键隔离确认')">一键隔离</button>
+              <button class="btn-ghost" onclick="showToast('已复制资产摘要')">复制信息</button>
+            </div>
+          </div>
+          <div class="obj-fields" style="grid-template-columns:repeat(4,minmax(0,1fr));">
+            <div class="obj-field"><label>业务系统</label><span>核心账务库集群</span></div>
+            <div class="obj-field"><label>波及攻击路径</label><span class="num" style="color:var(--sem-err-text);">18 条高危</span></div>
+            <div class="obj-field"><label>安全责任人</label><span>财务运维组 · 周明</span></div>
+            <div class="obj-field"><label>首次告警时间</label><span class="num">2026-12-07 08:15</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 变体 D：抽屉 / 窄栏紧凑两行身份头 -->
+    <div data-pane-group="objhd" data-pane="compact" data-viz-variant="D" style="display:none;">
+      <div class="obj-header-card is-compact state-normal">
+        <div class="obj-hd-top">
+          <div class="obj-identity">
+            <span class="obj-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg></span>
+            <b class="obj-name mono" onclick="showToast('已复制节点标识：KP-01 · 接入网关')">KP-01 · 接入网关节点</b>
+            <span class="pill pill-err">P0 遏制点</span>
+            <span class="pill pill-mute">待收敛</span>
+          </div>
+          <div class="obj-actions">
+            <button class="btn-ghost" onclick="showToast('已复制节点摘要')">复制</button>
+          </div>
+        </div>
+        <div class="obj-compact-kv">
+          <span class="obj-compact-item">覆盖路径 <b class="num">41 条</b></span>
+          <span class="obj-compact-sep"></span>
+          <span class="obj-compact-item">保护核心资产 <b class="num">9 个</b></span>
+          <span class="obj-compact-sep"></span>
+          <span class="obj-compact-item">节点地址 <b class="mono">10.12.4.18</b></span>
+          <span class="obj-compact-sep"></span>
+          <span class="obj-compact-item">最近快照 <b class="num">09:40</b></span>
+        </div>
       </div>
     </div>
 
@@ -227,7 +375,7 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
       <div style="font-size:12px;color:var(--text-muted);">对象可能已被移除或当前账号暂无查看权限</div>
     </div>
     <div class="obj-header-card state-overlay state-error">
-      <span class="pill pill-warn">对象实时状态拉取超时（PC-DEV-001）</span>
+      <span class="pill pill-warn">对象实时状态拉取超时</span>
       <div style="font-size:12px;color:var(--text-muted);">身份基础属性暂不可用，下方历史日志与策略 Tab 仍可正常浏览</div>
       <button class="btn-ghost" onclick="setGlobalState('normal')">重新加载</button>
     </div>
@@ -253,6 +401,18 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
   };
   document.querySelectorAll('.state-btn').forEach(btn => {
     btn.addEventListener('click', () => setGlobalState(btn.getAttribute('data-set-state')));
+  });
+  document.querySelectorAll('.seg-tabs').forEach(group => {
+    const gName = group.getAttribute('data-tab-group');
+    group.querySelectorAll('.seg-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        group.querySelectorAll('.seg-tab').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll(`[data-pane-group="${gName}"]`).forEach(p => {
+          p.style.display = p.getAttribute('data-pane') === target ? '' : 'none';
+        });
+      });
+    });
   });
 })();
 </script>

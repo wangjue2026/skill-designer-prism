@@ -458,7 +458,7 @@ const cases = [
   },
   {
     id: 'RT-26',
-    name: 'Batch F 正向集成标杆 + 官方 37 变体回归：spec-shell 1440px + 一步直出 KPI#E / SANKEY / OBJ-DIST#D + inline-flex 胶囊 → 0 误杀全绿',
+    name: 'Batch F 正向集成标杆 + 官方 44 变体回归：spec-shell 1440px + 一步直出 KPI#E / SANKEY / OBJ-DIST#D(stack) + inline-flex 胶囊 → 0 误杀全绿',
     run() {
       const specShell = require('./spec-shell');
       const vizRef = require('./viz-ref');
@@ -466,7 +466,7 @@ const cases = [
       const catalog = vizRef.loadCatalog();
       const embeds = vizRef.loadEmbeds();
 
-      // 1. 全量 37 个官方 Catalog 变体过 F2 骨相/色板/指纹校验零误杀
+      // 1. 全量 39 个官方 Catalog 变体过 F2 骨相/色板/指纹校验零误杀
       for (const item of catalog.items) {
         for (const v of item.variants) {
           const full = `${item.key}#${v.id}`;
@@ -481,14 +481,15 @@ const cases = [
       const kpiR = vizRef.resolveItem(catalog, 'VIZ2-KPI-STRIP#E');
       const skR = vizRef.resolveItem(catalog, 'VIZ2-SANKEY#DEFAULT');
       const distR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#D');
+      const distStackSpec = { ...vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), layout: 'stack', title: '业务影响构成', sub: '按受影响对象维度拆解' };
       const vizStyles = [
         vizRef.renderEmbedWithData(embeds, kpiR.item, kpiR.variant, vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E'), 'css'),
         vizRef.renderEmbedWithData(embeds, skR.item, skR.variant, vizRef.getSchemaExample('VIZ2-SANKEY', 'DEFAULT'), 'css'),
-        vizRef.renderEmbedWithData(embeds, distR.item, distR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), 'css'),
+        vizRef.renderEmbedWithData(embeds, distR.item, distR.variant, distStackSpec, 'css'),
       ].join('\n');
       const kpiDom = vizRef.renderEmbedWithData(embeds, kpiR.item, kpiR.variant, vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E'), 'html');
       const skDom = vizRef.renderEmbedWithData(embeds, skR.item, skR.variant, vizRef.getSchemaExample('VIZ2-SANKEY', 'DEFAULT'), 'html');
-      const distDom = vizRef.renderEmbedWithData(embeds, distR.item, distR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), 'html');
+      const distDom = vizRef.renderEmbedWithData(embeds, distR.item, distR.variant, distStackSpec, 'html');
 
       const outDir = path.join(TMP, '_output', 'rt26-good');
       fs.mkdirSync(outDir, { recursive: true });
@@ -550,6 +551,159 @@ const cases = [
       const rV05 = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-05`);
       return !rViz.ok && /数图比例尺穿帮/.test(rViz.out) && /数图比例矛盾/.test(rViz.out)
         && !rV05.ok && /疑似硬拉白壳充等高/.test(rV05.out);
+    },
+  },
+  {
+    id: 'RT-28',
+    name: 'Batch G1 复合资产倒灌拦截：Part1 标 single-rank-list(right-1fr) 却硬套双栏复合件 OBJ-DIST#B → SP-W-12 必拦并指向 #RANK',
+    run() {
+      const vizRef = require('./viz-ref');
+      const vizAudit = require('./viz-audit');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+      const rB = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#B');
+      const sketch = `<details class="handoff"><table class="block-ledger"><tr><td>P1</td><td>高优攻击路径清单</td><td>dist-rank</td><td>single-rank-list</td><td>right-1fr</td><td>side · 仅右栏 5 条高优路径</td></tr></table></details>`;
+      const spec = `<!doctype html><html><head>${vizRef.formatEmbedSnippet(embeds, rB.item, rB.variant, 'css')}</head><body><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container">${vizRef.formatEmbedSnippet(embeds, rB.item, rB.variant, 'html')}</div><h4>映射清单</h4><table><tr><td>VIZ2-OBJ-DIST#B</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-OBJ-DIST" data-decl-variant="B"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-DIST#B</td></tr></table></div></body></html>`;
+      const res = vizAudit.audit(spec, { sketchHtml: sketch });
+      const joined = res.errors.join('；');
+      return res.errors.length > 0 && /几何\/变体错配/.test(joined) && /VIZ2-OBJ-DIST#RANK/.test(joined);
+    },
+  },
+  {
+    id: 'RT-29',
+    name: 'Batch G2 V-04 堵漏：纵向 stack 态 OBJ-DIST#D、独立榜 #RANK 与 #BAR-RANK 独占 100% 通栏 → V-04 真量测必三拦',
+    run() {
+      const vizRef = require('./viz-ref');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+      const rD = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#D');
+      const rR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#RANK');
+      const rBR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#BAR-RANK');
+      const css = vizRef.renderEmbedWithData(embeds, rD.item, rD.variant, { ...vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), layout: 'stack' }, 'css');
+      const dStack = vizRef.renderEmbedWithData(embeds, rD.item, rD.variant, { ...vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), layout: 'stack', title: '主要业务影响' }, 'html');
+      const rankFull = vizRef.renderEmbedWithData(embeds, rR.item, rR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'RANK'), 'html');
+      const barRankFull = vizRef.renderEmbedWithData(embeds, rBR.item, rBR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'BAR-RANK'), 'html');
+      const f = writeTmp('rt29-v04-fullwidth.html', `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#F7F9FC}.doc{max-width:1360px;margin:0 auto;padding:24px;background:#FFF}.wf-shell{background:#FFF;border:1px solid #E1E5EB}.wf-body{padding:16px;background:#F7F9FC;display:flex;flex-direction:column;gap:12px}</style>${css}</head><body><div class="doc"><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container"><div class="wf-shell"><div class="wf-body">${dStack}${rankFull}${barRankFull}</div></div></div></div></body></html>`);
+      const rV04 = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-04`);
+      return !rV04.ok && /VIZ2-OBJ-DIST#D/.test(rV04.out) && /VIZ2-OBJ-DIST#RANK/.test(rV04.out) && /VIZ2-OBJ-DIST#BAR-RANK/.test(rV04.out);
+    },
+  },
+  {
+    id: 'RT-30',
+    name: 'Batch G4 几何错配 + 同列穿模 + 详情顶未打标摘要头：linear-chain 误套 ATTACK-PATH#DEFAULT 与裸写 AP-1042 摘要 → 必全拦',
+    run() {
+      const vizRef = require('./viz-ref');
+      const vizAudit = require('./viz-audit');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+      const rAp = vizRef.resolveItem(catalog, 'VIZ2-ATTACK-PATH#DEFAULT');
+      // 构造同列 4 节点串联（产生 x2 <= x1 的回折穿模连线）
+      const badApSpec = {
+        title: 'AP-1042 攻击路径',
+        layers: [
+          { title: '入口', nodes: [{ id: 'n1', label: '互联网入口' }] },
+          { title: '横向节点', nodes: [{ id: 'n2', label: 'Web 集群' }, { id: 'n3', label: 'VPN 网关' }, { id: 'n4', label: '运维跳板' }, { id: 'n5', label: '域控' }] },
+          { title: '目标', nodes: [{ id: 'n6', label: 'ERP 核心库' }] }
+        ],
+        edges: [{ from: 'n1', to: 'n2', risk: true }, { from: 'n2', to: 'n3', risk: true }, { from: 'n3', to: 'n4', risk: true }, { from: 'n4', to: 'n5', risk: true }, { from: 'n5', to: 'n6', risk: true }]
+      };
+      const apCss = vizRef.renderEmbedWithData(embeds, rAp.item, rAp.variant, badApSpec, 'css');
+      const apDom = vizRef.renderEmbedWithData(embeds, rAp.item, rAp.variant, badApSpec, 'html');
+      const sketch = `<details class="handoff"><table class="block-ledger"><tr><td>P1</td><td>路径身份头</td><td>obj-header</td><td>entity-header-metrics</td><td>page-header-full</td><td>header · AP-1042</td></tr><tr><td>P1</td><td>AP-1042 全链路径</td><td>topo</td><td>linear-chain</td><td>main-full</td><td>hero · 6跳单向链</td></tr></table></details>`;
+      const spec = `<!doctype html><html><head>${apCss}</head><body><h5 id="page-01">Page-01：路径详情（整页）</h5><div class="wf-container"><div class="wf-shell"><div class="wf-body"><div class="path-header-card"><b>AP-1042</b><button>复制编号</button><div class="summary-stat">6 跳</div><div class="summary-stat">6 条证据</div><div class="summary-stat">0.92 置信度</div></div>${apDom}</div></div></div><h4>映射清单</h4><table><tr><td>VIZ2-ATTACK-PATH#DEFAULT</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-ATTACK-PATH" data-decl-variant="DEFAULT"><table><tr><td><b>件型键</b></td><td>VIZ2-ATTACK-PATH#DEFAULT</td></tr></table></div></body></html>`;
+      const res = vizAudit.audit(spec, { sketchHtml: sketch });
+      const joined = res.errors.join('；');
+      return /同列穿模/.test(joined) && /VIZ2-ATTACK-PATH#LINEAR/.test(joined) && /裸手写对象摘要头/.test(joined) && /VIZ2-OBJ-HEADER#B/.test(joined);
+    },
+  },
+  {
+    id: 'RT-31',
+    name: 'Batch G 正向集成大标杆 + 真失配 Clone & Polish：2fr 流宽拓扑‖1fr 无进度条独立榜 + 底部3列辅助带 + 对象指标头#B + 单向6跳链 + 合规REF → 0 误杀全绿',
+    run() {
+      const specShell = require('./spec-shell');
+      const vizRef = require('./viz-ref');
+      const vizAudit = require('./viz-audit');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+
+      const kpiR = vizRef.resolveItem(catalog, 'VIZ2-KPI-STRIP#E');
+      const topoR = vizRef.resolveItem(catalog, 'VIZ2-AGG-TOPO#M2N');
+      const rankR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#RANK');
+      const auxR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#D');
+      const hdrR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-HEADER#B');
+      const linR = vizRef.resolveItem(catalog, 'VIZ2-ATTACK-PATH#LINEAR');
+
+      const topoSpec = { ...vizRef.getSchemaExample('VIZ2-AGG-TOPO', 'M2N'), height: 390 };
+      const styles = [
+        vizRef.renderEmbedWithData(embeds, kpiR.item, kpiR.variant, vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E'), 'css'),
+        vizRef.renderEmbedWithData(embeds, topoR.item, topoR.variant, topoSpec, 'css'),
+        vizRef.renderEmbedWithData(embeds, rankR.item, rankR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'RANK'), 'css'),
+        vizRef.renderEmbedWithData(embeds, hdrR.item, hdrR.variant, vizRef.getSchemaExample('VIZ2-OBJ-HEADER', 'B'), 'css'),
+        vizRef.renderEmbedWithData(embeds, linR.item, linR.variant, vizRef.getSchemaExample('VIZ2-ATTACK-PATH', 'LINEAR'), 'css'),
+      ].join('\n');
+
+      const kpiDom = vizRef.renderEmbedWithData(embeds, kpiR.item, kpiR.variant, vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E'), 'html');
+      const topoDom = vizRef.renderEmbedWithData(embeds, topoR.item, topoR.variant, topoSpec, 'html');
+      const rankDom = vizRef.renderEmbedWithData(embeds, rankR.item, rankR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'RANK'), 'html');
+      const auxDom = vizRef.renderEmbedWithData(embeds, auxR.item, auxR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), 'html');
+      const hdrDom = vizRef.renderEmbedWithData(embeds, hdrR.item, hdrR.variant, vizRef.getSchemaExample('VIZ2-OBJ-HEADER', 'B'), 'html');
+      const linDom = vizRef.renderEmbedWithData(embeds, linR.item, linR.variant, vizRef.getSchemaExample('VIZ2-ATTACK-PATH', 'LINEAR'), 'html');
+
+      const sketchHtml = `<details class="handoff"><table class="block-ledger">
+        <tr><td>P1</td><td>全局指标</td><td>kpi-strip</td><td>kpi-composite</td><td>top-full</td><td>header</td></tr>
+        <tr><td>P1</td><td>全景拓扑</td><td>topo</td><td>layered-m2n</td><td>left-2fr</td><td>hero</td></tr>
+        <tr><td>P1</td><td>高优清单</td><td>dist-rank</td><td>single-rank-list</td><td>right-1fr</td><td>side</td></tr>
+        <tr><td>P1</td><td>业务影响带</td><td>dist-rank</td><td>hetero-seg-grid</td><td>aux-band-3col</td><td>aux</td></tr>
+        <tr><td>P2</td><td>路径对象头</td><td>obj-header</td><td>entity-header-metrics</td><td>page-header-full</td><td>header</td></tr>
+        <tr><td>P2</td><td>单向全链</td><td>topo</td><td>linear-chain</td><td>main-full</td><td>hero</td></tr>
+        <tr><td>P2</td><td>策略仿真沙盘</td><td>custom-viz</td><td>custom-shape</td><td>half</td><td>aux</td></tr>
+      </table></details>`;
+
+      const outDir = path.join(TMP, '_output', 'rt31-good');
+      fs.mkdirSync(outDir, { recursive: true });
+      const html = specShell.buildSpecScaffoldHtml({
+        title: '攻击路径全景与详情',
+        productLine: 'XDR',
+        vizStyles: `${styles}\n<style>.pano-row{display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:stretch}.pano-row>.wf-col{display:flex;flex-direction:column}.pano-row .viz-embed,.pano-row .viz-embed>.card{flex:1;height:100%;display:flex;flex-direction:column}.pano-row .state-normal{flex:1;display:flex;flex-direction:column;justify-content:space-between}</style>`,
+        part2Body: `    <h3>6. 设计经验匹配与承接方案</h3>
+    <h4>6.1 需求类型分析</h4><p class="note">🛑 方案来源：用户选定 方案一 · 全景联动路线</p>
+    <h4>6.2 业务场景</h4><table><thead><tr><th>场景</th><th>突破点</th><th>决策域</th><th>经验</th><th>补充</th><th>页面</th></tr></thead><tbody><tr><td>S1</td><td>B1</td><td>D-11/D-12</td><td><span class="tag-exp">D12-EP02</span></td><td><span class="deriv">业务独立推导</span></td><td>Page-01/02</td></tr></tbody></table>
+    <h3>7. 最终解决方案与分页面详细设计</h3>
+    <h4 class="domain">7.1 攻击路径治理</h4>
+    <h5 id="page-01">Page-01：攻击路径全景（独立页面 · 路径全景）</h5>
+    <ul><li><b>页面定位与核心任务</b>：左图右榜联动定位高危路径。</li><li><b>选用页面模板</b>：<code>page-table-overview</code></li><li><b>本页可视化件</b>：<code>VIZ2-KPI-STRIP#E</code> / <code>VIZ2-AGG-TOPO#M2N</code> / <code>VIZ2-OBJ-DIST#RANK</code> / <code>VIZ2-OBJ-DIST#D</code></li></ul>
+    <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>攻击路径全景</span></div><div class="wf-body" style="display:flex;flex-direction:column;gap:12px;">
+      ${kpiDom}
+      <div class="pano-row"><div class="wf-col">${topoDom}</div><div class="wf-col">${rankDom}</div></div>
+      ${auxDom}
+    </div></div><div class="wf-annotation">💡 <b>为什么这样布局</b>：严格继承 Part1 2fr:1fr 左右联动与底部 3 列轻辅助带。<br/>🧭 <b>这页能做什么</b>：进入：一级导航 ｜ 去向：点查看链路 → Page-02。<br/>🛡️ <b>哪些做不了、拦下后怎么提示</b>：空态展示说明。</div></div>
+    <details class="sec-fold" data-purpose="appendix"><summary>🧾 Page-01 映射清单</summary><div class="sec-fold-body"><table><tbody><tr><td>VIZ2-KPI-STRIP#E</td><td>VIZ2-AGG-TOPO#M2N</td><td>VIZ2-OBJ-DIST#RANK</td><td>VIZ2-OBJ-DIST#D</td></tr></tbody></table></div></details>
+    <details class="sec-fold" data-purpose="appendix"><summary>🧩 Page-01 可视化件声明</summary><div class="sec-fold-body">
+      <div class="viz-decl" data-decl-viz="VIZ2-KPI-STRIP" data-decl-variant="E"><table><tr><td><b>件型键</b></td><td>VIZ2-KPI-STRIP#E</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-KPI-STRIP#E</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="VIZ2-AGG-TOPO" data-decl-variant="M2N"><table><tr><td><b>件型键</b></td><td>VIZ2-AGG-TOPO#M2N</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-AGG-TOPO#M2N</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="VIZ2-OBJ-DIST" data-decl-variant="RANK"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-DIST#RANK</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-OBJ-DIST#RANK</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="VIZ2-OBJ-DIST" data-decl-variant="D"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-DIST#D</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-OBJ-DIST#D</td></tr></table></div>
+    </div></details>
+    <h5 id="page-02">Page-02：路径详情（独立页面 · 单条攻击路径）</h5>
+    <ul><li><b>页面定位与核心任务</b>：单条 6 跳顺序证据核验。</li><li><b>选用页面模板</b>：<code>page-detail</code></li><li><b>本页可视化件</b>：<code>VIZ2-OBJ-HEADER#B</code> / <code>VIZ2-ATTACK-PATH#LINEAR</code> / <code>REF</code></li></ul>
+    <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>路径详情</span></div><div class="wf-body" style="display:flex;flex-direction:column;gap:12px;">
+      ${hdrDom}
+      ${linDom}
+      <div class="wf-row"><div class="wf-col"><div class="wf-card" data-viz="REF" data-viz-w="half" style="min-height:96px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>阻断收益沙盘推演</b><span style="color:#1C6EFF;font-weight:600">预计阻断 41 条路径</span></div><div style="color:#454C59;line-height:1.6">阻断 KP-01（VPN 网关）后可同步切断互联网侧 41 条可达高危链路，并直接保护 ERP 核心库与客户数据平台等 9 个核心业务资产。</div></div></div><div class="wf-col"><div class="wf-card" style="min-height:96px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>优先处置动作建议</b><span style="color:#12A679;font-weight:600">低业务影响</span></div><div style="color:#454C59;line-height:1.6">优先收敛公网 443 端口暴露面、强制开启硬件双因素认证，并对运维跳板机实施最小权限白名单访问控制。</div></div></div></div>
+    </div></div><div class="wf-annotation">💡 <b>为什么这样布局</b>：左摘要+右指标对象头置顶，单向 6 跳顺序展开，底部半宽推演沙盘。<br/>🧭 <b>这页能做什么</b>：进入：Page-01 查看链路 ｜ 去向：返回全景。<br/>🛡️ <b>哪些做不了、拦下后怎么提示</b>：空态展示说明。</div></div>
+    <details class="sec-fold" data-purpose="appendix"><summary>🧾 Page-02 映射清单</summary><div class="sec-fold-body"><table><tbody><tr><td>VIZ2-OBJ-HEADER#B</td><td>VIZ2-ATTACK-PATH#LINEAR</td><td>REF</td></tr></tbody></table></div></details>
+    <details class="sec-fold" data-purpose="appendix"><summary>🧩 Page-02 可视化件声明</summary><div class="sec-fold-body">
+      <div class="viz-decl" data-decl-viz="VIZ2-OBJ-HEADER" data-decl-variant="B"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-HEADER#B</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-OBJ-HEADER#B</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="VIZ2-ATTACK-PATH" data-decl-variant="LINEAR"><table><tr><td><b>件型键</b></td><td>VIZ2-ATTACK-PATH#LINEAR</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-ATTACK-PATH#LINEAR</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="REF"><table><tr><td><b>件型键</b></td><td>REF</td></tr><tr><td><b>语义与失配说明</b></td><td>CATALOG_MISMATCH（策略阻断收益对比沙盘属于库外 custom-shape，现有 Catalog 暂无治理前后对照沙盘件，采用 Clone &amp; Polish 复用 Part1 骨架并收敛至 00-foundation Token；【资产库待补建议：Batch H 新增 VIZ2-DIFF-CARD】）</td></tr></table></div>
+    </div></details>`,
+        contractJson: JSON.stringify({ vizKeys: ['VIZ2-KPI-STRIP#E', 'VIZ2-AGG-TOPO#M2N', 'VIZ2-OBJ-DIST#RANK', 'VIZ2-OBJ-DIST#D', 'VIZ2-OBJ-HEADER#B', 'VIZ2-ATTACK-PATH#LINEAR'] }),
+      });
+      const specFile = path.join(outDir, 'design-spec-rt31.html');
+      fs.writeFileSync(specFile, html, 'utf8');
+      const rAudit = vizAudit.audit(html, { sketchHtml });
+      const rV = runCmd(`node tools/visual-audit.js "${specFile}" --profile=wireframe --only=V-03,V-04,V-05,V-14,V-23,V-24`);
+      return rAudit.errors.length === 0 && rV.ok && /V-04/.test(rV.out) && /V-05/.test(rV.out);
     },
   },
 ];

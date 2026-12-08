@@ -210,6 +210,17 @@ function verifyCatalogCraftAndData(pid, key, variantId, innerHtml) {
         }
       }
     }
+  } else if (key === 'VIZ2-ATTACK-PATH' && variantId === 'DEFAULT') {
+    // Batch G4：拦截把单向多跳顺序路径硬塞进 #DEFAULT 3 列泳道导致的同列节点垂直叠放 + 连线回折穿模
+    const svgM = innerHtml.match(/<svg\b[\s\S]*?<\/svg>/i);
+    if (svgM) {
+      const svg = svgM[0];
+      const backEdges = [...svg.matchAll(/<path\b[^>]*\bd=["']M\s*([\d.]+)[,\s]+[\d.]+\s+C[^"']*?\s([\d.]+)[,\s]+[\d.]+["'][^>]*>/gi)]
+        .filter((m) => parseFloat(m[2]) <= parseFloat(m[1]) + 4);
+      if (backEdges.length >= 2) {
+        errs.push(`${pid} \`VIZ2-ATTACK-PATH#DEFAULT\` 检测到 ${backEdges.length} 条连线起终点横向回折/同列穿模（疑似把单向多跳顺序路径硬塞进了同一泳道列），单条线性顺序链请改选 \`VIZ2-ATTACK-PATH#LINEAR\``);
+      }
+    }
   }
   return errs;
 }
@@ -299,6 +310,10 @@ const VALID_BLOCK_CARRIERS = new Set([
   'filter-toolbar', 'table', 'form', 'custom-viz',
 ]);
 
+const VALID_SHAPE_RE = /\b(kpi-flat|kpi-composite|kpi-triage|kpi-queue|kpi-spark|single-entity-header|entity-header-metrics|entity-header-score|entity-header-compact|linear-chain|link-segments-detail|link-segments|dag-causal|agg-n21|agg-12n|layered-m2n|sankey-flow|tri-seg-dist|feature-cluster|bar-rank-list|single-rank-list|grid-dist-top10|compact-micro-cards|hetero-seg-grid|hetero-seg-stack|bar-v|bar-h|bar-grouped|bar-stacked|bar-markline|line-area|line-multi|line-dual|pie-donut|pie-ring|pie-rose|matrix-heatmap|matrix-sparkline|time-slice|status-band-healthy|status-band|ai-detail|ai-banner|ai-summary|custom-shape)\b/i;
+
+const VALID_SLOT_RE = /\b(left-2fr|right-1fr|left-1fr|aux-band-3col|aux-band|page-header-full|top-full|main-full|half|side|full|table-cell)\b/i;
+
 function parseBlockLedger(sketchHtml, selectedPlan) {
   if (!sketchHtml) return { found: false, rows: [] };
   const handoffM = String(sketchHtml).match(/<details[^>]*class="[^"]*handoff[^"]*"[^>]*>([\s\S]*?)<\/details>/i);
@@ -313,9 +328,13 @@ function parseBlockLedger(sketchHtml, selectedPlan) {
   while ((tm = trRe.exec(tblM[1])) !== null) {
     const tds = [...tm[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => stripTags(m[1]));
     if (tds.length < 3) continue;
-    // 支持 4 列（页面 | 区块名称 | 承载类型 | 设计呈现定义）或 5 列（方案 | 页面 | 区块名称 | 承载类型 | 设计呈现定义）
-    let plan = '', page = '', blockName = '', carrierRaw = '', desc = '';
-    if (tds.length >= 5 && /方案|共用|A|B|全/i.test(tds[0])) {
+    // 支持 4 列（页面 | 区块名称 | 承载类型 | 设计呈现定义）、5 列（含方案列或 shape/slot）与 6 列四维画像（页面 | 区块名称 | 承载类型 | 几何形态 shape | 槽位与联动 slot | 权重与呈现定义）
+    let plan = '', page = '', blockName = '', carrierRaw = '', shapeRaw = '', slotRaw = '', desc = '';
+    if (tds.length >= 6 && !/方案|共用|A|B|全/i.test(tds[0])) {
+      [page, blockName, carrierRaw, shapeRaw, slotRaw, desc] = tds;
+    } else if (tds.length >= 7 && /方案|共用|A|B|全/i.test(tds[0])) {
+      [plan, page, blockName, carrierRaw, shapeRaw, slotRaw, desc] = tds;
+    } else if (tds.length >= 5 && /方案|共用|A|B|全/i.test(tds[0])) {
       [plan, page, blockName, carrierRaw, desc] = tds;
     } else {
       [page, blockName, carrierRaw, desc] = tds;
@@ -330,7 +349,18 @@ function parseBlockLedger(sketchHtml, selectedPlan) {
     }
     const carrierM = String(carrierRaw || '').toLowerCase().match(/\b(kpi-strip|sankey|topo|bar-chart|line-chart|pie-chart|matrix-chart|dist-rank|ai-insight|obj-header|timeline|filter-toolbar|table|form|custom-viz)\b/);
     const carrier = carrierM ? carrierM[1] : String(carrierRaw || '').trim().toLowerCase();
-    rows.push({ plan, page, blockName, carrier, desc: desc || '' });
+    const joinedRest = [shapeRaw, slotRaw, desc].filter(Boolean).join(' ');
+    const shapeM = (shapeRaw || joinedRest).match(VALID_SHAPE_RE);
+    const slotM = (slotRaw || joinedRest).match(VALID_SLOT_RE);
+    rows.push({
+      plan,
+      page,
+      blockName,
+      carrier,
+      shape: shapeM ? shapeM[1].toLowerCase() : '',
+      slot: slotM ? slotM[1].toLowerCase() : '',
+      desc: desc || '',
+    });
   }
   return { found: true, rows };
 }
@@ -461,6 +491,18 @@ function hasKpiStripPattern(html) {
   return metricBoxes >= 3;
 }
 
+// Batch G4：检测详情页顶部未挂 data-viz 的裸手写对象摘要头（如 P3 路径详情顶手写 AP-1042 + 4 指标 + 复制编号）
+function hasUnmarkedObjHeaderPattern(pageBodyHtml, wfOutsideViz) {
+  const isDetailPage = /详情|Detail/i.test(pageBodyHtml.slice(0, 600));
+  if (!isDetailPage) return false;
+  const headSlice = wfOutsideViz.slice(0, 2600);
+  const plainHead = stripTags(headSlice);
+  const hasCopyOrObjId = /(?:复制编号|复制标识|复制信息|[A-Z]{2,5}-\d{3,6})/.test(plainHead);
+  const hasDetailMetrics = /(?:跳|证据|核心资产|置信度|最近更新|所属组织|操作系统|风险等级)/.test(plainHead);
+  const hasMultiFieldDivs = (headSlice.match(/<(?:div|span)[^>]*class="[^"]*(?:summary|meta|metric|stat|field|kv|header-card|path-head|obj-head)[^"]*"/gi) || []).length >= 3;
+  return hasCopyOrObjId && hasDetailMetrics && hasMultiFieldDivs;
+}
+
 function extractSpecContract(rawHtml) {
   const m = String(rawHtml || '').match(/<script[^>]*id=["']spec-contract["'][^>]*>([\s\S]*?)<\/script>/i);
   if (!m) return null;
@@ -532,6 +574,10 @@ function audit(html, opts) {
   const allUsedVariantKeys = new Set();
   const allUsedBaseKeys = new Set();
   const pageBaseKeysMap = new Map();
+  const pageFullKeysMap = new Map();
+  const pageHasValidMismatchRefMap = new Map();
+  const catalogRaw = JSON.parse(fs.readFileSync(CATALOG_INDEX, 'utf-8'));
+  const { matchCatalogVariant } = require('./viz-ref');
 
   segs.forEach((seg) => {
     const body = seg.split(/<h5[^>]*id="page-/)[0];
@@ -590,15 +636,22 @@ function audit(html, opts) {
     }
 
     const wfOutsideV2 = stripBalancedVizBlocks(wf, 'VIZ2-[^"]*');
+    const wfOutsideAllViz = stripBalancedVizBlocks(wfOutsideV2, 'REF');
     const pageHasKpi = hasKpiStripPattern(wfOutsideV2);
+    const pageHasUnmarkedObjHeader = hasUnmarkedObjHeaderPattern(body, wfOutsideAllViz);
     const pageHasSvg = hasNonIconSvg(wf);
+    const pageHasOutsideV2Svg = hasNonIconSvg(wfOutsideV2);
     const wfPlain = stripTags(wf);
 
     if (!decls.length && !vizes.length) {
-      if (pageHasKpi || pageHasSvg) {
-        errors.push(`${pid} 线框区含 ${pageHasKpi ? 'KPI 指标条' : 'SVG 可视化'}，但缺少 data-viz 标注与《可视化件声明》（禁止跳过 Catalog 命中检查）`);
+      if (pageHasKpi || pageHasSvg || pageHasUnmarkedObjHeader) {
+        errors.push(`${pid} 线框区含 ${pageHasKpi ? 'KPI 指标条' : (pageHasUnmarkedObjHeader ? '未打标的详情页顶部对象摘要头（请装配 VIZ2-OBJ-HEADER#A~D）' : 'SVG 可视化')}，但缺少 data-viz 标注与《可视化件声明》（禁止跳过 Catalog 命中检查）`);
       }
       return;
+    }
+
+    if (pageHasUnmarkedObjHeader && !vizes.some((v) => v.key === 'VIZ2-OBJ-HEADER')) {
+      errors.push(`${pid} 详情页顶部存在未挂 data-viz 的裸手写对象摘要头（严禁因误以为字段写死而弃用资产裸写！VIZ2-OBJ-HEADER#A~D 支持属性网格/指标带/评分环/抽屉紧凑 4 种排版与自由字段，请运行 \`node tools/viz-ref.js "VIZ2-OBJ-HEADER#B" --embed --data spec.json\`）`);
     }
 
     pages.push({
@@ -732,22 +785,31 @@ function audit(html, opts) {
       }
     });
 
-    // 4. 高频 Catalog 语义硬锁（v2.3：取消“写一句借口即可走 REF”的低成本后门，真正库外创新仍走 REF）
+    // 4. 高频 Catalog 语义硬锁（v2.4：支持真失配 CATALOG_MISMATCH + Clone & Polish 合法走 REF，已覆盖几何继续硬锁）
     const usedKeys = new Set(vizes.map((v) => v.key));
+    const usedFullKeys = new Set(vizes.map((v) => (v.variant ? `${v.key}#${v.variant}` : v.key).toUpperCase()));
     usedKeys.forEach((k) => { if (k && k !== 'REF') allUsedBaseKeys.add(k); });
     pageBaseKeysMap.set(pid, usedKeys);
+    pageFullKeysMap.set(pid, usedFullKeys);
     const refBlocks = vizes.filter((v) => v.key === 'REF');
     const v2Count = vizes.filter((v) => /^VIZ2-/.test(v.key)).length;
     const refDeclsText = decls.filter((d) => d.key === 'REF').map((d) => d.text).join(' ');
+    const hasMismatchRefDecl = refBlocks.length > 0 && /(?:CATALOG_MISMATCH|几何冲突|槽位冲突|库外新几何|失配|Clone\s*&\s*Polish|资产库待补)/i.test(refDeclsText) && refDeclsText.length >= 40;
+    pageHasValidMismatchRefMap.set(pid, hasMismatchRefDecl);
+    const pageLedgerCustom = blockLedger.found && blockLedger.rows.some((r) => {
+      const pNumM = String(r.page || '').match(/(\d+)/);
+      const targetPid = pNumM ? `Page-${pNumM[1].padStart(2, '0')}` : '';
+      return (!targetPid || targetPid === pid) && (r.carrier === 'custom-viz' || r.shape === 'custom-shape' || (r.shape && !matchCatalogVariant(catalogRaw, r.shape, r.slot).matched));
+    });
     const refInnerPlain = refBlocks.map((v) => v.plain + ' ' + v.inner).join(' ');
     const hasSankeySemantics = /(桑基|流向带|流带宽度|sankey)/i.test(wfPlain + ' ' + refDeclsText + ' ' + refInnerPlain)
-      && (pageHasSvg || /sankey|流带|流向/i.test(refInnerPlain));
-    const hasTopoSemantics = pageHasSvg && /(攻击路径|拓扑|遏制点|跳板|横向移动|链路图|路径全景)/.test(wfPlain + ' ' + refDeclsText)
-      && !hasSankeySemantics;
+      && (pageHasOutsideV2Svg || /sankey|流带|流向/i.test(refInnerPlain));
+    const hasTopoSemantics = pageHasOutsideV2Svg && /(攻击路径|拓扑|遏制点|跳板|横向移动|链路图|路径全景)/.test(wfPlain + ' ' + refDeclsText)
+      && !hasSankeySemantics && !(hasMismatchRefDecl && pageLedgerCustom);
     const hasStackedDistSemantics = refBlocks.some((rb) =>
       /(业务影响构成|堆叠|构成条|占比分布|对象分布|Top\s*\d+|排行)/i.test(rb.plain + ' ' + rb.inner)
       && !/(瀑布|trace|沙盘|对话轨|原理图|联动预览|指引卡)/i.test(rb.plain + ' ' + refDeclsText)
-    );
+    ) && !(hasMismatchRefDecl && pageLedgerCustom);
 
     if (hasSankeySemantics && !usedKeys.has('VIZ2-SANKEY')) {
       errors.push(`${pid} 含桑基/流带语义却未装配 VIZ2-SANKEY#DEFAULT（严禁借 REF 手绘粗糙方块桑基！请用 \`node tools/viz-ref.js "VIZ2-SANKEY#DEFAULT" --embed\` + \`node tools/viz-engine.js --sankey\` 按真实业务数据还原）`);
@@ -762,7 +824,7 @@ function audit(html, opts) {
     }
 
     if (hasStackedDistSemantics && !usedKeys.has('VIZ2-CHART-BAR') && !usedKeys.has('VIZ2-OBJ-DIST') && !usedKeys.has('VIZ2-CHARTS-CORE')) {
-      errors.push(`${pid} 含业务影响构成/堆叠占比/对象分布语义却落成 REF 手绘（请装配 VIZ2-CHART-BAR#STACKED·HBAR 或 VIZ2-OBJ-DIST#A~C，严禁手绘单色粗条敷衍）`);
+      errors.push(`${pid} 含业务影响构成/堆叠占比/对象分布语义却落成 REF 手绘（请装配 VIZ2-CHART-BAR#STACKED·HBAR 或 VIZ2-OBJ-DIST#DIST/#CLUSTER/#BAR-RANK/#RANK/#C/#D，严禁手绘单色粗条敷衍）`);
     }
 
     // F2 #3：UI 工艺黑话泄露拦截（如副标题直接写“柱宽 5px · 流带 .19 透明度 / 堆叠柱 · 总量与内部对象构成同屏”）
@@ -780,22 +842,51 @@ function audit(html, opts) {
       }
     }
 
-    // 全页 REF 滥用红线：同页 ≥2 个 REF 且 0 个 VIZ2-*，同时具备标准概览/图表语义时直接阻断
-    if (refBlocks.length >= 2 && v2Count === 0 && (pageHasKpi || hasSankeySemantics || hasTopoSemantics || hasStackedDistSemantics)) {
+    // 全页 REF 滥用红线：同页 ≥2 个 REF 且 0 个 VIZ2-*，同时具备标准概览/图表语义时直接阻断（真失配且已合规登记时放行）
+    if (refBlocks.length >= 2 && v2Count === 0 && !(hasMismatchRefDecl && pageLedgerCustom) && (pageHasKpi || hasSankeySemantics || hasTopoSemantics || hasStackedDistSemantics)) {
       errors.push(`${pid} 出现全页 REF 滥用（${refBlocks.length} 个 REF、0 个 VIZ2-* 在册资产）：命中高频可视化语义时必须优先从 01-catalog/ 装配真实 VIZ2-*#VARIANT`);
     }
   });
 
-  // 4.5 前置契约（主防线）：Part1 文末 <details class="handoff"> block-ledger 1:1 跨文件强承接对账
+  // 4.5 前置契约（主防线 · v2.4 四段式匹配协议）：Part1 block-ledger 1:1 跨文件强承接 + shape↔geometry 精确变体校验
   if (ledgerVizRows.length) {
     ledgerVizRows.forEach((row) => {
-      const allowedV2 = CARRIER_TO_VIZ2[row.carrier] || [];
-      if (!allowedV2.length) return;
-      requiredByLedger.push({ ...row, requiredKeys: allowedV2 });
-      // 优先按页号精确对账（P1 ↔ Page-01），若页号重排则退回全说明书命中检查
       const pNumM = String(row.page || '').match(/(\d+)/);
       const targetPid = pNumM ? `Page-${pNumM[1].padStart(2, '0')}` : '';
       const pageKeys = targetPid && pageBaseKeysMap.has(targetPid) ? pageBaseKeysMap.get(targetPid) : null;
+      const pageFullKeys = targetPid && pageFullKeysMap.has(targetPid) ? pageFullKeysMap.get(targetPid) : null;
+
+      // 若 Part1 标了精确 shape，先查 Catalog 路由器判断是 MATCH 还是合法 CATALOG_MISMATCH
+      if (row.shape) {
+        if (row.shape === 'custom-shape') {
+          return; // 库外新几何合法走 REF Clone & Polish
+        }
+        const mRes = matchCatalogVariant(catalogRaw, row.shape, row.slot);
+        if (!mRes.matched) {
+          // 真正的 Catalog 失配：合法放行 REF（要求该页存在带失配说明的 REF 声明，不允许无账丢弃）
+          const okRef = (targetPid && pageHasValidMismatchRefMap.get(targetPid)) || [...pageHasValidMismatchRefMap.values()].some(Boolean);
+          if (!okRef && pageKeys && !pageKeys.has('REF')) {
+            errors.push(`Part1 block-ledger 区块 ${row.page || '某页'}「${row.blockName}」(shape=${row.shape}) 触发 CATALOG_MISMATCH，Part2 未声明 data-viz="REF"（Clone & Polish）也未承接`);
+          }
+          return;
+        }
+        const expectedFullKeys = mRes.candidates.map((c) => `${c.item.key}#${c.variant.id}`.toUpperCase());
+        const expectedBaseKeys = [...new Set(mRes.candidates.map((c) => c.item.key.toUpperCase()))];
+        requiredByLedger.push({ ...row, requiredKeys: expectedBaseKeys, expectedVariants: expectedFullKeys });
+        const hitExactInPage = pageFullKeys ? expectedFullKeys.some((fk) => pageFullKeys.has(fk)) : false;
+        const hitExactOverall = expectedFullKeys.some((fk) => allUsedVariantKeys.has(fk));
+        if (!hitExactInPage && !hitExactOverall) {
+          // 特别给出精准诊断：如 linear-chain 误套 ATTACK-PATH#DEFAULT，或 single-rank-list 误套三合一 OBJ-DIST#A
+          const actualInPage = pageFullKeys ? [...pageFullKeys].join(' / ') : '无';
+          errors.push(`Part1→Part2 几何/变体错配：${row.page || '某页'}「${row.blockName || row.carrier}」定性为 shape=\`${row.shape}\`${row.slot ? ` (slot=\`${row.slot}\`)` : ''}，唯一匹配变体为 ${expectedFullKeys.join(' / ')}（当前页面装配：${actualInPage}；严禁跨几何硬套或用三合一复合件倒灌冗余子块！）`);
+        }
+        return;
+      }
+
+      // 兼容旧版 4 列 block-ledger（无 shape 字段时退回 carrier 大类承接）
+      const allowedV2 = CARRIER_TO_VIZ2[row.carrier] || [];
+      if (!allowedV2.length) return;
+      requiredByLedger.push({ ...row, requiredKeys: allowedV2 });
       const hitInPage = pageKeys ? allowedV2.some((k) => pageKeys.has(k)) : false;
       const hitOverall = allowedV2.some((k) => allUsedBaseKeys.has(k));
       if (!hitInPage && !hitOverall) {

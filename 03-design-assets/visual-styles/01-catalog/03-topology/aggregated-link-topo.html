@@ -504,15 +504,13 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
       var key = l.from + '->' + l.to;
       var isDim = focused && !focused.activeLinks.has(key);
       var isAct = focused && focused.activeLinks.has(key);
-      var stroke = l.status === 'err' ? '#D9363E' : (l.status === 'warn' ? '#FA721B' : '#12A679');
-      var sw = l.status === 'err' ? (isAct ? 3.2 : 2.4) : (isAct ? 2.2 : 1.2);
-      var op = l.status === 'err' ? 0.96 : (l.status === 'warn' ? 0.85 : (isAct ? 0.88 : 0.24));
-      var dash = l.status === 'err' ? ' stroke-dasharray="5 3"' : '';
-      var clsFlow = l.status === 'err' ? ' class="topo-line-flow"' : '';
-      var arr = l.status === 'err' ? 'url(#arr-err)' : (l.status === 'warn' ? 'url(#arr-warn)' : 'url(#arr-ok)');
+      var stroke = l.status === 'err' ? '#D9363E' : (l.status === 'warn' ? '#FA721B' : '#94A0B2');
+      var baseW = l.weight ? Math.min(6, Math.max(1.5, Number(l.weight))) : (l.status === 'err' ? 3.2 : (l.status === 'warn' ? 2.2 : 1.5));
+      var sw = isAct ? baseW + 1 : baseW;
+      var op = l.status === 'err' ? (isAct ? 0.82 : 0.48) : (l.status === 'warn' ? (isAct ? 0.78 : 0.42) : (isAct ? 0.65 : 0.24));
       return '<g class="topo-link topo-trans' + (isDim ? ' topo-dim' : '') + '" data-link-idx="' + i + '">' +
         '<path d="' + d + '" fill="none" stroke="transparent" stroke-width="16"/>' +
-        '<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-opacity="' + op + '"' + dash + clsFlow + ' marker-end="' + arr + '"/>' +
+        '<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-opacity="' + op + '"/>' +
         '</g>';
     }).join('');
 
@@ -520,29 +518,23 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
       var p = pos[id], n = p.node;
       var isDim = focused && !focused.activeNodes.has(id);
       var isSel = focused && focused.type === 'node' && focused.id === id;
-      var fill = n.status === 'err' ? '#FFF1F0' : (n.status === 'warn' ? '#FFF7E6' : '#FFFFFF');
-      var stroke = isSel ? '#1C6EFF' : (n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#DCE3EE'));
-      var sw = isSel ? 2 : (n.status === 'err' ? 1.5 : 1);
-      var dot = n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#12A679');
+      var fill = n.tone === 'blue' ? '#EEF4FF' : (n.tone === 'mint' ? '#ECF9F4' : (n.tone === 'peach' ? '#FFF4EE' : '#FFFFFF'));
+      var stroke = isSel ? '#1C6EFF' : (n.tone === 'blue' ? '#BFDBFE' : (n.tone === 'mint' ? '#B7EB8F' : (n.tone === 'peach' ? '#FFE58F' : '#DCE3EE')));
+      var sw = isSel ? 1.8 : 1;
+      var subCol = n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#6F7785');
       var badge = n.badge
-        ? '<rect x="' + (p.w - 44) + '" y="26" width="36" height="15" rx="2" fill="' + (n.status === 'err' ? '#FFE4E2' : '#E8F4FF') + '"/>' +
-          '<text x="' + (p.w - 26) + '" y="37" text-anchor="middle" font-size="9.5" font-weight="600" fill="' + (n.status === 'err' ? '#82010E' : '#1458CC') + '">' + n.badge + '</text>'
+        ? '<rect x="' + (p.w / 2 - 22) + '" y="-11" width="44" height="17" rx="4" fill="#0F2D52"/>' +
+          '<text x="' + (p.w / 2) + '" y="1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">' + n.badge + '</text>'
         : '';
       return '<g class="topo-node topo-trans' + (isDim ? ' topo-dim' : '') + '" data-node-id="' + id + '" transform="translate(' + p.x + ',' + p.y + ')">' +
-        '<rect x="0" y="0" width="' + p.w + '" height="' + p.h + '" rx="5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>' +
-        '<circle cx="14" cy="16" r="3.5" fill="' + dot + '"/>' +
-        '<text x="25" y="20" font-size="12" font-weight="600" fill="#1E232B">' + n.label + '</text>' +
-        '<text x="25" y="36" font-size="10.5" fill="#454C59">' + n.sub + '</text>' +
+        '<rect x="0" y="0" width="' + p.w + '" height="' + p.h + '" rx="7" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>' +
+        '<text x="' + (p.w / 2) + '" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="#1E232B">' + n.label + '</text>' +
+        '<text x="' + (p.w / 2) + '" y="37" text-anchor="middle" font-size="10.5" fill="' + subCol + '">' + n.sub + '</text>' +
         badge + '</g>';
     }).join('');
 
     stageEl.innerHTML =
-      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;min-width:860px;height:' + H + 'px;display:block;" xmlns="http://www.w3.org/2000/svg">' +
-      '<defs>' +
-        '<marker id="arr-ok" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#12A679" fill-opacity="0.45"/></marker>' +
-        '<marker id="arr-warn" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#FA721B"/></marker>' +
-        '<marker id="arr-err" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#D9363E"/></marker>' +
-      '</defs>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">' +
       titlesSvg + '<g>' + linksSvg + '</g><g>' + nodesSvg + '</g>' + expandBtnSvg + '</svg>';
 
     /* 绑定事件 */

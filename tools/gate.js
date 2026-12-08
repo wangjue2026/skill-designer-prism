@@ -2188,18 +2188,19 @@ function runSP() {
     if (missInLedger.length) {
       lErrs.push('说明书使用了未在 04-装配台账 表 3 立账的可视化变体：' + missInLedger.join('、') + '（须先在台账表 3 确定 KEY#VARIANT 再落线框）');
     }
-    // 若 Part1 block-ledger 已定性标准可视化承载，核验 04-装配台账 表 3 不得全部甩进 REF
+    // 若 Part1 block-ledger 已定性并命中 Catalog 的标准可视化承载，核验 04-装配台账 表 3 精确变体承接（严禁全甩 REF）
     const reqFromBL = vres.requiredByLedger || [];
     if (reqFromBL.length) {
       const missBLInLedger = [];
       reqFromBL.forEach((r) => {
-        const hit = (r.requiredKeys || []).some((k) =>
-          [...ledgerVariantSet].some((lv) => lv === k || lv.startsWith(k + '#'))
-        );
-        if (!hit) missBLInLedger.push(`${r.page}·${r.blockName}(${r.carrier}→${(r.requiredKeys || []).join('/')})`);
+        const expVars = r.expectedVariants || [];
+        const hit = expVars.length
+          ? expVars.some((fk) => ledgerVariantSet.has(fk) || ledgerVariantSet.has(fk.split('#')[0]))
+          : (r.requiredKeys || []).some((k) => [...ledgerVariantSet].some((lv) => lv === k || lv.startsWith(k + '#')));
+        if (!hit) missBLInLedger.push(`${r.page}·${r.blockName}(${r.shape || r.carrier}→${(expVars.length ? expVars : (r.requiredKeys || [])).join('/')})`);
       });
       if (missBLInLedger.length) {
-        lErrs.push('表 3 未承接 Part1 block-ledger 前置定性的可视化承载（严禁在台账表 3 全甩进 REF）：' + missBLInLedger.join('、'));
+        lErrs.push('表 3 未承接 Part1 block-ledger 前置定性的可视化变体（严禁漏账、跨几何硬套或甩进 REF）：' + missBLInLedger.join('、'));
       }
     }
     if (lErrs.length) {

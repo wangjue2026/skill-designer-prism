@@ -1941,7 +1941,17 @@ function inferVizKind(b) {
   if (b.attrs && b.attrs['data-viz-kind']) return b.attrs['data-viz-kind'].trim();
   const dv = String((b.attrs && b.attrs['data-viz']) || '').trim().toUpperCase();
   const dvv = String((b.attrs && b.attrs['data-viz-variant']) || '').trim().toUpperCase();
-  if (/^VIZ2-(?:KPI-STRIP|OBJ-HEADER|AI-INSIGHT|OBJ-DIST)$/.test(dv)) return 'kpi';
+  if (/^VIZ2-(?:KPI-STRIP|OBJ-HEADER|AI-INSIGHT)$/.test(dv)) return 'kpi';
+  if (dv === 'VIZ2-OBJ-DIST') {
+    // Batch G2：撤销 VIZ2-OBJ-DIST 全系无条件豁免通栏的特权！
+    // #RANK / #BAR-RANK（独立侧栏摘要榜）严禁占通栏；#D 仅在 layout="grid"（.seg-bars-list.is-grid）横向多列紧凑辅助带时允许通栏，纵向堆叠 stack 严禁独占通栏！
+    if (dvv === 'RANK' || dvv === 'BAR-RANK') return 'bar';
+    if (dvv === 'D') {
+      const hasGrid = findAll(b, (x) => (x.cls || []).includes('is-grid') || (x.attrs && x.attrs['data-seg-layout'] === 'grid')).length > 0;
+      return hasGrid ? 'kpi' : 'bar';
+    }
+    return 'kpi';
+  }
   if (/^VIZ2-(?:ATTACK-PATH|AGG-TOPO|LINK-SEGMENTS)$/.test(dv)) return 'topo';
   if (dv === 'VIZ2-SANKEY') return 'sankey';
   if (/^VIZ2-(?:TIME-SLICE|STATUS-TIMELINE)$/.test(dv)) return 'tl';
@@ -2032,10 +2042,16 @@ function checkV04(root, rules, ctx) {
       // 尝试匹配对应 DOM 节点以补全 kind 推断
       const rawName = String(mv.label || '').replace(/^\[[^\]]+\]\s*/, '').trim();
       const matchedDom = domBlocks.find((db) => (db.attrs['data-viz'] || db.cls.join(' ') || db.tag).indexOf(rawName) >= 0) || domBlocks[idx] || null;
-      const inferred = matchedDom ? inferVizKind(matchedDom) : '';
+      let inferred = matchedDom ? inferVizKind(matchedDom) : '';
+      // Batch G2：若实测采集带了精确 dv / variant / isSegGrid，以真实 DOM 渲染态为最高依据
+      if (mv.dv === 'VIZ2-OBJ-DIST') {
+        if (mv.variant === 'RANK' || mv.variant === 'BAR-RANK') inferred = 'bar';
+        else if (mv.variant === 'D') inferred = mv.isSegGrid ? 'kpi' : 'bar';
+        else inferred = 'kpi';
+      }
       const kind = mv.kind || inferred || (/heat|matrix/.test(rawName) ? 'mx' : (/topo|path|link/.test(rawName) ? 'topo' : (/sankey/.test(rawName) ? 'sankey' : (/tl|slice|timeline/.test(rawName) ? 'tl' : 'bar'))));
       const isKpi = mv.kpi || kind === 'kpi';
-      const where = mv.label + (kind ? ` kind=${kind}` : '');
+      const where = mv.label + (mv.variant ? `#${mv.variant}` : '') + (kind ? ` kind=${kind}` : '');
       const ratio = mv.ratio;
       if (!Number.isFinite(ratio) || ratio < 0.85) return;
       if (ratio < 0.9) { warns.push(`${where} 宽占比 ${Math.round(ratio * 100)}%（0.85~0.9 待核）`); return; }

@@ -866,16 +866,30 @@ body {
   border-radius: 99px;
   transition: width var(--motion-dur-base) var(--motion-ease-out);
 }
-/* 变体 D：多维异构横向分段构成条（各行子类独立，8px 圆角分段彩轨 + 轨下 11px 轻量圆点子项） */
+/* 变体 D：多维异构横向分段构成条（支持通栏紧凑多列 .is-grid 与侧栏纵向堆叠双形态） */
 .seg-bars-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+.seg-bars-list.is-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--seg-cols, 3), minmax(0, 1fr));
+  gap: 12px;
 }
 .seg-bar-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.seg-bars-list.is-grid .seg-bar-row {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  padding: 12px 14px 11px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.025);
+  gap: 8px;
+  min-width: 0;
 }
 .seg-bar-head {
   display: flex;
@@ -884,14 +898,22 @@ body {
   gap: 12px;
 }
 .seg-bar-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.seg-bars-list.is-grid .seg-bar-title {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 .seg-bar-total {
   font-size: 15px;
   font-weight: 700;
   color: var(--text-primary);
+}
+.seg-bars-list.is-grid .seg-bar-total {
+  font-size: 20px;
+  line-height: 1.1;
 }
 .seg-bar-unit {
   font-size: 11px;
@@ -903,15 +925,19 @@ body {
   display: flex;
   align-items: stretch;
   gap: 2px;
-  height: 8px;
+  height: 6px;
   width: 100%;
-  border-radius: 4px;
+  border-radius: 99px;
   overflow: hidden;
-  background: var(--bg-sub);
+  background: #EDF1F7;
+}
+.seg-bars-list.is-grid .seg-bar-track {
+  height: 4px;
+  gap: 1.5px;
 }
 .seg-bar-seg {
   height: 100%;
-  border-radius: 2px;
+  border-radius: 99px;
   min-width: 4px;
   cursor: pointer;
   transition: opacity var(--motion-dur-fast);
@@ -921,14 +947,14 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 6px 12px;
   font-size: 11px;
   color: var(--text-muted);
 }
 .seg-bar-sub {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
 }
 .seg-bar-dot {
@@ -941,9 +967,17 @@ body {
   font-weight: 600;
   color: var(--text-secondary);
 }
+.seg-bar-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @media (max-width: 960px) {
   .compact-dist-demo-grid { grid-template-columns: 1fr; }
   .compact-dist-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg-bars-list.is-grid { grid-template-columns: 1fr; }
 }
 
 /* 2px 左侧语义细竖条 Top 5 摘要榜 */
@@ -985,6 +1019,98 @@ body {
 }
 .rank-title { position: relative; z-index: 1; font-size: 12.5px; color: var(--text-primary); font-weight: 500; }
 .rank-meta { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+
+/* 变体 RANK · 富摘要卡片行（无进度条 · 左信息右操作元信息两栏对称排版） */
+.rank-row.is-rich {
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 14px;
+  background: var(--bg-sub);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+}
+.rank-row.is-rich::before { display: none; }
+.rank-row.is-rich:hover { background: var(--bg-sub-hover); border-color: #D6E4FF; }
+.rank-rich-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rank-rich-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rank-rich-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.rank-rich-summary {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-rich-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rank-rich-side {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 78px;
+}
+.rank-rich-src {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.rank-rich-link {
+  color: var(--color-blue);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.rank-rich-link:hover { text-decoration: underline; }
+.rank-rich-score {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.rank-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-light);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.rank-card-foot-link {
+  color: var(--color-blue);
+  font-weight: 500;
+  cursor: pointer;
+}
 
 /* 2x3 共性特征聚类卡 */
 .cluster-grid {
@@ -1255,65 +1381,68 @@ body { padding: 20px 24px 48px; }
         <h2 class="sec-title">样板 5 · 对象分布图 & 条目摘要图</h2>
         <span class="sec-tag">融合「体验监控」三色分段分布 +「服务概览」2px 左侧语义细竖条榜单</span>
       </div>
-      <div class="seg-tabs" data-tab-group="dist">
-        <button class="seg-tab active" data-tab="triage">变体 A · 三色分布 + 2px 细竖条榜</button>
-        <button class="seg-tab" data-tab="gridrank">变体 B · 多列网格分布 + 名次排行卡</button>
-        <button class="seg-tab" data-tab="compact">变体 C · 紧凑多类微卡（窄空间无描边）</button>
-        <button class="seg-tab" data-tab="segbars">变体 D · 多维异构横向分段构成条</button>
+      <div class="seg-tabs" data-tab-group="dist" style="flex-wrap:wrap;">
+        <button class="seg-tab active" data-tab="dist">变体 DIST · 三色分段分布</button>
+        <button class="seg-tab" data-tab="cluster">变体 CLUSTER · 共性特征聚类</button>
+        <button class="seg-tab" data-tab="barrank">变体 BAR-RANK · 2px 细竖条榜</button>
+        <button class="seg-tab" data-tab="rank">变体 RANK · 富摘要条目榜</button>
+        <button class="seg-tab" data-tab="gridrank">变体 B · 网格分布 + Top10</button>
+        <button class="seg-tab" data-tab="compact">变体 C · 紧凑多类微卡</button>
+        <button class="seg-tab" data-tab="segbars">变体 D · 多维异构构成条</button>
       </div>
     </div>
 
-    <div data-pane-group="dist" data-pane="triage" data-viz-variant="A">
-    <div class="dist-grid">
-      <!-- 左列：拆分为两张独立可复用卡片（三色分段分布卡 + 共性特征聚类微卡） -->
-      <div style="display:flex;flex-direction:column;gap:14px;">
-        <!-- 独立件 1：三色分段对象分布卡 -->
-        <div class="card">
-          <div class="card-hd">
-            <div class="card-title">监控对象体验质量分布 <span class="card-sub">独立件 · 三色分段分布</span></div>
-            <span style="font-size:11px;color:var(--text-weak);">点击状态胶囊联动下钻</span>
-          </div>
-          <div class="state-normal">
-            <div class="obj-dist-3" id="obj-dist-mount" style="margin-bottom:0;"></div>
-          </div>
-          <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:110px;"></div></div>
-          <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">全网对象体验均正常，暂无异常分布</div></div>
-          <div class="state-overlay state-error"><span class="pill pill-warn">分布统计不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+    <!-- 独立变体 DIST：三色分段对象分布卡 -->
+    <div data-pane-group="dist" data-pane="dist" data-viz-variant="DIST">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">监控对象体验质量分布 <span class="card-sub">三色分段健康度分布</span></div>
+          <span style="font-size:11px;color:var(--text-weak);">点击状态胶囊联动下钻</span>
         </div>
+        <div class="state-normal">
+          <div class="obj-dist-3" id="obj-dist-mount" style="margin-bottom:0;"></div>
+        </div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:110px;"></div></div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">全网对象体验均正常，暂无异常分布</div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">分布统计不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
+    </div>
 
-        <!-- 独立件 2：异常共性特征聚类卡 -->
-        <div class="card">
-          <div class="card-hd">
-            <div class="card-title">异常共性特征识别（TOP 4） <span class="card-sub">独立件 · 共性归因聚类</span></div>
-            <span style="font-size:11px;color:var(--text-weak);">自动聚类</span>
-          </div>
-          <div class="state-normal">
-            <div class="cluster-grid">
-              <div class="cluster-item" onclick="showToast('已筛选：同地区 · 广州（6人 / 2分支）')">
-                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同地区</span><b>广州</b></div>
-                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">6人</b> / 2分支</span>
-              </div>
-              <div class="cluster-item" onclick="showToast('已筛选：同 POP · 广州POP02（5人 / 2分支）')">
-                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同POP</span><b>广州POP02</b></div>
-                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">5人</b> / 2分支</span>
-              </div>
-              <div class="cluster-item" onclick="showToast('已筛选：同链路 · 马尼拉→深圳代理（4人 / 1分支）')">
-                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同链路</span><b>马尼拉→深圳</b></div>
-                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">4人</b> / 1分支</span>
-              </div>
-              <div class="cluster-item" onclick="showToast('已筛选：同应用 · OA 审批系统（9人 / 3分支）')">
-                <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同应用</span><b>OA 审批系统</b></div>
-                <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">9人</b> / 3分支</span>
-              </div>
+    <!-- 独立变体 CLUSTER：异常共性特征聚类卡（TOP 4） -->
+    <div data-pane-group="dist" data-pane="cluster" data-viz-variant="CLUSTER" style="display:none;">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">异常共性特征识别（TOP 4） <span class="card-sub">按地区 / 网关 / 链路 / 应用归因</span></div>
+          <span style="font-size:11px;color:var(--text-weak);">自动聚类</span>
+        </div>
+        <div class="state-normal">
+          <div class="cluster-grid">
+            <div class="cluster-item" onclick="showToast('已筛选：同地区 · 广州（6人 / 2分支）')">
+              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同地区</span><b>广州</b></div>
+              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">6人</b> / 2分支</span>
+            </div>
+            <div class="cluster-item" onclick="showToast('已筛选：同 POP · 广州POP02（5人 / 2分支）')">
+              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同POP</span><b>广州POP02</b></div>
+              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-err-text);">5人</b> / 2分支</span>
+            </div>
+            <div class="cluster-item" onclick="showToast('已筛选：同链路 · 马尼拉→深圳代理（4人 / 1分支）')">
+              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同链路</span><b>马尼拉→深圳</b></div>
+              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">4人</b> / 1分支</span>
+            </div>
+            <div class="cluster-item" onclick="showToast('已筛选：同应用 · OA 审批系统（9人 / 3分支）')">
+              <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">同应用</span><b>OA 审批系统</b></div>
+              <span style="font-size:11px;color:var(--text-muted);">体验差 <b class="num" style="color:var(--sem-warn-text);">9人</b> / 3分支</span>
             </div>
           </div>
-          <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:88px;"></div></div>
-          <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前暂无异常共性特征</div></div>
-          <div class="state-overlay state-error"><span class="pill pill-warn">聚类计算不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
         </div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:88px;"></div></div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前暂无异常共性特征</div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">聚类计算不可用</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
       </div>
+    </div>
 
-      <!-- 右：2px 左侧语义细竖条 Top 5 条目摘要榜 -->
+    <!-- 独立变体 BAR-RANK：2px 左侧语义细竖条 Top 5 摘要榜 -->
+    <div data-pane-group="dist" data-pane="barrank" data-viz-variant="BAR-RANK" style="display:none;">
       <div class="card">
         <div class="card-hd">
           <div class="card-title">数据防泄密 · 高频风险事件 TOP 5</div>
@@ -1353,6 +1482,62 @@ body { padding: 20px 24px 48px; }
         <div class="state-overlay state-error"><span class="pill pill-warn">事件榜加载异常</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
       </div>
     </div>
+
+    <!-- 独立变体 RANK：富摘要条目榜（无进度条 · 左信息右查看链路与置信度） -->
+    <div data-pane-group="dist" data-pane="rank" data-viz-variant="RANK" style="display:none;">
+      <div class="card">
+        <div class="card-hd">
+          <div class="card-title">高优处置队列 TOP 5</div>
+          <span style="font-size:11px;color:var(--text-weak);">全部范围 · 5 条</span>
+        </div>
+        <div class="state-normal">
+          <div class="rank-list">
+            <div class="rank-row is-rich" onclick="showToast('打开链路详情：ITEM-1042')">
+              <div class="rank-rich-main">
+                <div class="rank-rich-hd"><span class="rank-rich-id"><span class="mono">ITEM-1042</span><span class="pill pill-err">高危</span></span></div>
+                <div class="rank-rich-summary">公网网关 → 远程代理 → 运维堡垒 → 核心账务库</div>
+                <div class="rank-rich-sub"><span>6 跳</span><span>6 条证据</span><span>核心资产 2</span></div>
+              </div>
+              <div class="rank-rich-side">
+                <span class="rank-rich-src">外网接入</span>
+                <span class="rank-rich-link">查看链路</span>
+                <span class="rank-rich-score num">置信度 0.92</span>
+              </div>
+            </div>
+            <div class="rank-row is-rich" onclick="showToast('打开链路详情：ITEM-1038')">
+              <div class="rank-rich-main">
+                <div class="rank-rich-hd"><span class="rank-rich-id"><span class="mono">ITEM-1038</span><span class="pill pill-err">高危</span></span></div>
+                <div class="rank-rich-summary">办公终端 → 远程代理 → 身份目录 → 客户数据平台</div>
+                <div class="rank-rich-sub"><span>5 跳</span><span>5 条证据</span><span>核心资产 1</span></div>
+              </div>
+              <div class="rank-rich-side">
+                <span class="rank-rich-src">办公接入</span>
+                <span class="rank-rich-link">查看链路</span>
+                <span class="rank-rich-score num">置信度 0.88</span>
+              </div>
+            </div>
+            <div class="rank-row is-rich" onclick="showToast('打开链路详情：ITEM-1027')">
+              <div class="rank-rich-main">
+                <div class="rank-rich-hd"><span class="rank-rich-id"><span class="mono">ITEM-1027</span><span class="pill pill-warn">中危</span></span></div>
+                <div class="rank-rich-summary">分支网关 → 凭证中转 → 研发代码仓库</div>
+                <div class="rank-rich-sub"><span>4 跳</span><span>3 条证据</span><span>核心资产 1</span></div>
+              </div>
+              <div class="rank-rich-side">
+                <span class="rank-rich-src">分支接入</span>
+                <span class="rank-rich-link">查看链路</span>
+                <span class="rank-rich-score num">置信度 0.84</span>
+              </div>
+            </div>
+          </div>
+          <div class="rank-card-foot">
+            <span class="rank-card-foot-link" onclick="showToast('进入全部条目清单')">查看更多全部条目</span>
+            <span class="num">当前 5 条高优 · 全部 126 条</span>
+          </div>
+        </div>
+        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:220px;"></div></div>
+        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前筛选条件下暂无高优条目</div></div>
+        <div class="state-overlay state-error"><span class="pill pill-warn">高优摘要榜加载失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
+      </div>
     </div>
 
     <!-- 变体 B：多列网格固定 N（VIZ-09-B）+ 名次色阶排行卡（VIZ-09-C）同行并排 -->
@@ -1453,69 +1638,61 @@ body { padding: 20px 24px 48px; }
       </div>
     </div>
 
-    <!-- 变体 D：多维异构横向分段构成条（各行子项不共享单一图例，8px 彩轨 + 轨下 11px 圆点子项） -->
+    <!-- 变体 D：多维异构分段构成条（通栏默认横向多列紧凑辅助带 .is-grid，侧栏可用纵向 stack） -->
     <div data-pane-group="dist" data-pane="segbars" data-viz-variant="D" style="display:none;">
-      <div class="card">
-        <div class="card-hd">
-          <div class="card-title">多维影响对象构成 <span class="card-sub">每行独立子项拆分 · 点击分段筛选</span></div>
-          <span style="font-size:11px;color:var(--text-weak);">共 3 组维度</span>
-        </div>
-        <div class="state-normal">
-          <div class="seg-bars-list">
-            <div class="seg-bar-row">
-              <div class="seg-bar-head">
-                <span class="seg-bar-title">受影响节点</span>
-                <span class="seg-bar-total num">264<span class="seg-bar-unit">台</span></span>
-              </div>
-              <div class="seg-bar-track">
-                <div class="seg-bar-seg" style="width:45.5%;background:#1C6EFF;" title="业务主机 120 台 (45.5%)"></div>
-                <div class="seg-bar-seg" style="width:36.4%;background:#0BA7B5;" title="办公终端 96 台 (36.4%)"></div>
-                <div class="seg-bar-seg" style="width:18.1%;background:#6366F1;" title="边缘网关 48 台 (18.1%)"></div>
-              </div>
-              <div class="seg-bar-subs">
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#1C6EFF;"></i>业务主机 <b class="num">120</b></span>
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#0BA7B5;"></i>办公终端 <b class="num">96</b></span>
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#6366F1;"></i>边缘网关 <b class="num">48</b></span>
-              </div>
+      <div class="state-normal">
+        <div class="seg-bars-list is-grid" style="--seg-cols:3;">
+          <div class="seg-bar-row">
+            <div class="seg-bar-head">
+              <span class="seg-bar-title">受影响节点</span>
+              <span class="seg-bar-total num">264<span class="seg-bar-unit">台</span></span>
             </div>
-            <div class="seg-bar-row">
-              <div class="seg-bar-head">
-                <span class="seg-bar-title">暴露身份凭证</span>
-                <span class="seg-bar-total num">58<span class="seg-bar-unit">个</span></span>
-              </div>
-              <div class="seg-bar-track">
-                <div class="seg-bar-seg" style="width:41.4%;background:#12A679;" title="远程接入账号 24 个 (41.4%)"></div>
-                <div class="seg-bar-seg" style="width:34.5%;background:#F59E0B;" title="特权服务号 20 个 (34.5%)"></div>
-                <div class="seg-bar-seg" style="width:24.1%;background:#8B5CF6;" title="接口密钥 14 个 (24.1%)"></div>
-              </div>
-              <div class="seg-bar-subs">
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#12A679;"></i>远程接入账号 <b class="num">24</b></span>
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#F59E0B;"></i>特权服务号 <b class="num">20</b></span>
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#8B5CF6;"></i>接口密钥 <b class="num">14</b></span>
-              </div>
+            <div class="seg-bar-track">
+              <div class="seg-bar-seg" style="width:45.5%;background:#1C6EFF;" title="核心节点 120 台 (45.5%)"></div>
+              <div class="seg-bar-seg" style="width:54.5%;background:#CBD5E1;" title="非核心节点 144 台 (54.5%)"></div>
             </div>
-            <div class="seg-bar-row">
-              <div class="seg-bar-head">
-                <span class="seg-bar-title">波及敏感数据</span>
-                <span class="seg-bar-total num">112<span class="seg-bar-unit">类</span></span>
-              </div>
-              <div class="seg-bar-track">
-                <div class="seg-bar-seg" style="width:48.2%;background:#1C6EFF;" title="业务订单表 54 类 (48.2%)"></div>
-                <div class="seg-bar-seg" style="width:30.4%;background:#0BA7B5;" title="研发仓库 34 类 (30.4%)"></div>
-                <div class="seg-bar-seg" style="width:21.4%;background:#64748B;" title="归档合同 24 类 (21.4%)"></div>
-              </div>
-              <div class="seg-bar-subs">
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#1C6EFF;"></i>业务订单表 <b class="num">54</b></span>
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#0BA7B5;"></i>研发仓库 <b class="num">34</b></span>
-                <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#64748B;"></i>归档合同 <b class="num">24</b></span>
-              </div>
+            <div class="seg-bar-subs">
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#1C6EFF;"></i>核心 <b class="num">120</b></span>
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#94A0B2;"></i>非核心 <b class="num">144</b></span>
+            </div>
+          </div>
+          <div class="seg-bar-row">
+            <div class="seg-bar-head">
+              <span class="seg-bar-title">暴露身份凭证</span>
+              <span class="seg-bar-total num">58<span class="seg-bar-unit">个</span></span>
+            </div>
+            <div class="seg-bar-track">
+              <div class="seg-bar-seg" style="width:41.4%;background:#1C6EFF;" title="远程接入账号 24 个 (41.4%)"></div>
+              <div class="seg-bar-seg" style="width:34.5%;background:#0BA7B5;" title="特权服务号 20 个 (34.5%)"></div>
+              <div class="seg-bar-seg" style="width:24.1%;background:#CBD5E1;" title="接口密钥 14 个 (24.1%)"></div>
+            </div>
+            <div class="seg-bar-subs">
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#1C6EFF;"></i>接入账号 <b class="num">24</b></span>
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#0BA7B5;"></i>特权号 <b class="num">20</b></span>
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#94A0B2;"></i>密钥 <b class="num">14</b></span>
+            </div>
+          </div>
+          <div class="seg-bar-row">
+            <div class="seg-bar-head">
+              <span class="seg-bar-title">波及敏感数据</span>
+              <span class="seg-bar-total num">112<span class="seg-bar-unit">类</span></span>
+            </div>
+            <div class="seg-bar-track">
+              <div class="seg-bar-seg" style="width:48.2%;background:#1C6EFF;" title="业务订单表 54 类 (48.2%)"></div>
+              <div class="seg-bar-seg" style="width:30.4%;background:#6366F1;" title="研发仓库 34 类 (30.4%)"></div>
+              <div class="seg-bar-seg" style="width:21.4%;background:#CBD5E1;" title="归档合同 24 类 (21.4%)"></div>
+            </div>
+            <div class="seg-bar-subs">
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#1C6EFF;"></i>订单表 <b class="num">54</b></span>
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#6366F1;"></i>研发仓 <b class="num">34</b></span>
+              <span class="seg-bar-sub"><i class="seg-bar-dot" style="background:#94A0B2;"></i>归档 <b class="num">24</b></span>
             </div>
           </div>
         </div>
-        <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:140px;"></div></div>
-        <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前范围内暂无受影响对象构成数据</div></div>
-        <div class="state-overlay state-error"><span class="pill pill-warn">对象构成聚合超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
       </div>
+      <div class="card state-overlay state-loading"><div class="skel" style="width:100%;height:88px;"></div></div>
+      <div class="card state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">当前范围内暂无受影响对象构成数据</div></div>
+      <div class="card state-overlay state-error"><span class="pill pill-warn">对象构成聚合超时</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
     </div>
   </section>
 </div>

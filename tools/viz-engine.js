@@ -435,31 +435,285 @@ function renderDonutHTML(spec) {
 
 /**
  * 多维异构横向分段构成条 HTML 渲染器（100% 对齐 VIZ2-OBJ-DIST#D 真源工艺）
+ * 支持 layout: 'grid'（通栏 2~4 列紧凑辅助卡，推荐用于主图下方辅助带）与 'stack'（侧栏/半宽纵向堆叠）
  */
 function renderSegBarsHTML(spec) {
-  const rows = (spec.rows || []).map((row, ri) => {
-    const segs = (row.segments || []).map((s, si) => ({
-      name: String(s.name || `子项${si + 1}`),
-      value: Math.max(0, Number(s.value) || 0),
-      color: s.color || VIZ_SEQ[(ri * 2 + si) % VIZ_SEQ.length].hex,
-    }));
+  const SOFT_SEG_PAL = ['#1C6EFF', '#0BA7B5', '#6366F1', '#12A679', '#F59E0B', '#94A0B2'];
+  const rawRows = spec.rows || [];
+  const layout = spec.layout || (rawRows.length >= 2 && rawRows.length <= 4 ? 'grid' : 'stack');
+  const isGrid = layout === 'grid';
+  const rows = rawRows.map((row, ri) => {
+    const segs = (row.segments || []).map((s, si) => {
+      const isLastOther = (row.segments || []).length >= 2 && si === (row.segments || []).length - 1 && /非核心|其他|其余|常规|低危|归档/.test(String(s.name || ''));
+      const defCol = isLastOther ? '#CBD5E1' : SOFT_SEG_PAL[(ri === 0 ? si : (si === 0 ? 0 : (ri + si) % (SOFT_SEG_PAL.length - 1))) % SOFT_SEG_PAL.length];
+      return {
+        name: String(s.name || `子项${si + 1}`),
+        value: Math.max(0, Number(s.value) || 0),
+        color: s.color || defCol,
+      };
+    });
     const sum = segs.reduce((a, b) => a + b.value, 0) || 1;
     const total = row.total != null ? row.total : sum;
     const trackHtml = segs.map((s) => {
       const pct = ((s.value / sum) * 100).toFixed(1);
       return `<div class="seg-bar-seg" style="width:${pct}%;background:${s.color};" title="${esc(s.name)} ${s.value}${esc(row.unit || '')} (${pct}%)"></div>`;
     }).join('');
-    const subsHtml = segs.map((s) => `<span class="seg-bar-sub"><i class="seg-bar-dot" style="background:${s.color};"></i>${esc(s.name)} <b class="num">${s.value}</b></span>`).join('');
+    const subsHtml = row.note
+      ? `<div class="seg-bar-note">${esc(row.note)}</div>`
+      : `<div class="seg-bar-subs">${segs.map((s) => `<span class="seg-bar-sub"><i class="seg-bar-dot" style="background:${s.color === '#CBD5E1' ? '#94A0B2' : s.color};"></i>${esc(s.name)} <b class="num">${s.value}</b></span>`).join('')}</div>`;
     return `<div class="seg-bar-row">
   <div class="seg-bar-head">
     <span class="seg-bar-title">${esc(row.label || '')}</span>
     <span class="seg-bar-total num">${Number(total).toLocaleString()}${row.unit ? `<span class="seg-bar-unit">${esc(row.unit)}</span>` : ''}</span>
   </div>
   <div class="seg-bar-track">${trackHtml}</div>
-  <div class="seg-bar-subs">${subsHtml}</div>
+  ${subsHtml}
 </div>`;
   }).join('\n');
-  return `<div class="seg-bars-list" data-viz-generated="engine">\n${rows}\n</div>`;
+  const cols = Math.min(4, Math.max(2, rawRows.length || 3));
+  const cls = isGrid ? 'seg-bars-list is-grid' : 'seg-bars-list';
+  const styleAttr = isGrid ? ` style="--seg-cols:${cols};"` : '';
+  return `<div class="${cls}" data-seg-layout="${esc(layout)}" data-viz-generated="engine"${styleAttr}>\n${rows}\n</div>`;
+}
+
+/**
+ * 独立 TopN 条目摘要榜 HTML 渲染器（对齐 VIZ2-OBJ-DIST#RANK / #BAR-RANK 真源工艺）
+ * - #RANK (style='rich')：无进度条，左信息列（编号+风险胶囊 / 摘要 / 指标）‖ 右操作元信息列（来源 / 查看链路 / 置信度）
+ * - #BAR-RANK (style='compact')：左侧 3px 语义细竖条 + 极淡比例底条 + 右对齐计数
+ */
+function renderRankListHTML(spec) {
+  const mode = spec.style || 'rich';
+  const toneAccent = (t) => (t === 'err' || t === 'high' ? '#D9363E' : (t === 'warn' || t === 'medium' ? '#FA721B' : (t === 'ok' ? '#12A679' : '#1C6EFF')));
+  const pillCls = (t) => (t === 'err' || t === 'high' ? 'pill pill-err' : (t === 'warn' || t === 'medium' ? 'pill pill-warn' : (t === 'ok' ? 'pill pill-ok' : 'pill pill-mute')));
+  const items = spec.items || [];
+  let rowsHtml = '';
+  if (mode === 'compact') {
+    const maxV = Math.max(1, ...items.map((x) => Number(x.value) || 0));
+    rowsHtml = items.map((it) => {
+      const acc = it.color || toneAccent(it.tone || 'blue');
+      const pct = it.pct != null ? Number(it.pct) : Math.round(((Number(it.value) || 0) / maxV) * 88);
+      return `<div class="rank-row" style="--row-accent:${acc};--row-bg:rgba(28,110,255,0.05);">
+  <div class="rank-bg-bar" style="width:${Math.min(100, Math.max(6, pct))}%;"></div>
+  <span class="rank-title">${esc(it.title || it.summary || it.id || '')}</span>
+  <span class="rank-meta"><b class="num" style="color:var(--text-primary);">${esc(it.value != null ? it.value : '')}</b>${it.meta ? `<span>${esc(it.meta)}</span>` : ''}</span>
+</div>`;
+    }).join('\n');
+  } else {
+    rowsHtml = items.map((it) => {
+      const metricsHtml = Array.isArray(it.metrics) && it.metrics.length
+        ? `<div class="rank-rich-sub">${it.metrics.map((m) => `<span>${esc(m)}</span>`).join('')}</div>`
+        : '';
+      return `<div class="rank-row is-rich">
+  <div class="rank-rich-main">
+    <div class="rank-rich-hd">
+      <span class="rank-rich-id">${it.id ? `<span class="mono">${esc(it.id)}</span>` : ''}${it.title ? `<span>${esc(it.title)}</span>` : ''}${it.badge ? `<span class="${pillCls(it.tone || 'err')}">${esc(it.badge)}</span>` : ''}</span>
+    </div>
+    ${it.summary ? `<div class="rank-rich-summary" title="${esc(it.summary)}">${esc(it.summary)}</div>` : ''}
+    ${metricsHtml}
+  </div>
+  <div class="rank-rich-side">
+    ${it.source ? `<span class="rank-rich-src">${esc(it.source)}</span>` : ''}
+    ${it.linkText ? `<span class="rank-rich-link">${esc(it.linkText)}</span>` : ''}
+    ${it.scoreText ? `<span class="rank-rich-score num">${esc(it.scoreText)}</span>` : ''}
+  </div>
+</div>`;
+    }).join('\n');
+  }
+  const footHtml = (spec.footerLink || spec.footerNote)
+    ? `<div class="rank-card-foot"><span class="rank-card-foot-link">${esc(spec.footerLink || '')}</span><span class="num">${esc(spec.footerNote || '')}</span></div>`
+    : '';
+  return `<div class="rank-list" data-viz-generated="engine">\n${rowsHtml}\n</div>${footHtml}`;
+}
+
+/**
+ * 三色分段对象分布卡 HTML 渲染器（对齐 VIZ2-OBJ-DIST#DIST 独立件）
+ */
+function renderTriDistHTML(spec) {
+  const groups = (spec.groups || []).map((g) => {
+    const ok = Number(g.ok) || 0, warn = Number(g.warn) || 0, err = Number(g.err) || 0;
+    const total = g.total != null ? Number(g.total) : (ok + warn + err);
+    const sum = Math.max(1, ok + warn + err);
+    const okPct = ((ok / sum) * 100).toFixed(1);
+    const warnPct = ((warn / sum) * 100).toFixed(1);
+    const errPct = ((err / sum) * 100).toFixed(1);
+    const labels = g.labels || ['正常', '一般', '差'];
+    const errRate = g.errRate || `${labels[2]} ${errPct}%`;
+    return `<div class="obj-dist-card">
+  <div class="obj-dist-hd">
+    <span><b class="num" style="font-size:22px;color:var(--text-primary);">${total}</b> <span style="font-size:12px;color:var(--text-muted);">${esc(g.unit || g.label || '')}</span></span>
+    <span class="obj-dist-bad num">${esc(errRate)}</span>
+  </div>
+  <div class="seg-bar">
+    <div class="seg-bar-part" style="width:${okPct}%;background:#12A679;"></div>
+    <div class="seg-bar-part" style="width:${warnPct}%;background:#F59E0B;"></div>
+    <div class="seg-bar-part" style="width:${errPct}%;background:#D9363E;"></div>
+  </div>
+  <div class="obj-stat-chips">
+    <span class="obj-stat-chip"><span style="width:6px;height:6px;border-radius:50%;background:#12A679;"></span><span class="chip-lbl">${esc(labels[0])}</span><span class="chip-val num">${ok}</span></span>
+    <span class="obj-stat-chip"><span style="width:6px;height:6px;border-radius:50%;background:#F59E0B;"></span><span class="chip-lbl">${esc(labels[1])}</span><span class="chip-val num">${warn}</span></span>
+    <span class="obj-stat-chip"><span style="width:6px;height:6px;border-radius:50%;background:#D9363E;"></span><span class="chip-lbl">${esc(labels[2])}</span><span class="chip-val num">${err}</span></span>
+  </div>
+</div>`;
+  }).join('\n');
+  const cols = Math.min(4, Math.max(2, (spec.groups || []).length || 3));
+  return `<div class="obj-dist-3" data-viz-generated="engine" style="margin-bottom:0;grid-template-columns:repeat(${cols},minmax(0,1fr));">\n${groups}\n</div>`;
+}
+
+/**
+ * 异常共性特征聚类卡 HTML 渲染器（对齐 VIZ2-OBJ-DIST#CLUSTER 独立件）
+ */
+function renderClusterHTML(spec) {
+  const items = (spec.items || []).map((it) => {
+    const col = it.tone === 'err' ? 'var(--sem-err-text)' : (it.tone === 'warn' ? 'var(--sem-warn-text)' : 'var(--color-blue)');
+    return `<div class="cluster-item">
+  <div style="display:flex;align-items:center;gap:6px;"><span class="cluster-tag">${esc(it.tag || '')}</span><b>${esc(it.name || '')}</b></div>
+  <span style="font-size:11px;color:var(--text-muted);">${esc(it.metricLabel || '')} <b class="num" style="color:${col};">${esc(it.metricValue || '')}</b>${it.sub ? ` / ${esc(it.sub)}` : ''}</span>
+</div>`;
+  }).join('\n');
+  return `<div class="cluster-grid" data-viz-generated="engine">\n${items}\n</div>`;
+}
+
+/**
+ * 顶部对象信息卡 HTML 渲染器（对齐 VIZ2-OBJ-HEADER#A / #B / #C / #D 四种排版变体）
+ */
+function renderObjHeaderHTML(spec) {
+  const variant = String(spec.variant || 'A').toUpperCase();
+  const pillCls = (t) => (t === 'err' || t === 'high' ? 'pill pill-err' : (t === 'warn' || t === 'medium' ? 'pill pill-warn' : (t === 'ok' ? 'pill pill-ok' : (t === 'blue' ? 'pill pill-blue' : 'pill pill-mute'))));
+  const valTone = (t) => (t === 'err' ? ' style="color:var(--sem-err-text);"' : (t === 'warn' ? ' style="color:var(--sem-warn-text);"' : (t === 'ok' ? ' style="color:var(--sem-ok-text);"' : (t === 'blue' ? ' style="color:var(--color-blue);"' : ''))));
+  const badgesHtml = (spec.badges || []).map((b) => `<span class="${pillCls(b.tone || 'blue')}">${esc(b.text)}</span>`).join('');
+  const iconSvg = `<span class="obj-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"/></svg></span>`;
+
+  if (variant === 'B') {
+    const metrics = (spec.metrics || []).slice(0, 5);
+    const mHtml = metrics.map((m) => `<div class="obj-metric-cell"><span class="obj-metric-lbl">${esc(m.label)}</span><span class="obj-metric-val num"${valTone(m.tone)}>${esc(m.value)}</span></div>`).join('');
+    return `<div class="obj-header-card is-metrics state-normal" data-viz-generated="engine">
+  <div class="obj-metrics-left">
+    <div class="obj-hd-top"><div class="obj-identity">${iconSvg}<b class="obj-name${spec.nameMono !== false ? ' mono' : ''}">${esc(spec.name || '对象详情')}</b>${badgesHtml}${spec.meta ? `<span class="obj-hd-meta">${esc(spec.meta)}</span>` : ''}</div></div>
+    ${spec.sub ? `<div class="obj-hd-sub">${esc(spec.sub)}</div>` : ''}
+  </div>
+  <div class="obj-metrics-strip">${mHtml}</div>
+  ${spec.actionText ? `<div class="obj-actions"><button class="btn-ghost" type="button">${esc(spec.actionText)}</button></div>` : ''}
+</div>`;
+  }
+
+  if (variant === 'C') {
+    const score = Math.min(100, Math.max(0, Number(spec.score != null ? spec.score : 88)));
+    const sTone = spec.scoreTone || (score >= 80 ? 'err' : (score >= 50 ? 'warn' : 'ok'));
+    const sCol = sTone === 'err' ? '#D9363E' : (sTone === 'warn' ? '#FA721B' : '#12A679');
+    const sBg = sTone === 'err' ? '#FFE4E2' : (sTone === 'warn' ? '#FFE58F' : '#B7EB8F');
+    const circ = 163.4;
+    const dash = ((score / 100) * circ).toFixed(1);
+    const fields = (spec.fields || []).slice(0, 4);
+    const cols = Math.min(4, Math.max(2, fields.length || 4));
+    const fieldsHtml = fields.map((f) => {
+      const v = (f.value == null || String(f.value).trim() === '') ? '—' : String(f.value);
+      const cls = [f.mono ? 'mono' : '', f.num ? 'num' : '', v === '—' ? 'is-empty' : ''].filter(Boolean).join(' ');
+      return `<div class="obj-field"><label>${esc(f.label || '')}</label><span${cls ? ` class="${cls}"` : ''}${valTone(f.tone)}>${esc(v)}</span></div>`;
+    }).join('');
+    return `<div class="obj-header-card is-score state-normal" data-viz-generated="engine">
+  <div class="obj-score-ring"><svg viewBox="0 0 64 64" width="64" height="64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="26" fill="none" stroke="${sBg}" stroke-width="5"/><circle cx="32" cy="32" r="26" fill="none" stroke="${sCol}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${dash} ${circ}" transform="rotate(-90 32 32)"/><text x="32" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="${sCol}" class="num">${score}</text><text x="32" y="46" text-anchor="middle" font-size="9.5" fill="#6F7785">${esc(spec.scoreLabel || '风险分')}</text></svg></div>
+  <div class="obj-score-body">
+    <div class="obj-hd-top">
+      <div class="obj-identity"><b class="obj-name${spec.nameMono !== false ? ' mono' : ''}">${esc(spec.name || '对象详情')}</b>${badgesHtml}${spec.meta ? `<span class="obj-hd-meta">${esc(spec.meta)}</span>` : ''}</div>
+      <div class="obj-actions">${spec.primaryAction ? `<button class="btn-primary" type="button">${esc(spec.primaryAction)}</button>` : ''}${spec.actionText ? `<button class="btn-ghost" type="button">${esc(spec.actionText)}</button>` : ''}</div>
+    </div>
+    <div class="obj-fields" style="grid-template-columns:repeat(${cols},minmax(0,1fr));">${fieldsHtml}</div>
+  </div>
+</div>`;
+  }
+
+  if (variant === 'D') {
+    const fields = (spec.fields || []).slice(0, 5);
+    const kvHtml = fields.map((f, idx) => {
+      const sep = idx > 0 ? '<span class="obj-compact-sep"></span>' : '';
+      const cls = [f.mono ? 'mono' : '', f.num ? 'num' : ''].filter(Boolean).join(' ');
+      return `${sep}<span class="obj-compact-item">${esc(f.label || '')} <b${cls ? ` class="${cls}"` : ''}${valTone(f.tone)}>${esc(f.value != null ? f.value : '—')}</b></span>`;
+    }).join('');
+    return `<div class="obj-header-card is-compact state-normal" data-viz-generated="engine">
+  <div class="obj-hd-top">
+    <div class="obj-identity">${iconSvg}<b class="obj-name${spec.nameMono !== false ? ' mono' : ''}">${esc(spec.name || '对象详情')}</b>${badgesHtml}</div>
+    ${spec.actionText ? `<div class="obj-actions"><button class="btn-ghost" type="button">${esc(spec.actionText)}</button></div>` : ''}
+  </div>
+  <div class="obj-compact-kv">${kvHtml}</div>
+</div>`;
+  }
+
+  // 默认变体 A：标准 4~6 列自由字段网格
+  const fields = (spec.fields || []).slice(0, 6);
+  const cols = Math.min(6, Math.max(3, fields.length || 4));
+  const fieldsHtml = fields.map((f) => {
+    const v = (f.value == null || String(f.value).trim() === '') ? '—' : String(f.value);
+    const cls = [f.mono ? 'mono' : '', f.num ? 'num' : '', v === '—' ? 'is-empty' : ''].filter(Boolean).join(' ');
+    return `<div class="obj-field"><label>${esc(f.label || '')}</label><span${cls ? ` class="${cls}"` : ''}${valTone(f.tone)}>${esc(v)}</span></div>`;
+  }).join('\n    ');
+  return `<div class="obj-header-card state-normal" data-viz-generated="engine">
+  <div class="obj-hd-top">
+    <div class="obj-identity">${iconSvg}<b class="obj-name${spec.nameMono !== false ? ' mono' : ''}">${esc(spec.name || '对象详情')}</b>${badgesHtml}${spec.meta ? `<span class="obj-hd-meta">${esc(spec.meta)}</span>` : ''}</div>
+    ${spec.actionText ? `<div class="obj-actions"><button class="btn-ghost" type="button">${esc(spec.actionText)}</button></div>` : ''}
+  </div>
+  ${spec.sub ? `<div class="obj-hd-sub">${esc(spec.sub)}</div>` : ''}
+  <div class="obj-fields" style="grid-template-columns:repeat(${cols},minmax(0,1fr));">
+    ${fieldsHtml}
+  </div>
+</div>`;
+}
+
+/**
+ * 单条线性顺序多跳攻击链 SVG 渲染器（100% 对齐 VIZ2-ATTACK-PATH#LINEAR 真源工艺，吸收概念稿 P3 线性证据链）
+ * spec = { width?: 1120, nodes: [{ id?, label, sub?, foot?, badgeTop?, role?: 'entry'|'target'|'kp'|'normal', status?: 'err'|'warn'|'ok' }] }
+ */
+function renderLinearPathSVG(spec) {
+  const nodes = spec.nodes || [];
+  const count = Math.max(1, nodes.length);
+  const W = spec.width || 1120;
+  const H = spec.height || 154;
+  const padX = 16;
+  const gap = count >= 7 ? 20 : 28;
+  const nodeW = Math.max(108, Math.floor((W - padX * 2 - gap * Math.max(0, count - 1)) / count));
+  const nodeH = 60;
+  const startY = 38;
+  const totalW = count * nodeW + Math.max(0, count - 1) * gap;
+  const offsetX = Math.max(padX, Math.round((W - totalW) / 2));
+  const uid = nextSvgUid(spec, 'lp');
+  const arrId = `lp-arr-${uid}`;
+
+  const parts = [
+    `<defs><marker id="${arrId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#D9363E"/></marker></defs>`,
+  ];
+
+  // 顺序箭头
+  for (let i = 0; i < count - 1; i++) {
+    const x1 = offsetX + i * (nodeW + gap) + nodeW;
+    const x2 = offsetX + (i + 1) * (nodeW + gap) - 3;
+    const cy = startY + nodeH / 2;
+    parts.push(`<line class="lp-edge" data-edge-idx="${i}" x1="${x1}" y1="${cy}" x2="${x2}" y2="${cy}" stroke="#D9363E" stroke-width="1.5" marker-end="url(#${arrId})"/>`);
+  }
+
+  // 节点与底部证据注记（含 lp-node-rect 与 title 原生悬浮提示，兼容 CSS hover/点击聚焦态）
+  nodes.forEach((n, idx) => {
+    const x = offsetX + idx * (nodeW + gap);
+    const role = n.role || (idx === 0 ? 'entry' : (idx === count - 1 ? 'target' : (n.badgeTop ? 'kp' : 'normal')));
+    const fill = role === 'entry' ? '#EEF4FF' : (role === 'target' ? '#F4F8FF' : '#FFFFFF');
+    const stroke = (role === 'kp' || n.highlight) ? '#4FA1FF' : (role === 'entry' || role === 'target' ? '#BFDBFE' : '#E1E5EB');
+    const sw = (role === 'kp' || n.highlight) ? 1.5 : 1;
+    const subCol = n.status === 'err' || role === 'target' ? '#D9363E' : (role === 'entry' ? '#1C6EFF' : '#6F7785');
+    const badgeTop = n.badgeTop || n.badge || '';
+    const bw = Math.max(44, String(badgeTop).length * 7.5 + 14);
+    const badgeSvg = badgeTop
+      ? `<rect x="${(nodeW - bw - 6).toFixed(1)}" y="-11" width="${bw}" height="18" rx="4" fill="#0F2D52"/><text x="${(nodeW - bw / 2 - 6).toFixed(1)}" y="1.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" class="mono">${esc(badgeTop)}</text>`
+      : '';
+    const tip = `${n.label || ''}${badgeTop ? ' [' + badgeTop + ']' : ''}${n.sub ? ' · ' + n.sub : ''}${n.foot ? ' · ' + n.foot : ''}`;
+    parts.push(`<g class="lp-node" data-node="${esc(n.id || ('hop-' + (idx + 1)))}" data-idx="${idx}" data-label="${esc(n.label || '')}" data-sub="${esc(n.sub || '')}" data-foot="${esc(n.foot || '')}" transform="translate(${x},${startY})">
+  <title>${esc(tip)}</title>
+  <rect class="lp-node-rect" width="${nodeW}" height="${nodeH}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>
+  ${badgeSvg}
+  <text x="${(nodeW / 2).toFixed(1)}" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="#1E232B">${esc(n.label || '')}</text>
+  ${n.sub ? `<text x="${(nodeW / 2).toFixed(1)}" y="44" text-anchor="middle" font-size="11" font-weight="${role === 'target' ? '600' : '400'}" fill="${subCol}" class="num">${esc(n.sub)}</text>` : ''}
+  ${n.foot ? `<text x="${(nodeW / 2).toFixed(1)}" y="${nodeH + 22}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${esc(n.foot)}</text>` : ''}
+</g>`);
+  });
+
+  return `<svg data-viz-generated="engine" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
 }
 
 /**
@@ -595,29 +849,33 @@ function renderWaterfallHTML(spec) {
 }
 
 /**
- * 多列聚合链路拓扑 SVG 渲染器（天然支持 多对1 / 1对多 / 多对多 关系）
+ * 多列聚合链路拓扑 SVG 渲染器（v2.2 吸收概念稿流宽拓扑美学 · 原生适配 2fr 840px 与通栏 · 支持 3~4 列 + 柔和流宽 + 蓝环遏制点）
  * spec = {
- *   width?: 1040, rowGap?: 66, cardH?: 48, topPad?: 40, bottomPad?: 28,
- *   columns: [{ title: '源入口', width?: 180, nodes: [{ id, label, sub?, badge?, status?: 'ok'|'warn'|'err' }] }],
- *   links: [{ from, to, status?: 'ok'|'warn'|'err', label? }]
+ *   width?: 840, height?: auto, rowGap?: 72, cardH?: 52, topPad?: 44, bottomPad?: 28,
+ *   columns: [{ title: '入口范围', width?: auto, nodes: [{ id, label, sub?, badgeTop?, badge?, tone?: 'blue'|'mint'|'peach'|'target', highlightRing?: boolean, status?: 'ok'|'warn'|'err' }] }],
+ *   links: [{ from, to, status?: 'ok'|'warn'|'err', weight?: number }]
  * }
  */
 function renderAggTopoSVG(spec) {
   const cols = spec.columns || [];
-  const W = spec.width || 1040;
-  const rowGap = spec.rowGap || 66;
-  const cardH = spec.cardH || 48;
-  const topPad = spec.topPad || 40;
-  const bottomPad = spec.bottomPad || 28;
-  const padX = 24;
+  const colCount = Math.max(1, cols.length);
+  const W = spec.width || (colCount >= 4 ? 860 : 840);
+  const rowGap = spec.rowGap || 74;
+  const cardH = spec.cardH || 50;
+  const topPad = spec.topPad || 44;
+  const bottomPad = spec.bottomPad || 26;
+  const padX = 20;
 
   const maxRows = Math.max(1, ...cols.map((c) => (c.nodes || []).length));
   const contentH = (maxRows - 1) * rowGap + cardH;
-  const H = topPad + contentH + bottomPad;
+  const H = spec.height ? Math.max(spec.height, topPad + contentH + bottomPad) : (topPad + contentH + bottomPad);
+  const innerContentH = H - topPad - bottomPad;
 
-  const colWidths = cols.map((c) => c.width || 168);
+  // 按画布宽与列数自适应计算节点宽，确保 2fr (840px) 下 4 列零拥挤、零横滚条
+  const defaultColW = Math.min(168, Math.max(120, Math.floor((W - padX * 2 - Math.max(0, colCount - 1) * 52) / colCount)));
+  const colWidths = cols.map((c) => c.width || defaultColW);
   const sumW = colWidths.reduce((a, b) => a + b, 0);
-  const gapX = cols.length > 1 ? Math.max(60, (W - padX * 2 - sumW) / (cols.length - 1)) : 0;
+  const gapX = colCount > 1 ? Math.max(36, (W - padX * 2 - sumW) / (colCount - 1)) : 0;
 
   const pos = {};
   const colMeta = [];
@@ -625,72 +883,73 @@ function renderAggTopoSVG(spec) {
   cols.forEach((col, ci) => {
     const cw = colWidths[ci];
     const nodes = col.nodes || [];
-    const colContentH = (Math.max(1, nodes.length) - 1) * rowGap + cardH;
-    const startY = topPad + (contentH - colContentH) / 2;
-    colMeta.push({ x: curX, w: cw, title: col.title || '' });
+    const colSpan = nodes.length > 1 ? Math.min(rowGap, (innerContentH - cardH) / (nodes.length - 1)) : 0;
+    const colContentH = (Math.max(1, nodes.length) - 1) * colSpan + cardH;
+    const startY = topPad + (innerContentH - colContentH) / 2;
+    colMeta.push({ x: curX, w: cw, title: col.title || '', ci });
     nodes.forEach((n, ni) => {
-      const y = startY + ni * rowGap;
-      pos[n.id] = { x: curX, y, w: cw, h: cardH, cx: curX + cw / 2, cy: y + cardH / 2, node: n };
+      const y = startY + ni * colSpan;
+      pos[n.id] = { x: curX, y, w: cw, h: cardH, cx: curX + cw / 2, cy: y + cardH / 2, ci, node: n };
     });
     curX += cw + gapX;
   });
 
-  const uid = nextSvgUid(spec, 'at');
-  const okId = `agg-arr-ok-${uid}`;
-  const warnId = `agg-arr-warn-${uid}`;
-  const errId = `agg-arr-err-${uid}`;
-  const defs = `<defs>
-    <marker id="${okId}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#12A679" fill-opacity="0.45"/></marker>
-    <marker id="${warnId}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#FA721B"/></marker>
-    <marker id="${errId}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 1, 5 3, 0 5" fill="#D9363E"/></marker>
-  </defs>`;
-
   const colTitles = colMeta.map((c) => c.title
-    ? `<text x="${c.x}" y="22" font-size="11" font-weight="600" fill="#6F7785">${esc(c.title)}</text>`
+    ? `<text x="${(c.x + c.w / 2).toFixed(1)}" y="22" text-anchor="middle" font-size="11.5" font-weight="600" fill="#6F7785">${esc(c.title)}</text>`
     : '').join('');
 
+  // 流宽归一化：支持传入 weight（或按 status 赋柔和宽度），用半透明平滑贝塞尔流带替代杂乱红虚线
+  const rawWeights = (spec.links || []).map((l) => Number(l.weight) || 0).filter((w) => w > 0);
+  const maxW = rawWeights.length ? Math.max(...rawWeights) : 1;
   const linkSvg = (spec.links || []).map((l) => {
     const a = pos[l.from];
     const b = pos[l.to];
     if (!a || !b) return '';
     const x1 = a.x + a.w;
     const y1 = a.cy;
-    const x2 = b.x - 4;
+    const x2 = b.x;
     const y2 = b.cy;
     const mx = (x1 + x2) / 2;
-    const d = Math.abs(y1 - y2) < 1 ? `M ${x1} ${y1} L ${x2} ${y2}` : `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+    const d = Math.abs(y1 - y2) < 1 ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}` : `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
     const st = l.status || 'ok';
-    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#12A679');
-    const sw = st === 'err' ? 2.4 : (st === 'warn' ? 1.8 : 1.2);
-    const op = st === 'err' ? 0.96 : (st === 'warn' ? 0.85 : 0.26);
-    const dash = st === 'err' ? ' stroke-dasharray="5 3"' : '';
-    const arr = st === 'err' ? `url(#${errId})` : (st === 'warn' ? `url(#${warnId})` : `url(#${okId})`);
+    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#94A0B2');
+    const sw = l.weight
+      ? (1.6 + (Math.max(0, Number(l.weight)) / maxW) * 4.4).toFixed(1)
+      : (st === 'err' ? '3.4' : (st === 'warn' ? '2.2' : '1.5'));
+    const op = st === 'err' ? '0.46' : (st === 'warn' ? '0.42' : '0.26');
     return `<g data-link-from="${esc(l.from)}" data-link-to="${esc(l.to)}" data-link-status="${st}">
       <path d="${d}" fill="none" stroke="transparent" stroke-width="14"/>
-      <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-opacity="${op}"${dash} marker-end="${arr}"/>
+      <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-opacity="${op}"/>
     </g>`;
   }).join('\n');
 
   const nodeSvg = Object.values(pos).map((p) => {
     const n = p.node;
     const st = n.status || 'ok';
-    const fill = st === 'err' ? '#FFF1F0' : (st === 'warn' ? '#FFF7E6' : '#FFFFFF');
-    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#DCE3EE');
-    const accent = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#1C6EFF');
-    const badge = n.badge
-      ? `<rect x="${p.w - 44}" y="${p.h - 20}" width="36" height="14" rx="2" fill="${st === 'err' ? '#FFE4E2' : '#E8F4FF'}"/><text x="${p.w - 26}" y="${p.h - 10}" text-anchor="middle" font-size="9.5" font-weight="600" fill="${accent}">${esc(n.badge)}</text>`
+    const isFirstCol = p.ci === 0;
+    const isLastCol = p.ci === colCount - 1;
+    const tone = n.tone || (isFirstCol ? (st === 'err' ? 'blue' : (st === 'warn' ? 'peach' : 'mint')) : (isLastCol ? 'target' : 'white'));
+    const fill = tone === 'blue' ? '#EEF4FF' : (tone === 'mint' ? '#ECF9F4' : (tone === 'peach' ? '#FFF4EE' : (tone === 'target' ? '#F4F8FF' : '#FFFFFF')));
+    const stroke = tone === 'blue' ? '#BFDBFE' : (tone === 'mint' ? '#B7EB8F' : (tone === 'peach' ? '#FFE58F' : (tone === 'target' ? '#D6E4FF' : '#E1E5EB')));
+    const subCol = (isLastCol && st === 'err') ? '#D9363E' : (tone === 'blue' ? '#1C6EFF' : (tone === 'mint' ? '#12A679' : (tone === 'peach' ? '#FA721B' : '#6F7785')));
+    const badgeTop = n.badgeTop || n.badge || '';
+    const bw = Math.max(44, String(badgeTop).length * 7.5 + 14);
+    const badge = badgeTop
+      ? `<rect x="${(p.w / 2 - bw / 2).toFixed(1)}" y="-11" width="${bw}" height="18" rx="4" fill="#0F2D52"/><text x="${(p.w / 2).toFixed(1)}" y="1.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" class="mono">${esc(badgeTop)}</text>`
       : '';
-    const dotCy = n.sub ? 16 : p.h / 2;
-    return `<g data-node-id="${esc(n.id)}" transform="translate(${p.x},${p.y})">
-      <rect x="0" y="0" width="${p.w}" height="${p.h}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="${st === 'err' ? 1.5 : 1}"/>
-      <circle cx="14" cy="${dotCy}" r="3.5" fill="${st === 'ok' ? '#12A679' : accent}"/>
-      <text x="25" y="${n.sub ? 20 : 28}" font-size="12" font-weight="600" fill="#1E232B">${esc(n.label)}</text>
-      ${n.sub ? `<text x="25" y="36" font-size="10.5" fill="#6F7785">${esc(n.sub)}</text>` : ''}
+    const ring = n.highlightRing
+      ? `<circle cx="${(p.w / 2).toFixed(1)}" cy="${(p.h / 2).toFixed(1)}" r="${Math.min(p.w, p.h) * 0.56}" fill="none" stroke="#1C6EFF" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.72"/>`
+      : '';
+    return `<g data-node-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})">
+      <rect x="0" y="0" width="${p.w}" height="${p.h}" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
+      ${ring}
+      <text x="${(p.w / 2).toFixed(1)}" y="${n.sub ? 22 : 29}" text-anchor="middle" font-size="12" font-weight="600" fill="#1E232B">${esc(n.label)}</text>
+      ${n.sub ? `<text x="${(p.w / 2).toFixed(1)}" y="39" text-anchor="middle" font-size="10.5" font-weight="${isLastCol && st === 'err' ? '600' : '400'}" fill="${subCol}" class="num">${esc(n.sub)}</text>` : ''}
       ${badge}
     </g>`;
   }).join('\n');
 
-  return `<svg data-viz-generated="engine" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;">${defs}${colTitles}<g>${linkSvg}</g><g>${nodeSvg}</g></svg>`;
+  return `<svg data-viz-generated="engine" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;">${colTitles}<g>${linkSvg}</g><g>${nodeSvg}</g></svg>`;
 }
 
 if (require.main === module) {
@@ -724,17 +983,28 @@ if (require.main === module) {
     const stacked = renderStackedBarSVG({ categories: ['互联网', '办公网'], series: [{ name: '高危', values: [64, 18] }, { name: '中危', values: [82, 32] }] });
     const grouped = renderGroupedBarSVG({ categories: ['周一', '周二'], series: [{ name: '本周', values: [42, 58] }, { name: '上周', values: [30, 44] }] });
     const donut = renderDonutHTML({ totalLabel: '总拦截', items: [{ name: '文档', value: 64 }, { name: '源码', value: 36 }] });
-    const segBars = renderSegBarsHTML({ rows: [{ label: '受影响资产', unit: '台', segments: [{ name: '服务器', value: 86 }, { name: '终端', value: 174 }] }] });
+    const segBars = renderSegBarsHTML({ layout: 'grid', rows: [{ label: '受影响资产', unit: '台', segments: [{ name: '核心', value: 12 }, { name: '非核心', value: 34 }] }, { label: '泄露凭证', unit: '个', segments: [{ name: '域账号', value: 9 }, { name: '令牌', value: 14 }] }] });
+    const triDist = renderTriDistHTML({ groups: [{ unit: '个分支', ok: 18, warn: 4, err: 3 }, { unit: '个用户', ok: 43, warn: 6, err: 8 }] });
+    const cluster = renderClusterHTML({ items: [{ tag: '同地区', name: '广州', metricLabel: '体验差', metricValue: '6人', tone: 'err' }] });
+    const rankList = renderRankListHTML({ items: [{ id: 'AP-1042', badge: '高危', tone: 'err', source: '互联网入口', summary: '公网 Web → VPN → 域控 → ERP', metrics: ['6 跳', '6 证据'], linkText: '查看链路', scoreText: '置信度 0.92' }] });
+    const objHdrA = renderObjHeaderHTML({ variant: 'A', name: 'PC-01', fields: [{ label: '组织', value: '研发' }, { label: '系统', value: 'Win11' }, { label: '状态', value: '正常' }] });
+    const objHdrB = renderObjHeaderHTML({ variant: 'B', name: 'AP-1042', badges: [{ text: '高危', tone: 'err' }], sub: '互联网 → ERP', metrics: [{ label: '跳数', value: '6' }, { label: '证据', value: '6' }] });
+    const objHdrC = renderObjHeaderHTML({ variant: 'C', name: 'DB-01', score: 92, fields: [{ label: '路径', value: '18条' }] });
+    const objHdrD = renderObjHeaderHTML({ variant: 'D', name: 'KP-01', fields: [{ label: '覆盖', value: '41条' }] });
+    const linPath = renderLinearPathSVG({ nodes: [{ label: '互联网入口', sub: '82 条' }, { label: 'VPN 网关', sub: '41 条', badgeTop: 'KP-01' }, { label: 'ERP 核心库', sub: '高危 18 条' }] });
     const kpiE = renderKpiStripHTML({ variant: 'E', lead: { title: '有效路径', unit: '条', segments: [{ label: '高危', value: 86, tone: 'err' }, { label: '中危', value: 122, tone: 'warn' }] }, cards: [{ title: '受影响核心资产', value: 9, denominator: 24, progressPct: 37.5, badge: '影响率 37.5%', badgeTone: 'err', foot: '含核心库等 9 个资产' }] });
-    if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/class="sankey-flow"/.test(sankey) || !/class="sankey-node"/.test(sankey) || !/width="5"/.test(sankey) || !/340ms/.test(wf) || !/agg-arr-err/.test(agg)
+    if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/class="sankey-flow"/.test(sankey) || !/class="sankey-node"/.test(sankey) || !/width="5"/.test(sankey) || !/340ms/.test(wf) || !/data-link-status="err"/.test(agg)
       || !/class="hb-row"/.test(hbar) || !/height="10"/.test(hbar) || !/class="sb-col"/.test(stacked) || !/class="gb-grp"/.test(grouped)
-      || !/class="donut-layout"/.test(donut) || !/class="seg-bars-list"/.test(segBars) || !/class="kpi-comp-grid"/.test(kpiE)) {
+      || !/class="donut-layout"/.test(donut) || !/class="seg-bars-list is-grid"/.test(segBars) || !/class="obj-dist-3"/.test(triDist) || !/class="cluster-grid"/.test(cluster)
+      || !/class="rank-rich-side"/.test(rankList) || /rank-rich-track/.test(rankList)
+      || !/class="obj-header-card/.test(objHdrA) || !/obj-metrics-strip/.test(objHdrB) || !/obj-score-ring/.test(objHdrC) || !/obj-compact-kv/.test(objHdrD)
+      || !/class="lp-node-rect"/.test(linPath) || !/class="kpi-comp-grid"/.test(kpiE)) {
       console.error('❌ viz-engine selftest failed');
       process.exit(1);
     }
-    console.log('✅ viz-engine selftest passed (topo + sankey + waterfall + aggTopo + hbar + stacked + grouped + donut + segBars + kpiStrip)');
+    console.log('✅ viz-engine selftest passed (topo + linearPath + sankey + waterfall + aggTopo + hbar + stacked + grouped + donut + segBars + triDist + cluster + rankList + objHeader[A~D] + kpiStrip)');
   } else {
-    const modes = ['--sankey', '--topo', '--agg-topo', '--waterfall', '--hbar', '--stacked-bar', '--grouped-bar', '--donut', '--seg-bars', '--kpi-strip'];
+    const modes = ['--sankey', '--topo', '--linear-path', '--agg-topo', '--waterfall', '--hbar', '--stacked-bar', '--grouped-bar', '--donut', '--seg-bars', '--tri-dist', '--cluster', '--rank-list', '--obj-header', '--kpi-strip'];
     const modeIdx = args.findIndex((a) => modes.includes(a));
     if (modeIdx >= 0) {
       const fs = require('fs');
@@ -746,6 +1016,7 @@ if (require.main === module) {
       if (varArg && !spec.variant) spec.variant = varArg.split('=')[1];
       if (mode === '--sankey') process.stdout.write(renderSankeySVG(spec) + '\n');
       else if (mode === '--topo') process.stdout.write(renderLayeredTopoSVG(spec) + '\n');
+      else if (mode === '--linear-path') process.stdout.write(renderLinearPathSVG(spec) + '\n');
       else if (mode === '--agg-topo') process.stdout.write(renderAggTopoSVG(spec) + '\n');
       else if (mode === '--waterfall') process.stdout.write(renderWaterfallHTML(spec) + '\n');
       else if (mode === '--hbar') process.stdout.write(renderHBarSVG(spec) + '\n');
@@ -753,15 +1024,20 @@ if (require.main === module) {
       else if (mode === '--grouped-bar') process.stdout.write(renderGroupedBarSVG(spec) + '\n');
       else if (mode === '--donut') process.stdout.write(renderDonutHTML(spec) + '\n');
       else if (mode === '--seg-bars') process.stdout.write(renderSegBarsHTML(spec) + '\n');
+      else if (mode === '--tri-dist') process.stdout.write(renderTriDistHTML(spec) + '\n');
+      else if (mode === '--cluster') process.stdout.write(renderClusterHTML(spec) + '\n');
+      else if (mode === '--rank-list') process.stdout.write(renderRankListHTML(spec) + '\n');
+      else if (mode === '--obj-header') process.stdout.write(renderObjHeaderHTML(spec) + '\n');
       else if (mode === '--kpi-strip') process.stdout.write(renderKpiStripHTML(spec) + '\n');
     } else {
-      console.log('用法: node tools/viz-engine.js --selftest | --sankey | --topo | --agg-topo | --waterfall | --hbar | --stacked-bar | --grouped-bar | --donut | --seg-bars | --kpi-strip <spec.json|-> [--variant=E]');
+      console.log('用法: node tools/viz-engine.js --selftest | --sankey | --topo | --linear-path | --agg-topo | --waterfall | --hbar | --stacked-bar | --grouped-bar | --donut | --seg-bars | --tri-dist | --cluster | --rank-list | --obj-header | --kpi-strip <spec.json|-> [--variant=E]');
     }
   }
 }
 
 module.exports = {
-  renderLayeredTopoSVG, renderSankeySVG, renderWaterfallHTML, renderAggTopoSVG,
-  renderHBarSVG, renderStackedBarSVG, renderGroupedBarSVG, renderDonutHTML, renderSegBarsHTML, renderKpiStripHTML,
+  renderLayeredTopoSVG, renderLinearPathSVG, renderSankeySVG, renderWaterfallHTML, renderAggTopoSVG,
+  renderHBarSVG, renderStackedBarSVG, renderGroupedBarSVG, renderDonutHTML, renderSegBarsHTML,
+  renderTriDistHTML, renderClusterHTML, renderRankListHTML, renderObjHeaderHTML, renderKpiStripHTML,
   niceAxisMax,
 };

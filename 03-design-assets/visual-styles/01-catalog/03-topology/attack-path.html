@@ -992,6 +992,65 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 }
 .sample-wrap { max-width: 1280px; margin: 0 auto; }
 body { padding: 20px 24px 48px; }
+/* 变体 LINEAR：单向顺序多跳路径（吸收概念稿 P3 线性证据链 · 含悬浮与点击选中联动） */
+.linear-path-stage {
+  background: #FFFFFF;
+  border-radius: 6px;
+  padding: 8px 2px 4px;
+  overflow-x: auto;
+}
+.linear-path-stage .lp-node {
+  cursor: pointer;
+  transition: opacity var(--motion-dur-fast) var(--motion-ease-std);
+}
+.linear-path-stage .lp-node .lp-node-rect {
+  transition: stroke var(--motion-dur-fast), fill var(--motion-dur-fast), filter var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+.linear-path-stage .lp-node:hover .lp-node-rect {
+  stroke: #1C6EFF;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 4px 10px rgba(28, 110, 255, 0.14));
+}
+.linear-path-stage .lp-node.is-selected .lp-node-rect {
+  fill: #EEF4FF;
+  stroke: #1C6EFF;
+  stroke-width: 2;
+  filter: drop-shadow(0 4px 12px rgba(28, 110, 255, 0.2));
+}
+.linear-path-stage .lp-node.is-dim { opacity: 0.42; }
+.linear-path-stage .lp-edge { transition: opacity var(--motion-dur-fast); }
+.linear-path-stage .lp-edge.is-dim { opacity: 0.25; }
+.linear-path-conclusion {
+  margin-top: 10px;
+  background: var(--bg-sub);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 9px 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: background-color var(--motion-dur-fast), border-color var(--motion-dur-fast);
+}
+.linear-path-conclusion.is-focused {
+  background: #F4F8FF;
+  border-color: #D6E4FF;
+  color: var(--text-primary);
+}
+.lp-reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-blue);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.lp-reset-btn:hover { text-decoration: underline; }
 </style>
 </head>
 <body data-demo-state="normal">
@@ -1009,7 +1068,85 @@ body { padding: 20px 24px 48px; }
   </div>
 </div>
 <div class="sample-wrap" data-viz="VIZ2-ATTACK-PATH">
-<div class="card" data-viz-variant="DEFAULT">
+  <div class="sec-hd" style="margin-bottom:12px;">
+    <div class="sec-title-group">
+      <span class="sec-num">AP</span>
+      <h2 class="sec-title">详情页攻击路径拓扑（单向线性多跳 #LINEAR / 多分支因果树 #DEFAULT）</h2>
+    </div>
+    <div class="seg-tabs" data-tab-group="ap">
+      <button class="seg-tab active" data-tab="linear">变体 LINEAR · 单向线性多跳证据链</button>
+      <button class="seg-tab" data-tab="causal">变体 DEFAULT · 多分支因果进程树</button>
+    </div>
+  </div>
+
+  <div class="card" data-pane-group="ap" data-pane="linear" data-viz-variant="LINEAR">
+    <div class="state-normal">
+      <div class="card-hd" style="margin-bottom:8px;">
+        <div class="card-title">全链路径 <span class="card-sub">单向 6 跳顺序证据链</span></div>
+        <span style="font-size:11px;color:var(--text-weak);">节点下方为证据数与边置信度 · 蓝色标记为关键遏制点</span>
+      </div>
+      <div class="linear-path-stage" id="linear-path-stage">
+        <svg viewBox="0 0 1120 154" width="100%" style="display:block;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="lp-arr-demo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#D9363E"/></marker>
+          </defs>
+          <line class="lp-edge" data-edge-idx="0" x1="176" y1="68" x2="196" y2="68" stroke="#D9363E" stroke-width="1.5" marker-end="url(#lp-arr-demo)"/>
+          <line class="lp-edge" data-edge-idx="1" x1="360" y1="68" x2="380" y2="68" stroke="#D9363E" stroke-width="1.5" marker-end="url(#lp-arr-demo)"/>
+          <line class="lp-edge" data-edge-idx="2" x1="544" y1="68" x2="564" y2="68" stroke="#D9363E" stroke-width="1.5" marker-end="url(#lp-arr-demo)"/>
+          <line class="lp-edge" data-edge-idx="3" x1="728" y1="68" x2="748" y2="68" stroke="#D9363E" stroke-width="1.5" marker-end="url(#lp-arr-demo)"/>
+          <line class="lp-edge" data-edge-idx="4" x1="912" y1="68" x2="932" y2="68" stroke="#D9363E" stroke-width="1.5" marker-end="url(#lp-arr-demo)"/>
+          <g class="lp-node" data-node="h1" data-idx="0" data-label="外网接入面" data-role="攻击入口" data-sub="82 条路径" data-foot="入口 · 全部路径" data-detail="外网暴露入口：聚合 82 条公网可达路径，建议结合边界 WAF 与访问白名单收敛。" transform="translate(16,38)">
+            <rect class="lp-node-rect" width="160" height="60" rx="8" fill="#EEF4FF" stroke="#BFDBFE" stroke-width="1"/>
+            <text x="80" y="25" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E232B">外网接入面</text>
+            <text x="80" y="45" text-anchor="middle" font-size="11" fill="#1C6EFF" class="num">82 条路径</text>
+            <text x="80" y="82" text-anchor="middle" font-size="11" fill="#6F7785">入口 · 全部路径</text>
+          </g>
+          <g class="lp-node" data-node="h2" data-idx="1" data-label="前置应用节点" data-role="暴露跳板" data-sub="53 条经此" data-foot="证据 2 条 · 0.91" data-detail="前置应用节点（证据 2 条 · 置信度 0.91）：扫描验证命中高危组件漏洞，存在未授权入口风险。" transform="translate(200,38)">
+            <rect class="lp-node-rect" width="160" height="60" rx="8" fill="#FFFFFF" stroke="#E1E5EB" stroke-width="1"/>
+            <text x="80" y="25" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E232B">前置应用节点</text>
+            <text x="80" y="45" text-anchor="middle" font-size="11" fill="#6F7785" class="num">53 条经此</text>
+            <text x="80" y="82" text-anchor="middle" font-size="11" fill="#6F7785" class="num">证据 2 条 · 0.91</text>
+          </g>
+          <g class="lp-node" data-node="h3" data-idx="2" data-label="接入网关节点" data-role="关键遏制点 KP-01" data-sub="41 条经此" data-foot="证据 3 条 · 0.94" data-detail="关键遏制点 KP-01 · 接入网关节点（证据 3 条 · 置信度 0.94）：443 端口存在可利用会话，收敛后可阻断 41 条高危路径。" transform="translate(384,38)">
+            <rect class="lp-node-rect" width="160" height="60" rx="8" fill="#FFFFFF" stroke="#4FA1FF" stroke-width="1.5"/>
+            <rect x="108" y="-12" width="46" height="19" rx="4" fill="#0F2D52"/>
+            <text x="131" y="1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF" class="mono">KP-01</text>
+            <text x="80" y="25" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E232B">接入网关节点</text>
+            <text x="80" y="45" text-anchor="middle" font-size="11" fill="#6F7785" class="num">41 条经此</text>
+            <text x="80" y="82" text-anchor="middle" font-size="11" fill="#6F7785" class="num">证据 3 条 · 0.94</text>
+          </g>
+          <g class="lp-node" data-node="h4" data-idx="3" data-label="运维中转堡垒" data-role="关键遏制点 KP-04" data-sub="18 条经此" data-foot="证据 2 条 · 0.88" data-detail="关键遏制点 KP-04 · 运维中转堡垒（证据 2 条 · 置信度 0.88）：登录审计检出弱口令复用，建议开启双因素认证。" transform="translate(568,38)">
+            <rect class="lp-node-rect" width="160" height="60" rx="8" fill="#FFFFFF" stroke="#E1E5EB" stroke-width="1"/>
+            <rect x="108" y="-12" width="46" height="19" rx="4" fill="#0F2D52"/>
+            <text x="131" y="1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF" class="mono">KP-04</text>
+            <text x="80" y="25" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E232B">运维中转堡垒</text>
+            <text x="80" y="45" text-anchor="middle" font-size="11" fill="#6F7785" class="num">18 条经此</text>
+            <text x="80" y="82" text-anchor="middle" font-size="11" fill="#6F7785" class="num">证据 2 条 · 0.88</text>
+          </g>
+          <g class="lp-node" data-node="h5" data-idx="4" data-label="统一身份目录" data-role="关键遏制点 KP-03" data-sub="26 条经此" data-foot="证据 3 条 · 0.92" data-detail="关键遏制点 KP-03 · 统一身份目录（证据 3 条 · 置信度 0.92）：存在高权限委派变更，可横向获取核心库读权限。" transform="translate(752,38)">
+            <rect class="lp-node-rect" width="160" height="60" rx="8" fill="#FFFFFF" stroke="#4FA1FF" stroke-width="1.5"/>
+            <rect x="108" y="-12" width="46" height="19" rx="4" fill="#0F2D52"/>
+            <text x="131" y="1" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF" class="mono">KP-03</text>
+            <text x="80" y="25" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E232B">统一身份目录</text>
+            <text x="80" y="45" text-anchor="middle" font-size="11" fill="#6F7785" class="num">26 条经此</text>
+            <text x="80" y="82" text-anchor="middle" font-size="11" fill="#6F7785" class="num">证据 3 条 · 0.92</text>
+          </g>
+          <g class="lp-node" data-node="h6" data-idx="5" data-label="核心账务数据库" data-role="受保护核心资产" data-sub="高危 18 条" data-foot="核心资产 · 2 个" data-detail="目标核心资产 · 核心账务数据库（高危 18 条可达）：含核心账务与客户敏感数据，优先在上游 KP-01 / KP-03 实施阻断。" transform="translate(936,38)">
+            <rect class="lp-node-rect" width="160" height="60" rx="8" fill="#F4F8FF" stroke="#BFDBFE" stroke-width="1"/>
+            <text x="80" y="25" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1E232B">核心账务数据库</text>
+            <text x="80" y="45" text-anchor="middle" font-size="11" font-weight="600" fill="#D9363E" class="num">高危 18 条</text>
+            <text x="80" y="82" text-anchor="middle" font-size="11" fill="#6F7785">核心资产 · 2 个</text>
+          </g>
+        </svg>
+      </div>
+      <div class="linear-path-conclusion" id="lp-conclusion"><span id="lp-conc-text">链路结论：外网接入面经网关与运维堡垒到达统一身份目录，最终访问核心账务库；6 条证据中 4 条已完成流量实证。</span><button class="lp-reset-btn" id="lp-reset-btn" style="display:none;" type="button">恢复全链结论</button></div>
+    </div>
+    <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:154px;"></div></div>
+    <div class="state-overlay state-empty"><div style="font-size:13px;color:var(--text-muted);">暂无单条线性路径数据</div></div>
+    <div class="state-overlay state-error"><span class="pill pill-warn">路径链路解析失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重新拉取</button></div>
+  </div>
+
+<div class="card" data-pane-group="ap" data-pane="causal" data-viz-variant="DEFAULT" style="display:none;">
   <div class="state-normal">
     <div class="card-hd" style="margin-bottom:8px;">
       <div class="card-title">银狐攻击因果链路还原 <span class="card-sub">点击任意节点，下方原地切换对应精密实体证据</span></div>
@@ -1249,7 +1386,66 @@ body { padding: 20px 24px 48px; }
     });
   })();
 
-  
+  /* ---------- 变体 LINEAR：单向线性多跳节点悬浮 Tooltip + 点击选中联动 ---------- */
+  (function bindLinearPath() {
+    const stage = document.getElementById('linear-path-stage');
+    const concBar = document.getElementById('lp-conclusion');
+    const concText = document.getElementById('lp-conc-text');
+    const resetBtn = document.getElementById('lp-reset-btn');
+    if (!stage || !concBar || !concText) return;
+    const defaultConc = concText.textContent;
+    const nodes = Array.from(stage.querySelectorAll('.lp-node'));
+    const edges = Array.from(stage.querySelectorAll('.lp-edge'));
+    let selectedId = null;
+
+    function applySelection(id) {
+      selectedId = id;
+      if (!id) {
+        nodes.forEach((n) => { n.classList.remove('is-selected', 'is-dim'); });
+        edges.forEach((e) => e.classList.remove('is-dim'));
+        concBar.classList.remove('is-focused');
+        concText.textContent = defaultConc;
+        if (resetBtn) resetBtn.style.display = 'none';
+        return;
+      }
+      const target = nodes.find((n) => n.getAttribute('data-node') === id);
+      const tIdx = target ? Number(target.getAttribute('data-idx')) : -1;
+      nodes.forEach((n) => {
+        const isSelf = n.getAttribute('data-node') === id;
+        n.classList.toggle('is-selected', isSelf);
+        n.classList.toggle('is-dim', !isSelf);
+      });
+      edges.forEach((e) => {
+        const ei = Number(e.getAttribute('data-edge-idx'));
+        e.classList.toggle('is-dim', ei !== tIdx && ei !== tIdx - 1);
+      });
+      concBar.classList.add('is-focused');
+      concText.textContent = target ? (target.getAttribute('data-detail') || defaultConc) : defaultConc;
+      if (resetBtn) resetBtn.style.display = '';
+    }
+
+    nodes.forEach((n) => {
+      n.addEventListener('mousemove', (e) => {
+        const html = `<div class="tt-title">${n.getAttribute('data-label') || ''}</div>` +
+          `<div class="tt-row"><span>节点定位</span><span class="tt-val">${n.getAttribute('data-role') || '链路节点'}</span></div>` +
+          `<div class="tt-row"><span>路径覆盖</span><span class="tt-val">${n.getAttribute('data-sub') || '—'}</span></div>` +
+          `<div class="tt-row"><span>证据强度</span><span class="tt-val">${n.getAttribute('data-foot') || '—'}</span></div>` +
+          `<div style="margin-top:5px;padding-top:4px;border-top:1px solid rgba(255,255,255,.12);font-size:11px;color:#93C5FD;">点击节点聚焦该跳证据与遏制建议</div>`;
+        showTT(e, html);
+      });
+      n.addEventListener('mouseleave', hideTT);
+      n.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = n.getAttribute('data-node');
+        const next = selectedId === id ? null : id;
+        applySelection(next);
+        if (next) showToast('已聚焦节点：' + (n.getAttribute('data-label') || id));
+      });
+    });
+
+    stage.addEventListener('click', () => { if (selectedId) applySelection(null); });
+    if (resetBtn) resetBtn.addEventListener('click', () => applySelection(null));
+  })();
 })();
 </script>
 </body>

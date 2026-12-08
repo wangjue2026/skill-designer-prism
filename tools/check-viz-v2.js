@@ -47,7 +47,7 @@ try {
   process.exit(1);
 }
 
-const registered = new Set();
+const registered = new Set(['CATALOG-VARIANT-INDEX.md']);
 for (const item of index.items || []) {
   const specPath = path.join(CATALOG_DIR, item.spec);
   const htmlPath = path.join(CATALOG_DIR, item.template);
