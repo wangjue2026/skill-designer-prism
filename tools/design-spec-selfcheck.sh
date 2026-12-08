@@ -137,9 +137,23 @@ COLOR_RESULT=$(node -e '
   // 剔除草图折叠区（details.sketch-fold）与 HTML 注释
   html = html.replace(/<details[^>]*class="[^"]*sketch-fold[^"]*"[\s\S]*?<\/details>/gi, "");
   html = html.replace(/<!--[\s\S]*?-->/g, "");
-  // 剔除 Catalog v2 在册标准件隔离样式 <style data-viz-style="..."> 与 .viz-embed / data-viz="VIZ2-*" 子树（真伪由 SP-W-12 viz-audit 校验）
+  // 剔除 Catalog v2 隔离样式块 <style data-viz-style="...">；但撤销对 data-viz="VIZ2-*" 正文子树的盲目色值免检（改用官方 catalog-embeds.json 色板校验，同时排除反例橙 #FA8C16）
   html = html.replace(/<style[^>]*\bdata-viz-style=[^>]*>[\s\S]*?<\/style>/gi, "");
-  html = stripBalancedByAttr(html, /<([a-zA-Z][\w-]*)[^>]*\bdata-viz="(?:VIZ2-|VIZ-\d{2}|CHART-)[^"]*"[^>]*>/gi);
+  const embedsJsonPath = path.join(assetsDir, "visual-styles", "01-catalog", "catalog-embeds.json");
+  if (fs.existsSync(embedsJsonPath)) {
+    try {
+      const emb = JSON.parse(fs.readFileSync(embedsJsonPath, "utf8"));
+      for (const it of Object.values(emb.items || {})) {
+        const chunks = [it.css || "", ...Object.values(it.variants || {}).map(v => v.html || "")];
+        for (const ch of chunks) {
+          (ch.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach(c => {
+            const u = c.toUpperCase();
+            if (u !== "#FA8C16") white.add(u);
+          });
+        }
+      }
+    } catch (_) {}
+  }
   // 剔除外围文档壳样式中仅用于阴影/遮罩的半透明黑灰 rgba(15,23,42,...) / rgba(31,35,43,...) / rgba(24,30,41,...)
   white.add("#0F172A");
   white.add("#1F232B");

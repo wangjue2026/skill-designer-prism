@@ -52,7 +52,8 @@
       "variants": [
         { "id": "A", "name": "三色分段分布 + 2px 细竖条风险榜", "whenToUse": "体验质量/风险等级三段分布 + 共性特征聚类或高频风险 TOP5", "extractSel": "[data-viz-variant=\"A\"]", "clickSel": "button.seg-tab[data-tab=\"triage\"]", "fingerprints": ["obj-dist-3", "cluster-grid", "rank-list"] },
         { "id": "B", "name": "多列网格分布 + 双列 Top10 名次排行卡", "whenToUse": "OS/版本/类型多格占比分布 + 双列紧凑 Top10 榜单", "extractSel": "[data-viz-variant=\"B\"]", "clickSel": "button.seg-tab[data-tab=\"gridrank\"]", "fingerprints": ["gridrank-row", "grid-dist-2col"] },
-        { "id": "C", "name": "紧凑多类微卡分布（无描边微底色）", "whenToUse": "半宽/窄栏空间内展示 3~4 类互斥定位去向占比微卡", "extractSel": "[data-viz-variant=\"C\"]", "clickSel": "button.seg-tab[data-tab=\"compact\"]", "fingerprints": ["compact-dist-4"] }
+        { "id": "C", "name": "紧凑多类微卡分布（无描边微底色）", "whenToUse": "半宽/窄栏空间内展示 3~4 类互斥定位去向占比微卡", "extractSel": "[data-viz-variant=\"C\"]", "clickSel": "button.seg-tab[data-tab=\"compact\"]", "fingerprints": ["compact-dist-4"] },
+        { "id": "D", "name": "多维异构横向分段构成条（每行独立子项）", "whenToUse": "并列展示 2~5 个异构业务维度（如资产/凭证/数据各行子项名不同、无法共用同一套图例）的总量与内部分段构成", "extractSel": "[data-viz-variant=\"D\"]", "clickSel": "button.seg-tab[data-tab=\"segbars\"]", "fingerprints": ["seg-bars-list", "seg-bar-row", "seg-bar-track"] }
       ]
     },
     {
@@ -98,7 +99,7 @@
       "variants": [
         { "id": "HBAR", "name": "横向柱状图（长分类名排行）", "whenToUse": "URL/规则名/部门名等长标签分类排行，免除文字旋转", "extractSel": "[data-viz-variant=\"HBAR\"]", "fingerprints": ["chart-box", "hb-row"] },
         { "id": "GROUPED", "name": "分组对比柱状图（双系列对照）", "whenToUse": "本周 vs 上周、阻断 vs 告警等双系列并列对照", "extractSel": "[data-viz-variant=\"GROUPED\"]", "fingerprints": ["chart-box", "chart-legend"] },
-        { "id": "STACKED", "name": "堆叠柱状图（总量与等级构成）", "whenToUse": "既看各类目总量高低，又看内部高/中/低危构成比例", "extractSel": "[data-viz-variant=\"STACKED\"]", "fingerprints": ["chart-box", "chart-legend"] },
+        { "id": "STACKED", "name": "堆叠柱状图（总量与等级构成）", "whenToUse": "既看各类目总量高低，又看内部共享同一套图例序列的构成比例（每行子项名称互不相同时禁选 #STACKED，改选 VIZ2-OBJ-DIST#D）", "extractSel": "[data-viz-variant=\"STACKED\"]", "fingerprints": ["chart-box", "chart-legend"] },
         { "id": "MARKLINE", "name": "阈值参考线柱状图（超基线红标）", "whenToUse": "存在明确 SLA/安全水位基线，需一眼识别越界对象", "extractSel": "[data-viz-variant=\"MARKLINE\"]", "fingerprints": ["chart-box"] }
       ]
     },

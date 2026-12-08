@@ -94,8 +94,8 @@ function renderLayeredTopoSVG(spec) {
     if (e.label) {
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - 6;
       const lbW = Math.max(48, e.label.length * 9 + 16);
-      parts.push(`<rect x="${(mx - lbW / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${lbW}" height="18" rx="9" fill="${e.risk ? '#FFF1F0' : '#FFFFFF'}" stroke="${e.risk ? '#FCA5A5' : '#E2E8F0'}"/>`);
-      parts.push(`<text x="${mx.toFixed(1)}" y="${(my + 2).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="${e.risk ? '600' : '400'}" fill="${e.risk ? '#991B1B' : '#475569'}">${esc(e.label)}</text>`);
+      parts.push(`<rect x="${(mx - lbW / 2).toFixed(1)}" y="${(my - 11).toFixed(1)}" width="${lbW}" height="18" rx="9" fill="${e.risk ? '#FFF1F0' : '#FFFFFF'}" stroke="${e.risk ? '#FFA39E' : '#E2E8F0'}"/>`);
+      parts.push(`<text x="${mx.toFixed(1)}" y="${(my + 2).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="${e.risk ? '600' : '400'}" fill="${e.risk ? '#D9363E' : '#454C59'}">${esc(e.label)}</text>`);
     }
   });
 
@@ -122,7 +122,7 @@ function renderLayeredTopoSVG(spec) {
     });
   });
 
-  return `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
+  return `<svg class="viz-svg" data-viz-generated="engine" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
 }
 
 /**
@@ -215,7 +215,353 @@ function renderSankeySVG(spec) {
 </g>`);
   });
 
-  return `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
+  return `<svg class="viz-svg" data-viz-generated="engine" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
+}
+
+/**
+ * 向上取整至干净坐标轴上限（确保任意数据值绝不超过轴最大刻度）
+ */
+function niceAxisMax(maxVal, ticks) {
+  const n = ticks || 4;
+  const v = Math.max(1, Number(maxVal) || 1);
+  const rawStep = v / n;
+  const pow = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const frac = rawStep / pow;
+  const niceFrac = frac <= 1 ? 1 : (frac <= 2 ? 2 : (frac <= 2.5 ? 2.5 : (frac <= 5 ? 5 : 10)));
+  return Math.ceil(niceFrac * pow * n);
+}
+
+const VIZ_SEQ = [
+  { hex: '#1C6EFF', g1: '#458FFF', g2: '#8FBFFF' },
+  { hex: '#0BA7B5', g1: '#20CC94', g2: '#6EE6B6' },
+  { hex: '#6366F1', g1: '#6A6AFD', g2: '#9B9BFF' },
+  { hex: '#12A679', g1: '#20CC94', g2: '#6EE6B6' },
+  { hex: '#F59E0B', g1: '#FFC145', g2: '#FFE396' },
+  { hex: '#8B5CF6', g1: '#8B5CF6', g2: '#C4B5FD' },
+  { hex: '#EC4899', g1: '#F5654F', g2: '#FF957B' },
+  { hex: '#64748B', g1: '#94A3B8', g2: '#CBD5E1' },
+];
+
+/**
+ * 横向柱状图 SVG 渲染器（100% 对齐 VIZ2-CHART-BAR#HBAR 真源工艺）
+ * spec = { width?: 520, height?: 220, sortDesc?: false, items: [{ name, value, color? }] }
+ */
+function renderHBarSVG(spec) {
+  const rawItems = (spec.items || []).map((d) => ({ name: String(d.name || ''), value: Math.max(0, Number(d.value) || 0), color: d.color || '' }));
+  const data = spec.sortDesc ? rawItems.slice().sort((a, b) => b.value - a.value) : rawItems;
+  const W = spec.width || 520;
+  const H = spec.height || Math.max(190, data.length * 36 + 40);
+  const maxLabelChars = Math.max(4, ...data.map((d) => d.name.length));
+  const padL = spec.padL || Math.min(160, Math.max(96, maxLabelChars * 11 + 18));
+  const padR = 48, padT = 10, padB = 26, barH = 10;
+  const plotW = Math.max(120, W - padL - padR);
+  const plotH = Math.max(60, H - padT - padB);
+  const maxV = spec.maxValue && spec.maxValue >= Math.max(1, ...data.map((d) => d.value))
+    ? spec.maxValue
+    : niceAxisMax(Math.max(1, ...data.map((d) => d.value)), 4);
+  const step = plotH / Math.max(1, data.length);
+  const uid = nextSvgUid(spec, 'hb');
+  const gradId = `hb-g-${uid}`;
+  const parts = [
+    `<defs><linearGradient id="${gradId}" x1="1" y1="0" x2="0" y2="0"><stop offset="0%" stop-color="#458FFF"/><stop offset="100%" stop-color="#8FBFFF"/></linearGradient></defs>`
+  ];
+  for (let i = 0; i <= 4; i++) {
+    const v = Math.round((maxV / 4) * i);
+    const x = padL + (v / maxV) * plotW;
+    parts.push(`<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="#E1E5EB" stroke-width="1"/>`);
+    parts.push(`<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${v}</text>`);
+  }
+  data.forEach((d, i) => {
+    const cy = padT + step * i + step / 2;
+    const w = Math.max(2, (d.value / maxV) * plotW);
+    const y = cy - barH / 2;
+    const fill = d.color || `url(#${gradId})`;
+    parts.push(`<g class="hb-row" data-i="${i}" data-val="${d.value}">
+  <rect x="0" y="${(padT + step * i).toFixed(1)}" width="${W}" height="${step.toFixed(1)}" fill="transparent"/>
+  <text x="${padL - 10}" y="${(cy + 4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="#454C59">${esc(d.name)}</text>
+  <rect class="hb-bar" x="${padL}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${barH}" rx="1.5" fill="${fill}"/>
+  <text class="num hb-val" x="${(padL + w + 8).toFixed(1)}" y="${(cy + 4).toFixed(1)}" font-size="11.5" font-weight="600" fill="#2F3540">${d.value}</text>
+</g>`);
+  });
+  return `<svg data-viz-generated="engine" viewBox="0 0 ${W} ${H}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
+}
+
+/**
+ * 堆叠柱状图 SVG 渲染器（100% 对齐 VIZ2-CHART-BAR#STACKED 真源工艺：10px 柱宽、仅顶段圆角 <path>、下段 <rect>）
+ * spec = { width?: 520, height?: 220, categories: [...], series: [{ name, color?, values: [...] }] }
+ */
+function renderStackedBarSVG(spec) {
+  const cats = spec.categories || [];
+  const defaultStackColors = ['#F5654F', '#FFC145', '#458FFF', '#20CC94', '#8B5CF6'];
+  const series = (spec.series || []).map((s, idx) => ({
+    name: String(s.name || `系列${idx + 1}`),
+    color: s.color || defaultStackColors[idx % defaultStackColors.length],
+    values: (s.values || []).map((v) => Math.max(0, Number(v) || 0)),
+  }));
+  const W = spec.width || 520;
+  const H = spec.height || 220;
+  const padL = 38, padR = 14, padT = 16, padB = 28, bw = 10;
+  const plotW = Math.max(120, W - padL - padR);
+  const plotH = Math.max(60, H - padT - padB);
+  const totals = cats.map((_, ci) => series.reduce((sum, s) => sum + (s.values[ci] || 0), 0));
+  const maxV = spec.maxValue && spec.maxValue >= Math.max(1, ...totals)
+    ? spec.maxValue
+    : niceAxisMax(Math.max(1, ...totals), 4);
+  const step = plotW / Math.max(1, cats.length);
+  const parts = [];
+  for (let i = 0; i <= 4; i++) {
+    const v = Math.round((maxV / 4) * i);
+    const y = padT + plotH - (v / maxV) * plotH;
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E1E5EB"/>`);
+    parts.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${v}</text>`);
+  }
+  cats.forEach((c, ci) => {
+    const cx = padL + step * ci + step / 2;
+    const x = cx - bw / 2;
+    let curY = padT + plotH;
+    const segs = [];
+    const ordered = series.slice().reverse().filter((s) => (s.values[ci] || 0) > 0);
+    ordered.forEach((s, idx) => {
+      const val = s.values[ci] || 0;
+      const h = (val / maxV) * plotH;
+      const y = curY - h;
+      const isTop = idx === ordered.length - 1;
+      if (isTop && h > 2) {
+        const r = 1.5;
+        segs.push(`  <path d="M ${x.toFixed(1)},${(y + r).toFixed(1)} Q ${x.toFixed(1)},${y.toFixed(1)} ${(x + r).toFixed(1)},${y.toFixed(1)} L ${(x + bw - r).toFixed(1)},${y.toFixed(1)} Q ${(x + bw).toFixed(1)},${y.toFixed(1)} ${(x + bw).toFixed(1)},${(y + r).toFixed(1)} L ${(x + bw).toFixed(1)},${(y + h).toFixed(1)} L ${x.toFixed(1)},${(y + h).toFixed(1)} Z" fill="${s.color}"><title>${esc(c)} · ${esc(s.name)}：${val}</title></path>`);
+      } else {
+        segs.push(`  <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" fill="${s.color}"><title>${esc(c)} · ${esc(s.name)}：${val}</title></rect>`);
+      }
+      curY = y;
+    });
+    parts.push(`<g class="sb-col" data-i="${ci}">
+  <rect x="${(padL + step * ci + 4).toFixed(1)}" y="${padT}" width="${Math.max(10, step - 8).toFixed(1)}" height="${plotH}" fill="transparent"/>
+${segs.join('\n')}
+  <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785" class="num">${esc(c)}</text>
+</g>`);
+  });
+  return `<svg data-viz-generated="engine" viewBox="0 0 ${W} ${H}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
+}
+
+/**
+ * 分组对比柱状图 SVG 渲染器（100% 对齐 VIZ2-CHART-BAR#GROUPED 真源工艺：8px 子柱、4px 缝、rx=1.5、渐变填充）
+ */
+function renderGroupedBarSVG(spec) {
+  const cats = spec.categories || [];
+  const series = (spec.series || []).map((s, idx) => {
+    const pal = VIZ_SEQ[idx % VIZ_SEQ.length];
+    return {
+      name: String(s.name || `系列${idx + 1}`),
+      g1: s.g1 || pal.g1,
+      g2: s.g2 || pal.g2,
+      values: (s.values || []).map((v) => Math.max(0, Number(v) || 0)),
+    };
+  });
+  const W = spec.width || 520;
+  const H = spec.height || 220;
+  const padL = 38, padR = 14, padT = 16, padB = 28, bw = 8, gap = 4;
+  const plotW = Math.max(120, W - padL - padR);
+  const plotH = Math.max(60, H - padT - padB);
+  const flatMax = Math.max(1, ...series.flatMap((s) => s.values));
+  const maxV = spec.maxValue && spec.maxValue >= flatMax ? spec.maxValue : niceAxisMax(flatMax, 4);
+  const step = plotW / Math.max(1, cats.length);
+  const uid = nextSvgUid(spec, 'gb');
+  const defs = series.map((s, si) => `<linearGradient id="gb-${uid}-${si}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${s.g1}"/><stop offset="100%" stop-color="${s.g2}"/></linearGradient>`).join('');
+  const parts = [`<defs>${defs}</defs>`];
+  for (let i = 0; i <= 4; i++) {
+    const v = Math.round((maxV / 4) * i);
+    const y = padT + plotH - (v / maxV) * plotH;
+    parts.push(`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#E1E5EB"/>`);
+    parts.push(`<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#6F7785" class="num">${v}</text>`);
+  }
+  const totalW = series.length * bw + Math.max(0, series.length - 1) * gap;
+  cats.forEach((c, ci) => {
+    const cx = padL + step * ci + step / 2;
+    const rects = series.map((s, si) => {
+      const val = s.values[ci] || 0;
+      const h = (val / maxV) * plotH;
+      const x = cx - totalW / 2 + si * (bw + gap);
+      const y = padT + plotH - h;
+      return `  <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="1.5" fill="url(#gb-${uid}-${si})"><title>${esc(c)} · ${esc(s.name)}：${val}</title></rect>`;
+    });
+    parts.push(`<g class="gb-grp" data-i="${ci}">
+  <rect x="${(padL + step * ci + 4).toFixed(1)}" y="${padT}" width="${Math.max(10, step - 8).toFixed(1)}" height="${plotH}" fill="transparent"/>
+${rects.join('\n')}
+  <text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6F7785">${esc(c)}</text>
+</g>`);
+  });
+  return `<svg data-viz-generated="engine" viewBox="0 0 ${W} ${H}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">\n${parts.join('\n')}\n</svg>`;
+}
+
+/**
+ * 中心带总数环形构成图 HTML 渲染器（对齐 VIZ2-CHARTS-CORE#DONUT）
+ */
+function renderDonutHTML(spec) {
+  const items = (spec.items || []).map((it, idx) => ({
+    name: String(it.name || `项${idx + 1}`),
+    value: Math.max(0, Number(it.value) || 0),
+    color: it.color || VIZ_SEQ[idx % VIZ_SEQ.length].hex,
+  }));
+  const total = items.reduce((s, x) => s + x.value, 0) || 1;
+  const r = 64, cx = 86, cy = 86, sw = 14;
+  const circ = 2 * Math.PI * r;
+  let offset = 0;
+  const arcs = items.map((it) => {
+    const len = (it.value / total) * circ;
+    const dash = `${Math.max(1, len - 2).toFixed(1)} ${(circ - Math.max(1, len - 2)).toFixed(1)}`;
+    const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="${sw}" stroke-dasharray="${dash}" stroke-dashoffset="${(-offset).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`;
+    offset += len;
+    return seg;
+  });
+  const legRows = items.map((it) => {
+    const pct = ((it.value / total) * 100).toFixed(1);
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;padding:4px 0;">
+      <span style="display:inline-flex;align-items:center;gap:6px;color:#454C59;"><i style="width:8px;height:8px;border-radius:2px;background:${it.color};display:inline-block;"></i>${esc(it.name)}</span>
+      <span class="num" style="font-weight:600;color:#2F3540;">${it.value.toLocaleString()} <span style="color:#94A0B2;font-weight:400;margin-left:4px;">${pct}%</span></span>
+    </div>`;
+  }).join('\n');
+  return `<div class="donut-layout" data-viz-generated="engine">
+  <div style="width:172px;height:172px;flex-shrink:0;position:relative;">
+    <svg data-viz-generated="engine" viewBox="0 0 172 172" width="172" height="172" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#EEF1F6" stroke-width="${sw}"/>
+      ${arcs.join('\n      ')}
+      <text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="22" font-weight="700" fill="#1E232B" class="num">${total.toLocaleString()}</text>
+      <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="11" fill="#6F7785">${esc(spec.totalLabel || '总计')}${spec.unit ? ' (' + esc(spec.unit) + ')' : ''}</text>
+    </svg>
+  </div>
+  <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px;">${legRows}</div>
+</div>`;
+}
+
+/**
+ * 多维异构横向分段构成条 HTML 渲染器（100% 对齐 VIZ2-OBJ-DIST#D 真源工艺）
+ */
+function renderSegBarsHTML(spec) {
+  const rows = (spec.rows || []).map((row, ri) => {
+    const segs = (row.segments || []).map((s, si) => ({
+      name: String(s.name || `子项${si + 1}`),
+      value: Math.max(0, Number(s.value) || 0),
+      color: s.color || VIZ_SEQ[(ri * 2 + si) % VIZ_SEQ.length].hex,
+    }));
+    const sum = segs.reduce((a, b) => a + b.value, 0) || 1;
+    const total = row.total != null ? row.total : sum;
+    const trackHtml = segs.map((s) => {
+      const pct = ((s.value / sum) * 100).toFixed(1);
+      return `<div class="seg-bar-seg" style="width:${pct}%;background:${s.color};" title="${esc(s.name)} ${s.value}${esc(row.unit || '')} (${pct}%)"></div>`;
+    }).join('');
+    const subsHtml = segs.map((s) => `<span class="seg-bar-sub"><i class="seg-bar-dot" style="background:${s.color};"></i>${esc(s.name)} <b class="num">${s.value}</b></span>`).join('');
+    return `<div class="seg-bar-row">
+  <div class="seg-bar-head">
+    <span class="seg-bar-title">${esc(row.label || '')}</span>
+    <span class="seg-bar-total num">${Number(total).toLocaleString()}${row.unit ? `<span class="seg-bar-unit">${esc(row.unit)}</span>` : ''}</span>
+  </div>
+  <div class="seg-bar-track">${trackHtml}</div>
+  <div class="seg-bar-subs">${subsHtml}</div>
+</div>`;
+  }).join('\n');
+  return `<div class="seg-bars-list" data-viz-generated="engine">\n${rows}\n</div>`;
+}
+
+/**
+ * 顶部 KPI 概览条 HTML 渲染器（100% 对齐 VIZ2-KPI-STRIP#D / #E / #F 真源工艺）
+ */
+function renderKpiStripHTML(spec) {
+  const variant = String(spec.variant || 'E').toUpperCase();
+  const toneColor = (tone) => {
+    if (tone === 'err' || tone === 'danger' || tone === 'high') return 'var(--sem-err-text)';
+    if (tone === 'warn' || tone === 'medium') return 'var(--sem-warn-text)';
+    if (tone === 'ok' || tone === 'normal') return 'var(--sem-ok-text)';
+    if (tone === 'blue' || tone === 'focus') return 'var(--color-blue)';
+    return '#94A0B2';
+  };
+  const pillCls = (tone) => {
+    if (tone === 'err' || tone === 'danger') return 'pill pill-err';
+    if (tone === 'warn') return 'pill pill-warn';
+    if (tone === 'ok') return 'pill pill-ok';
+    if (tone === 'mute') return 'pill pill-mute';
+    return 'pill pill-blue';
+  };
+
+  if (variant === 'D') {
+    const items = spec.items || [];
+    const html = items.map((it, idx) => {
+      const lead = idx === 0 ? ' is-lead' : '';
+      const dot = it.dotColor ? `<span class="kpi-dot" style="background:${esc(it.dotColor)};"></span>` : '';
+      const valStyle = it.tone ? ` style="color:${toneColor(it.tone)};"` : '';
+      const valHtml = it.denominator != null
+        ? `<span${valStyle}>${esc(it.value)}</span><span style="font-size:15px;font-weight:500;color:var(--text-weak);"> / ${esc(it.denominator)}</span>`
+        : esc(it.value);
+      const sep = idx > 0 ? '<div class="kpi-ws-sep" aria-hidden="true"></div>' : '';
+      return `${sep}<div class="kpi-ws-item${lead}" data-kpi-filter="${esc(it.label)} (${esc(it.value)})">
+  <div class="kpi-ws-label">${dot}${esc(it.label)}</div>
+  <div class="kpi-ws-val num"${it.denominator == null ? valStyle : ''}>${valHtml}</div>
+  ${it.sub ? `<div class="kpi-ws-sub">${esc(it.sub)}</div>` : ''}
+</div>`;
+    }).join('\n');
+    return `<div data-viz-generated="engine"><div class="kpi-white-strip">\n${html}\n</div></div>`;
+  }
+
+  if (variant === 'F') {
+    const items = spec.items || [];
+    const cards = items.map((it) => {
+      const acc = toneColor(it.tone || 'blue');
+      return `<div class="kpi-status-card" style="--accent:${acc};" data-kpi-filter="${esc(it.label)} (${esc(it.value)})">
+  <div class="kpi-status-top"><span>${esc(it.label)}</span>${it.badge ? `<span class="${pillCls(it.badgeTone || it.tone)}">${esc(it.badge)}</span>` : ''}</div>
+  <div class="kpi-status-num num" style="color:${acc};">${esc(it.value)}</div>
+  ${it.foot ? `<div class="kpi-status-foot">${esc(it.foot)}</div>` : ''}
+</div>`;
+    }).join('\n');
+    return `<div data-viz-generated="engine"><div class="kpi-status-grid">\n${cards}\n</div></div>`;
+  }
+
+  // 默认变体 E：1 张总分构成主卡 + 2 张业务影响卡
+  const lead = spec.lead || {};
+  const segs = lead.segments || [];
+  const segTotal = segs.reduce((s, x) => s + (Number(x.value) || 0), 0) || 1;
+  const leadTotal = lead.total != null ? lead.total : segTotal;
+  const stackSegs = segs.map((s) => {
+    const pct = ((Number(s.value) || 0) / segTotal * 100).toFixed(1);
+    const col = s.color || toneColor(s.tone);
+    return `<div class="kpi-stack-seg" style="width:${pct}%;background:${col};" data-kpi-filter="${esc(s.label)} (${s.value})" title="${esc(s.label)} ${s.value} (${pct}%)"></div>`;
+  }).join('');
+  const stackLeg = segs.map((s) => {
+    const pct = ((Number(s.value) || 0) / segTotal * 100).toFixed(1);
+    const col = s.color || toneColor(s.tone);
+    const numStyle = (s.tone === 'err' || s.tone === 'high') ? ` style="color:var(--sem-err-text);"` : '';
+    return `<span class="kpi-leg-chip" data-kpi-filter="${esc(s.label)} (${s.value})"><span class="kpi-dot" style="background:${col};"></span>${esc(s.label)} <b class="num"${numStyle}>${Number(s.value).toLocaleString()}</b> <span style="color:var(--text-weak);">${pct}%</span></span>`;
+  }).join('');
+
+  const sideCards = (spec.cards || []).map((c) => {
+    let valHtml = '';
+    if (c.denominator != null) {
+      valHtml = `<span class="kpi-comp-num num"><span style="color:${toneColor(c.tone || 'err')};">${esc(c.value)}</span><span style="font-size:16px;font-weight:500;color:var(--text-weak);"> / ${esc(c.denominator)}</span></span>`;
+    } else {
+      valHtml = `<span class="kpi-comp-num num" style="color:${toneColor(c.tone || 'blue')};">${esc(c.value)}</span>${c.unit ? `<span style="font-size:12px;color:var(--text-weak);">${esc(c.unit)}</span>` : ''}`;
+    }
+    let bodyHtml = '';
+    if (c.progressPct != null) {
+      bodyHtml += `<div class="kpi-prog-track"><div class="kpi-prog-fill" style="width:${Math.min(100, Math.max(0, Number(c.progressPct) || 0))}%;"></div></div>`;
+    }
+    if (Array.isArray(c.chips) && c.chips.length) {
+      bodyHtml += `<div class="kpi-comp-legend">${c.chips.map((ch) => `<span class="kpi-leg-chip" data-kpi-filter="${esc(ch.label)} (${esc(ch.value)})">${esc(ch.label)} <b class="num"${ch.tone ? ` style="color:${toneColor(ch.tone)};"` : ''}>${esc(ch.value)}</b></span>`).join('')}</div>`;
+    }
+    if (c.foot) bodyHtml += `<div class="kpi-comp-foot">${esc(c.foot)}</div>`;
+    return `<div class="kpi-comp-card">
+  <div class="kpi-comp-hd"><span>${esc(c.title)}</span>${c.badge ? `<span class="${pillCls(c.badgeTone || c.tone)}">${esc(c.badge)}</span>` : ''}</div>
+  <div class="kpi-comp-val-row">${valHtml}</div>
+  ${bodyHtml}
+</div>`;
+  }).join('\n');
+
+  return `<div data-viz-generated="engine"><div class="kpi-comp-grid">
+  <div class="kpi-comp-card">
+    <div class="kpi-comp-hd"><span>${esc(lead.title || '核心构成总览')}</span>${lead.badge ? `<span class="${pillCls(lead.badgeTone || 'blue')}">${esc(lead.badge)}</span>` : ''}</div>
+    <div class="kpi-comp-val-row"><span class="kpi-comp-num num">${Number(leadTotal).toLocaleString()}</span>${lead.unit ? `<span style="font-size:12px;color:var(--text-weak);">${esc(lead.unit)}</span>` : ''}</div>
+    <div class="kpi-stack-bar" role="img" aria-label="${esc(lead.title || '构成分布')}">${stackSegs}</div>
+    <div class="kpi-comp-legend">${stackLeg}</div>
+  </div>
+  ${sideCards}
+</div></div>`;
 }
 
 /**
@@ -344,7 +690,7 @@ function renderAggTopoSVG(spec) {
     </g>`;
   }).join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;">${defs}${colTitles}<g>${linkSvg}</g><g>${nodeSvg}</g></svg>`;
+  return `<svg data-viz-generated="engine" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;">${defs}${colTitles}<g>${linkSvg}</g><g>${nodeSvg}</g></svg>`;
 }
 
 if (require.main === module) {
@@ -374,27 +720,48 @@ if (require.main === module) {
       ],
       links: [{ from: 'g1', to: 'p1', status: 'ok' }, { from: 'g2', to: 'p1', status: 'err' }, { from: 'p1', to: 'a1', status: 'ok' }]
     });
-    if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/class="sankey-flow"/.test(sankey) || !/class="sankey-node"/.test(sankey) || !/width="5"/.test(sankey) || !/340ms/.test(wf) || !/agg-arr-err/.test(agg)) {
+    const hbar = renderHBarSVG({ items: [{ name: '服务器', value: 86 }, { name: '终端', value: 174 }], sortDesc: true });
+    const stacked = renderStackedBarSVG({ categories: ['互联网', '办公网'], series: [{ name: '高危', values: [64, 18] }, { name: '中危', values: [82, 32] }] });
+    const grouped = renderGroupedBarSVG({ categories: ['周一', '周二'], series: [{ name: '本周', values: [42, 58] }, { name: '上周', values: [30, 44] }] });
+    const donut = renderDonutHTML({ totalLabel: '总拦截', items: [{ name: '文档', value: 64 }, { name: '源码', value: 36 }] });
+    const segBars = renderSegBarsHTML({ rows: [{ label: '受影响资产', unit: '台', segments: [{ name: '服务器', value: 86 }, { name: '终端', value: 174 }] }] });
+    const kpiE = renderKpiStripHTML({ variant: 'E', lead: { title: '有效路径', unit: '条', segments: [{ label: '高危', value: 86, tone: 'err' }, { label: '中危', value: 122, tone: 'warn' }] }, cards: [{ title: '受影响核心资产', value: 9, denominator: 24, progressPct: 37.5, badge: '影响率 37.5%', badgeTone: 'err', foot: '含核心库等 9 个资产' }] });
+    if (!/<svg[\s\S]*<\/svg>/.test(topo) || !/class="sankey-flow"/.test(sankey) || !/class="sankey-node"/.test(sankey) || !/width="5"/.test(sankey) || !/340ms/.test(wf) || !/agg-arr-err/.test(agg)
+      || !/class="hb-row"/.test(hbar) || !/height="10"/.test(hbar) || !/class="sb-col"/.test(stacked) || !/class="gb-grp"/.test(grouped)
+      || !/class="donut-layout"/.test(donut) || !/class="seg-bars-list"/.test(segBars) || !/class="kpi-comp-grid"/.test(kpiE)) {
       console.error('❌ viz-engine selftest failed');
       process.exit(1);
     }
-    console.log('✅ viz-engine selftest passed (topo + sankey[v2.2 catalog-aligned] + waterfall + aggTopo)');
+    console.log('✅ viz-engine selftest passed (topo + sankey + waterfall + aggTopo + hbar + stacked + grouped + donut + segBars + kpiStrip)');
   } else {
-    const modeIdx = args.findIndex((a) => ['--sankey', '--topo', '--agg-topo', '--waterfall'].includes(a));
+    const modes = ['--sankey', '--topo', '--agg-topo', '--waterfall', '--hbar', '--stacked-bar', '--grouped-bar', '--donut', '--seg-bars', '--kpi-strip'];
+    const modeIdx = args.findIndex((a) => modes.includes(a));
     if (modeIdx >= 0) {
       const fs = require('fs');
       const mode = args[modeIdx];
-      const src = args[modeIdx + 1];
+      const src = args[modeIdx + 1] && !args[modeIdx + 1].startsWith('--') ? args[modeIdx + 1] : '';
       const raw = (!src || src === '-') ? fs.readFileSync(0, 'utf8') : fs.readFileSync(src, 'utf8');
       const spec = JSON.parse(raw);
+      const varArg = args.find((a) => a.startsWith('--variant='));
+      if (varArg && !spec.variant) spec.variant = varArg.split('=')[1];
       if (mode === '--sankey') process.stdout.write(renderSankeySVG(spec) + '\n');
       else if (mode === '--topo') process.stdout.write(renderLayeredTopoSVG(spec) + '\n');
       else if (mode === '--agg-topo') process.stdout.write(renderAggTopoSVG(spec) + '\n');
       else if (mode === '--waterfall') process.stdout.write(renderWaterfallHTML(spec) + '\n');
+      else if (mode === '--hbar') process.stdout.write(renderHBarSVG(spec) + '\n');
+      else if (mode === '--stacked-bar') process.stdout.write(renderStackedBarSVG(spec) + '\n');
+      else if (mode === '--grouped-bar') process.stdout.write(renderGroupedBarSVG(spec) + '\n');
+      else if (mode === '--donut') process.stdout.write(renderDonutHTML(spec) + '\n');
+      else if (mode === '--seg-bars') process.stdout.write(renderSegBarsHTML(spec) + '\n');
+      else if (mode === '--kpi-strip') process.stdout.write(renderKpiStripHTML(spec) + '\n');
     } else {
-      console.log('用法: node tools/viz-engine.js --selftest | --sankey <spec.json|-> | --topo <spec.json|-> | --agg-topo <spec.json|-> | --waterfall <spec.json|->');
+      console.log('用法: node tools/viz-engine.js --selftest | --sankey | --topo | --agg-topo | --waterfall | --hbar | --stacked-bar | --grouped-bar | --donut | --seg-bars | --kpi-strip <spec.json|-> [--variant=E]');
     }
   }
 }
 
-module.exports = { renderLayeredTopoSVG, renderSankeySVG, renderWaterfallHTML, renderAggTopoSVG };
+module.exports = {
+  renderLayeredTopoSVG, renderSankeySVG, renderWaterfallHTML, renderAggTopoSVG,
+  renderHBarSVG, renderStackedBarSVG, renderGroupedBarSVG, renderDonutHTML, renderSegBarsHTML, renderKpiStripHTML,
+  niceAxisMax,
+};

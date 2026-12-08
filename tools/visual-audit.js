@@ -508,13 +508,32 @@ function isVisibleBox(el) {
   return bw > 0 || !!hasBg || !!hasShadow;
 }
 
+const BLOCK_CHILD_TAGS = new Set(['div', 'section', 'article', 'main', 'aside', 'header', 'footer', 'table', 'form', 'ul', 'ol', 'nav']);
+function isInlineAtom(el) {
+  if (!el || !el.tag) return false;
+  const cs = styleOf(el);
+  const disp = String(cs.display || '').trim().toLowerCase();
+  const hasBlockKid = (el.children || []).some((ch) => {
+    if (!BLOCK_CHILD_TAGS.has(ch.tag)) return false;
+    const ccs = styleOf(ch);
+    const chH = toPx(ccs.height || ccs['max-height'] || '') || 0;
+    // 允许微条轨道内部细进度填充（如 height <= 12px 的置信度微条）
+    return !(chH > 0 && chH <= 12 && !(ch.children || []).length);
+  });
+  if (hasBlockKid) return false;
+  if (['span', 'i', 'b', 'em', 'strong', 'small', 'code', 'label', 'a', 'button'].includes(el.tag)) return true;
+  if (disp === 'inline' || disp === 'inline-block' || disp === 'inline-flex') return true;
+  const h = toPx(cs.height || cs['max-height'] || '') || 0;
+  if (h > 0 && h <= 28) return true;
+  return false;
+}
 function checkV03(root) {
   const out = [];
   walk(root, (el) => {
-    if (el.tag === '#root' || isStruct(el) || inCatalogViz(el) || !isVisibleBox(el)) return;
+    if (el.tag === '#root' || isStruct(el) || isInlineAtom(el) || inCatalogViz(el) || !isVisibleBox(el)) return;
     let d = 0, p = el.parent;
     while (p && p.tag !== '#root') {
-      if (p.tag !== 'body' && p.tag !== 'html' && !p.cls.includes('wf-container') && !isStruct(p) && isVisibleBox(p)) d++;
+      if (p.tag !== 'body' && p.tag !== 'html' && !p.cls.includes('wf-container') && !isStruct(p) && !isInlineAtom(p) && isVisibleBox(p)) d++;
       p = p.parent;
     }
     if (d + 1 > 2) out.push({ id: 'V-03', ok: false, msg: `${describe(el)} 可见容器深度 ${d + 1}（≤2）` });
@@ -1441,7 +1460,8 @@ function looseKpiGroups(root) {
 
 function checkV23(root, rules, ctx) {
   const out = [];
-  const strips = findAll(root, (el) => el.cls.indexOf('wf-kpi--strip') >= 0);
+  const strips = findAll(root, (el) => el.cls.indexOf('wf-kpi--strip') >= 0 && !inCatalogViz(el));
+  const v2Kpis = findAll(root, (el) => el.attrs && /^VIZ2-KPI-STRIP$/i.test((el.attrs['data-viz'] || '').trim()));
   strips.forEach((strip) => {
     if (findAncestor(strip, (x) => x.attrs['data-hero'] !== undefined)) {
       out.push({ id: 'V-23', ok: false, msg: 'KPI 条位于 data-hero 内（不得当主图）' });
@@ -1462,34 +1482,95 @@ function checkV23(root, rules, ctx) {
       if (!bySize && !byWeight) out.push({ id: 'V-23', ok: false, msg: `${describe(it)} value 与 label 同级同重（${fsV || '?'}/${fsL || '?'}）` });
     });
   });
-  // 自命名结构：≥3 个并列数字但没有 wf-kpi 标准结构 → 两段同判 FAIL
-  // （v0.9 起草图也判死：实测 P1 那 7 个一级数就是"指标当文本平铺"，只报 ⚠️ 等于放行）
+  // 自命名结构：≥3 个并列数字但没有 wf-kpi / VIZ2-KPI-STRIP 标准结构 → 两段同判 FAIL
   const loose = looseKpiGroups(root).filter((el) => !el.cls.some((c) => /(kanban|board|lane|swimlane|radar|grid)/i.test(c)));
   if (loose.length) {
     const where = loose.slice(0, 4).map((el) => `${describe(el)}(${el.children.length} 项)`);
     out.push({
       id: 'V-23', ok: false,
-      msg: `${loose.length} 组并列统计数字未用 wf-kpi--strip / wf-kpi-item 结构（无单元容器与层级契约）：${where.join(' / ')}`,
+      msg: `${loose.length} 组并列统计数字未由规范 KPI 资产承载（设计说明书请直接用 VIZ2-KPI-STRIP#A~F，概念稿用标准 KPI 结构）：${where.join(' / ')}`,
     });
   }
-  // 无损合入原 EX-1.4-29：单页内 `.kpi` 卡片 ≥6 个判指标卡片墙
-  const pageRoots = findAll(root, (el) => el.cls.indexOf('page') >= 0 || el.cls.indexOf('wf-container') >= 0);
+  // F4：同页禁止双份 KPI 叠加 + KPI 块间主数值重合度 ≥60% 拦截（仅在 KPI 概览块之间互比，绝不跨比桑基/图表）
+  const paneKeyOf = (el) => {
+    const p = findAncestor(el, (x) => x.cls.indexOf('wf-pane') >= 0 || (x.attrs && x.attrs['data-wf-pane'] !== undefined));
+    return p ? (p.attrs['data-wf-pane'] || p.attrs.id || 'pane') : 'main';
+  };
+  const extractKpiNums = (el) => {
+    const s = textOf(el)
+      .replace(/\d+(?:\.\d+)?%/g, ' ')
+      .replace(/\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b/g, ' ')
+      .replace(/\b\d{1,2}:\d{2}\b/g, ' ');
+    const set = new Set();
+    (s.match(/\b\d[\d,]*/g) || []).forEach((tok) => {
+      const n = parseInt(tok.replace(/,/g, ''), 10);
+      if (Number.isFinite(n) && n >= 3) set.add(n);
+    });
+    return set;
+  };
+  const shellRoots = findAll(root, (el) => el.cls.indexOf('wf-shell') >= 0);
+  const pageRoots = shellRoots.length ? shellRoots : findAll(root, (el) => el.cls.indexOf('page') >= 0 || el.cls.indexOf('wf-container') >= 0);
   const kpiScopes = pageRoots.length ? pageRoots : [root];
   kpiScopes.forEach((sc) => {
     const kpiCards = findAll(sc, (el) => el.cls.indexOf('kpi') >= 0 && !inCatalogViz(el));
     if (kpiCards.length >= 6) {
       out.push({
         id: 'V-23', ok: false,
-        msg: `${describe(sc)} 页内堆叠 ${kpiCards.length} 张 .kpi 指标卡（≥6 判卡片墙，原 EX-1.4-29 无损合入；请收敛为紧凑 wf-kpi--strip）`,
+        msg: `${describe(sc)} 页内堆叠 ${kpiCards.length} 张 .kpi 指标卡（≥6 判卡片墙，原 EX-1.4-29 无损合入；请收敛为在册 VIZ2-KPI-STRIP）`,
       });
     }
+    const scV2 = findAll(sc, (el) => el.attrs && /^VIZ2-KPI-STRIP$/i.test((el.attrs['data-viz'] || '').trim()));
+    const scWf = findAll(sc, (el) => el.cls.indexOf('wf-kpi--strip') >= 0 && !inCatalogViz(el));
+    const scLoose = loose.filter((el) => sc === root || findAncestor(el, (a) => a === sc));
+    // 按页内激活面板分组，避免误杀两个不同子 Tab 各自拥有的 KPI 条
+    const byPane = new Map();
+    const pushPane = (el, kind) => {
+      const pk = paneKeyOf(el);
+      const bucket = byPane.get(pk) || { v2: [], wf: [], loose: [], all: [] };
+      bucket[kind].push(el);
+      bucket.all.push({ el, kind });
+      byPane.set(pk, bucket);
+    };
+    scV2.forEach((e) => pushPane(e, 'v2'));
+    scWf.forEach((e) => pushPane(e, 'wf'));
+    scLoose.forEach((e) => pushPane(e, 'loose'));
+
+    byPane.forEach((b) => {
+      if (b.v2.length > 0 && (b.wf.length > 0 || b.loose.length > 0)) {
+        out.push({
+          id: 'V-23', ok: false,
+          msg: `Part2 装配 VIZ2-KPI-STRIP 是【替换】Part1 概念稿顶部的统计条，而非【叠加】两份 KPI（同页并存 ${b.v2.length} 组 VIZ2-KPI-STRIP 与 ${b.wf.length + b.loose.length} 组旧统计条），请删除多余的旧统计条`,
+        });
+      }
+      if (b.all.length >= 2) {
+        for (let i = 0; i < b.all.length; i++) {
+          for (let j = i + 1; j < b.all.length; j++) {
+            const sA = extractKpiNums(b.all[i].el);
+            const sB = extractKpiNums(b.all[j].el);
+            const denom = Math.min(sA.size, sB.size);
+            if (denom < 3) continue;
+            let hit = 0;
+            sA.forEach((n) => { if (sB.has(n)) hit++; });
+            if (hit >= 3 && hit / denom >= 0.6) {
+              out.push({
+                id: 'V-23', ok: false,
+                msg: `同页重复展示同一批统计指标（两个 KPI 概览块核心数值重合 ${hit}/${denom} = ${Math.round((hit / denom) * 100)}% ≥ 60%），请合并为唯一 KPI 主承载`,
+              });
+            }
+          }
+        }
+      }
+    });
   });
   if (out.some((o) => !o.ok)) return out.filter((o) => !o.ok);
   if (out.length) return out;
-  if (!strips.length && !loose.length) {
+  if (!strips.length && !v2Kpis.length && !loose.length) {
     return [{ id: 'V-23', ok: true, warn: true, msg: '未找到 ≥3 个并列统计数字，本条无判定对象（不是通过）' }];
   }
-  return [{ id: 'V-23', ok: true, msg: `KPI 组：单元容器 + 三层可辨（标准结构 ${strips.length} 组）` }];
+  if (v2Kpis.length > 0 && !strips.length) {
+    return [{ id: 'V-23', ok: true, msg: `KPI 组已由在册资产 VIZ2-KPI-STRIP 规范承载（${v2Kpis.length} 组）` }];
+  }
+  return [{ id: 'V-23', ok: true, msg: `KPI 组：单元容器 + 三层可辨（标准结构 ${strips.length + v2Kpis.length} 组）` }];
 }
 
 function checkV24(root, ctx) {
@@ -1609,6 +1690,22 @@ function checkV05(ctx) {
     rawIssues.push(`同行容器不等高（违反 D12-EP05 顶底对齐铁律，容差 ≤2px）：${loc}行容器(${rm.rowCls})内 ${rm.count} 列高度差 ${rm.diffH}px（顶差 ${rm.topDiff}px / 底差 ${rm.botDiff}px：${(rm.cols || []).join(' vs ')}；请确保 .wf-col 设 display:flex;flex-direction:column 且子卡设 flex:1;height:100%）`);
   });
 
+  // 1.6 F1 画布横向溢出与裁切硬拦截（工具栏右侧被裁断 / 可视化容器出现横向滚动条）
+  (m.horizontalOverflows || []).forEach((ov) => {
+    const loc = ov.slice ? `[${ov.slice}] ` : '';
+    if (ov.kind === 'toolbar') {
+      rawIssues.push(`工具栏横向溢出/右侧裁切（F1 硬拦）：${loc}${ov.label} 超出容器右边界 ${ov.overflowPx}px${ov.sample ? `（被切控件「${ov.sample}」）` : ''}——请使用 1440px 规范壳（spec-shell.js）并按左右两段精简工具栏控件宽度`);
+    } else {
+      rawIssues.push(`可视化容器横向溢出/出现横滚条（F1 硬拦）：${loc}${ov.label} 内容宽超出容器 ${ov.overflowPx}px——请使用 1440px 规范壳或调整图宽/viewBox 适配容器净宽`);
+    }
+  });
+
+  // 1.7 F4 反“拉壳充等高”空心白卡拦截（防止为过等高门禁硬拉矮图白壳造巨幅死白）
+  (m.stretchedVizCards || []).forEach((st) => {
+    const loc = st.slice ? `[${st.slice}] ` : '';
+    rawIssues.push(`可视化卡片疑似硬拉白壳充等高（F4 反空壳拦截）：${loc}${st.label} 外壳高 ${st.cardH}px 但有效图表内容仅 ${st.contentH}px（占比 ${st.fillPct}% < 55%，留白 ${st.deadPx}px）——严禁拉高矮图空壳凑右栏表格高度，请调整同排体量配对或将长表格改为下排通栏`);
+  });
+
   // 2. 视觉墨水包络留白判定
   (m.blocks || []).forEach((b) => {
     const minW = b.isKpiItem ? 180 : 200;
@@ -1643,7 +1740,7 @@ function checkV05(ctx) {
   if (rawIssues.length) {
     out.push({ id: 'V-05', ok: false, part: 'measure', msg: fold(rawIssues, 5) });
   }
-  if (!judged && !(m.layoutInversions && m.layoutInversions.length) && !(m.rowHeightMismatches && m.rowHeightMismatches.length)) {
+  if (!judged && !(m.layoutInversions && m.layoutInversions.length) && !(m.rowHeightMismatches && m.rowHeightMismatches.length) && !(m.horizontalOverflows && m.horizontalOverflows.length) && !(m.stretchedVizCards && m.stretchedVizCards.length)) {
     return [{ id: 'V-05', ok: true, warn: true, msg: '无内容块（w≥200 / h≥48 / 子元素≥2），不判' }];
   }
   if (!out.length) {

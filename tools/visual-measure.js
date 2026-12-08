@@ -55,6 +55,7 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
 
   const out = {
     blocks: [], cards: [], vizs: [], tables: [], filterBar: [], layoutInversions: [], rowHeightMismatches: [],
+    horizontalOverflows: [], stretchedVizCards: [],
     protoSlices: 0,
     svgAudit: { emptyVizs: [], svgOverlaps: [], svgLowContrast: [], svgScaleIssues: [] },
     viewport: { w: innerWidth, h: innerHeight }
@@ -271,6 +272,8 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
   const seenFbKeys = new Set();
   const seenInvKeys = new Set();
   const seenRowEqKeys = new Set();
+  const seenOvKeys = new Set();
+  const seenStretchKeys = new Set();
 
   // 判断元素自身是否带可见视觉表面（背景色/背景图/可见边框/投影），用于穿透透明列包裹层（如 .wf-col）量测真实卡片外包络
   const isPaintedSurface = (el, refBg) => {
@@ -533,6 +536,81 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
           };
         })
       });
+      // F1 横向溢出/裁切硬检测：工具栏子控件右边界超出工具栏或 .wf-shell 容器（被 overflow:hidden 静默切掉）或产生横滚条
+      const hostShell = box.closest && box.closest('.wf-shell, .wf-body, .frame');
+      const limitRight = hostShell ? Math.min(br.x + br.w, rect(hostShell).x + rect(hostShell).w) : (br.x + br.w);
+      const clipped = outerCtrls.filter((el) => {
+        const r = rect(el);
+        return (r.x + r.w) > limitRight + 4;
+      });
+      if (box.scrollWidth > box.clientWidth + 4 || clipped.length > 0) {
+        const oKey = (sliceLabel || 'doc') + '|tb|' + Math.round(br.x) + ',' + Math.round(br.y);
+        if (!seenOvKeys.has(oKey)) {
+          seenOvKeys.add(oKey);
+          const extra = Math.max(box.scrollWidth - box.clientWidth, clipped.length ? Math.max(...clipped.map((el) => (rect(el).x + rect(el).w) - limitRight)) : 0);
+          out.horizontalOverflows.push({
+            slice: sliceLabel || '',
+            kind: 'toolbar',
+            label: String(box.className || 'toolbar').trim().slice(0, 32),
+            overflowPx: Math.round(extra),
+            sample: clipped[0] ? String(clipped[0].textContent || clipped[0].getAttribute('placeholder') || clipped[0].className || '').trim().slice(0, 20) : ''
+          });
+        }
+      }
+    });
+
+    // 4.5 F1 可视化容器横向滚动条/溢出硬检测 + F4 反“拉壳充等高”空心白卡检测
+    scopeRoot.querySelectorAll('[data-viz], .viz-embed, .viz-svg-wrap, .topo-stage, .chart-box').forEach((el) => {
+      if (inHandoff(el) || !inSpecCanvas(el) || !inProtoStage(el) || !visible(el)) return;
+      const er = rect(el);
+      const sw = el.scrollWidth || 0;
+      const cw = el.clientWidth || 0;
+      if (cw >= 160 && sw > cw + 6) {
+        const oKey = (sliceLabel || 'doc') + '|viz|' + Math.round(er.x) + ',' + Math.round(er.y);
+        if (!seenOvKeys.has(oKey)) {
+          seenOvKeys.add(oKey);
+          out.horizontalOverflows.push({
+            slice: sliceLabel || '',
+            kind: 'viz',
+            label: String(el.getAttribute('data-viz') || el.className || 'viz').trim().slice(0, 36),
+            overflowPx: Math.round(sw - cw),
+            sample: ''
+          });
+        }
+      }
+      // 反“拉壳充等高”：若图表型可视化卡片外框高 > 320px，检查内部实际 <svg> / 有效墨水高度占比，防把 220px 矮图白壳拉成 460px 空洞白框
+      if (el.hasAttribute('data-viz') && !/KPI-STRIP|OBJ-HEADER/i.test(el.getAttribute('data-viz') || '')) {
+        const cardEl = el.querySelector(':scope > .card') || el;
+        const cr2 = rect(cardEl);
+        if (cr2.h > 320 && cr2.w >= 240) {
+          const svg = cardEl.querySelector('svg');
+          if (svg && visible(svg)) {
+            const hd = cardEl.querySelector('.card-hd');
+            const hdH = (hd && visible(hd)) ? rect(hd).h + 12 : 0;
+            const svgInk = computeVisualInkBBox(svg);
+            const actualContentH = hdH + (svgInk ? svgInk.ch : rect(svg).h);
+            const cs = getComputedStyle(cardEl);
+            const padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+            const innerH = Math.max(1, cr2.h - padV);
+            const ratio = actualContentH / innerH;
+            const deadSpace = innerH - actualContentH;
+            if (ratio < 0.55 && deadSpace > 90) {
+              const sKey = (sliceLabel || 'doc') + '|stretch|' + Math.round(cr2.x) + ',' + Math.round(cr2.y);
+              if (!seenStretchKeys.has(sKey)) {
+                seenStretchKeys.add(sKey);
+                out.stretchedVizCards.push({
+                  slice: sliceLabel || '',
+                  label: String(el.getAttribute('data-viz') || el.className || 'viz').trim().slice(0, 36),
+                  cardH: Math.round(cr2.h),
+                  contentH: Math.round(actualContentH),
+                  fillPct: Math.round(ratio * 100),
+                  deadPx: Math.round(deadSpace)
+                });
+              }
+            }
+          }
+        }
+      }
     });
 
     // 5. V-05 内容块与视觉墨水包络量测

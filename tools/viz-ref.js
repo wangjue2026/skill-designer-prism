@@ -3,13 +3,14 @@
  * 可视化件参考实现抽取器与单变体无损嵌入生成器（v2.1 · 支持 KEY#VARIANT 变体寻址与预渲染快照）
  *
  * 用法：
- *   node tools/viz-ref.js --list                          # 列出全部 15 组 v2 单件及 35 个子变体型号
- *   node tools/viz-ref.js VIZ2-KPI-STRIP#E --embed        # 输出可直接粘入 design-spec.html 的隔离样式 + 预渲染单变体 DOM
- *   node tools/viz-ref.js VIZ2-AGG-TOPO#N21 --embed-html  # 仅输出单变体 DOM（同页已引过同件 CSS 时避免重复）
- *   node tools/viz-ref.js VIZ2-KPI-STRIP#E --embed-css    # 仅输出作用域隔离后的 <style data-viz-style="...">
- *   node tools/viz-ref.js VIZ2-KPI-STRIP#E                # 查看规格卡 + 变体说明 + 预渲染嵌入块
- *   node tools/viz-ref.js --build-embeds                  # 用安全无头浏览器重新预渲染生成 catalog-embeds.json
- *   node tools/viz-ref.js --check                         # 校验索引、变体锚点与预渲染包完整性
+ *   node tools/viz-ref.js --list                                   # 列出全部 15 组 v2 单件及 37 个子变体型号
+ *   node tools/viz-ref.js VIZ2-SANKEY#DEFAULT --schema             # 打印最小可粘贴 JSON 数据入参范例
+ *   node tools/viz-ref.js VIZ2-SANKEY#DEFAULT --embed --data s.json# 一步直出完整隔离样式 + 真算业务数据 .viz-embed
+ *   node tools/viz-ref.js VIZ2-KPI-STRIP#E --embed                 # 输出可直接粘入 design-spec.html 的隔离样式 + 预渲染单变体 DOM
+ *   node tools/viz-ref.js VIZ2-AGG-TOPO#N21 --embed-html           # 仅输出单变体 DOM（同页已引过同件 CSS 时避免重复）
+ *   node tools/viz-ref.js VIZ2-KPI-STRIP#E --embed-css             # 仅输出作用域隔离后的 <style data-viz-style="...">
+ *   node tools/viz-ref.js --build-embeds                           # 用安全无头浏览器重新预渲染生成 catalog-embeds.json
+ *   node tools/viz-ref.js --check                                  # 校验索引、变体锚点与预渲染包完整性
  */
 'use strict';
 
@@ -318,6 +319,198 @@ async function buildEmbeds() {
   }
 }
 
+function escHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const DATA_SCHEMAS = {
+  'VIZ2-SANKEY#DEFAULT': {
+    title: '路径风险分布',
+    sub: '入口 → 风险 → 资产',
+    badge: '247 条路径',
+    width: 560,
+    height: 210,
+    unit: '条',
+    columns: [
+      [{ id: 'inet', label: '互联网', value: 168, color: '#1C6EFF' }, { id: 'oa', label: '办公网', value: 63, color: '#0BA7B5' }, { id: 'br', label: '分支机构', value: 16, color: '#6366F1' }],
+      [{ id: 'hi', label: '高危', value: 86, color: '#D9363E' }, { id: 'md', label: '中危', value: 122, color: '#FA721B' }, { id: 'lo', label: '低危', value: 39, color: '#64748B' }],
+      [{ id: 'core', label: '核心资产', value: 83, color: '#1C6EFF' }, { id: 'oth', label: '其他资产', value: 164, color: '#94A0B2' }]
+    ],
+    flows: [
+      { from: 'inet', to: 'hi', value: 64, risk: true }, { from: 'inet', to: 'md', value: 82, color: '#FA721B' }, { from: 'inet', to: 'lo', value: 22, color: '#94A0B2' },
+      { from: 'oa', to: 'hi', value: 18, risk: true }, { from: 'oa', to: 'md', value: 32, color: '#FA721B' }, { from: 'oa', to: 'lo', value: 13, color: '#94A0B2' },
+      { from: 'br', to: 'hi', value: 4, risk: true }, { from: 'br', to: 'md', value: 8, color: '#FA721B' }, { from: 'br', to: 'lo', value: 4, color: '#94A0B2' },
+      { from: 'hi', to: 'core', value: 62, risk: true }, { from: 'hi', to: 'oth', value: 24, color: '#94A0B2' },
+      { from: 'md', to: 'core', value: 19, color: '#FA721B' }, { from: 'md', to: 'oth', value: 103, color: '#94A0B2' },
+      { from: 'lo', to: 'core', value: 2, color: '#94A0B2' }, { from: 'lo', to: 'oth', value: 37, color: '#94A0B2' }
+    ]
+  },
+  'VIZ2-OBJ-DIST#D': {
+    title: '业务影响构成',
+    sub: '按受影响对象维度拆解',
+    badge: '共 3 组维度',
+    rows: [
+      { label: '受影响资产', unit: '台', segments: [{ name: '服务器', value: 86 }, { name: '终端', value: 174 }, { name: '应用', value: 52 }] },
+      { label: '暴露凭证', unit: '个', segments: [{ name: 'VPN 账号', value: 18 }, { name: '域账号', value: 12 }, { name: '数据库账号', value: 9 }, { name: '应用密钥', value: 8 }] },
+      { label: '波及数据', unit: '类', segments: [{ name: '客户信息', value: 54 }, { name: '财务数据', value: 31 }, { name: '研发源码', value: 28 }, { name: '合同文档', value: 15 }] }
+    ]
+  },
+  'VIZ2-CHART-BAR#HBAR': {
+    title: '高频风险对象分布',
+    sub: '按受影响路径数统计',
+    badge: '点击筛选',
+    sortDesc: true,
+    items: [{ name: '核心业务服务器', value: 186 }, { name: '办公终端', value: 142 }, { name: '业务应用', value: 84 }, { name: '数据库实例', value: 46 }]
+  },
+  'VIZ2-CHART-BAR#STACKED': {
+    title: '各入口风险等级构成',
+    sub: '按风险等级拆解',
+    categories: ['互联网', '办公网', '分支机构', '合作伙伴'],
+    series: [
+      { name: '高危', color: '#F5654F', values: [64, 18, 4, 12] },
+      { name: '中危', color: '#FFC145', values: [82, 32, 8, 19] },
+      { name: '低危', color: '#458FFF', values: [22, 13, 4, 9] }
+    ]
+  },
+  'VIZ2-CHART-BAR#GROUPED': {
+    title: '本周与上周风险路径对比',
+    categories: ['周一', '周二', '周三', '周四', '周五'],
+    series: [
+      { name: '本周', values: [142, 168, 124, 196, 154] },
+      { name: '上周', values: [118, 134, 148, 152, 138] }
+    ]
+  },
+  'VIZ2-CHARTS-CORE#DONUT': {
+    title: '资产风险类型占比',
+    sub: '近 7 天',
+    totalLabel: '总路径',
+    unit: '条',
+    items: [{ name: '漏洞利用', value: 112 }, { name: '弱口令横向', value: 78 }, { name: '凭证窃取', value: 57 }]
+  },
+  'VIZ2-KPI-STRIP#E': {
+    variant: 'E',
+    lead: {
+      title: '有效攻击路径构成',
+      badge: '快照 09:40',
+      badgeTone: 'blue',
+      unit: '条有效路径（置信度 ≥80%）',
+      segments: [
+        { label: '高危', value: 86, tone: 'err' },
+        { label: '中危', value: 122, tone: 'warn' },
+        { label: '低危', value: 39, color: '#CBD5E1' }
+      ]
+    },
+    cards: [
+      { title: '受影响核心资产', badge: '影响率 37.5%', badgeTone: 'err', value: 9, denominator: 24, progressPct: 37.5, foot: '含核心数据区、财务系统等 9 个核心资产' },
+      { title: '关键遏制点', badge: '6 个 P0 待处置', badgeTone: 'warn', value: 35, unit: '个收敛咽喉', tone: 'blue', chips: [{ label: 'P0', value: 6, tone: 'err' }, { label: 'P1', value: 11 }, { label: 'P2', value: 18 }] }
+    ]
+  },
+  'VIZ2-KPI-STRIP#D': {
+    variant: 'D',
+    items: [
+      { label: '有效路径', value: '247', sub: '置信度 ≥80%' },
+      { label: '高危路径', value: '86', tone: 'err', dotColor: '#D9363E', sub: '占比 34.8%' },
+      { label: '受影响核心资产', value: '9', denominator: '24', tone: 'err', sub: '影响率 37.5%' },
+      { label: '关键遏制点', value: '35', tone: 'blue', sub: '含 6 个 P0' }
+    ]
+  },
+  'VIZ2-KPI-STRIP#F': {
+    variant: 'F',
+    items: [
+      { label: '待处置', value: '6', tone: 'err', badge: 'P0 优先', foot: '处置后可阻断 92 条路径' },
+      { label: '治理中', value: '11', tone: 'blue', badge: 'SLA 正常', foot: '平均耗时 1.2 天' },
+      { label: '已闭环', value: '18', tone: 'ok', badge: '完成率 51%', foot: '已复测确认收敛' }
+    ]
+  },
+  'VIZ2-AGG-TOPO#M2N': {
+    title: '攻击路径全景拓扑',
+    sub: '3 入口 · 3 关键遏制点 · 3 核心资产',
+    width: 960,
+    columns: [
+      { title: '入口面', nodes: [{ id: 'e1', label: '互联网入口', sub: '168 条路径', status: 'err' }, { id: 'e2', label: '办公网入口', sub: '63 条路径', status: 'warn' }] },
+      { title: '关键遏制点', nodes: [{ id: 'c1', label: '跳板主机 Jump-01', sub: '覆盖 92 条', status: 'err', badge: 'P0' }, { id: 'c2', label: '域控 DC-02', sub: '覆盖 48 条', status: 'warn', badge: 'P1' }] },
+      { title: '核心资产', nodes: [{ id: 'a1', label: '核心交易库', sub: '高危暴露', status: 'err' }, { id: 'a2', label: '财务系统', sub: '中危暴露', status: 'warn' }] }
+    ],
+    links: [
+      { from: 'e1', to: 'c1', status: 'err' }, { from: 'e2', to: 'c2', status: 'warn' },
+      { from: 'c1', to: 'a1', status: 'err' }, { from: 'c2', to: 'a2', status: 'warn' }
+    ]
+  },
+  'VIZ2-ATTACK-PATH#DEFAULT': {
+    title: '单起攻击路径因果链路',
+    sub: '入口 → 横向跳板 → 核心资产',
+    width: 900,
+    height: 260,
+    layers: [
+      { title: '入口点', nodes: [{ id: 'n1', label: '外网 Web 网关', sub: '114.22.10.8', risk: true }] },
+      { title: '遏制点', nodes: [{ id: 'n2', label: '运维跳板机', sub: '10.12.4.18', risk: true, badge: 'P0' }] },
+      { title: '目标资产', nodes: [{ id: 'n3', label: '财务核心库', sub: '10.12.99.5', risk: true }] }
+    ],
+    edges: [{ from: 'n1', to: 'n2', label: '漏洞提权', risk: true }, { from: 'n2', to: 'n3', label: '凭证横向', risk: true }]
+  }
+};
+
+function getSchemaExample(itemKey, variantId) {
+  const full = `${itemKey}#${variantId}`.toUpperCase();
+  if (DATA_SCHEMAS[full]) return DATA_SCHEMAS[full];
+  if (itemKey === 'VIZ2-AGG-TOPO') return DATA_SCHEMAS['VIZ2-AGG-TOPO#M2N'];
+  return null;
+}
+
+function renderEmbedWithData(embeds, item, variant, spec, mode) {
+  const entry = embeds && embeds.items && embeds.items[item.key];
+  if (!entry) throw new Error(`未找到 ${item.key} 的隔离样式快照，请先运行 node tools/viz-ref.js --build-embeds`);
+  const engine = require('./viz-engine');
+  const full = `${item.key}#${variant.id}`.toUpperCase();
+  const title = escHtml(spec.title || variant.name);
+  const sub = spec.sub ? ` <span class="card-sub">${escHtml(spec.sub)}</span>` : '';
+  const badge = spec.badge ? `<span class="pill pill-blue">${escHtml(spec.badge)}</span>` : '';
+  let innerHtml = '';
+
+  if (item.key === 'VIZ2-SANKEY') {
+    const svg = engine.renderSankeySVG(spec);
+    innerHtml = `<div class="card"><div class="state-normal"><div class="card-hd"><div class="card-title">${title}${sub}</div>${badge}</div><div class="viz-svg-wrap">${svg}</div></div></div>`;
+  } else if (item.key === 'VIZ2-OBJ-DIST' && variant.id === 'D') {
+    const body = engine.renderSegBarsHTML(spec);
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div>${badge}</div><div class="state-normal">${body}</div></div>`;
+  } else if (item.key === 'VIZ2-CHART-BAR' && variant.id === 'HBAR') {
+    const svg = engine.renderHBarSVG(spec);
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div>${badge || '<span class="pill pill-mute">点击筛选</span>'}</div><div class="state-normal"><div class="chart-box">${svg}</div></div></div>`;
+  } else if (item.key === 'VIZ2-CHART-BAR' && variant.id === 'STACKED') {
+    const svg = engine.renderStackedBarSVG(spec);
+    const defaultCols = ['#F5654F', '#FFC145', '#458FFF', '#20CC94', '#8B5CF6'];
+    const leg = (spec.series || []).map((s, idx) => `<span class="legend-item" data-s="${idx}"><i class="legend-dot" style="background:${escHtml(s.color || defaultCols[idx % defaultCols.length])};"></i>${escHtml(s.name)}</span>`).join('');
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div><div class="chart-legend">${leg}</div></div><div class="state-normal"><div class="chart-box">${svg}</div></div></div>`;
+  } else if (item.key === 'VIZ2-CHART-BAR' && variant.id === 'GROUPED') {
+    const svg = engine.renderGroupedBarSVG(spec);
+    const seq = ['#458FFF', '#20CC94', '#6A6AFD', '#FFC145'];
+    const leg = (spec.series || []).map((s, idx) => `<span class="legend-item" data-s="${idx}"><i class="legend-dot" style="background:${escHtml(s.g1 || seq[idx % seq.length])};"></i>${escHtml(s.name)}</span>`).join('');
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div><div class="chart-legend">${leg}</div></div><div class="state-normal"><div class="chart-box">${svg}</div></div></div>`;
+  } else if (item.key === 'VIZ2-CHARTS-CORE' && variant.id === 'DONUT') {
+    const body = engine.renderDonutHTML(spec);
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div>${badge}</div><div class="state-normal">${body}</div></div>`;
+  } else if (item.key === 'VIZ2-KPI-STRIP') {
+    innerHtml = engine.renderKpiStripHTML({ ...spec, variant: variant.id });
+  } else if (item.key === 'VIZ2-AGG-TOPO') {
+    const svg = engine.renderAggTopoSVG(spec);
+    const focusText = escHtml(spec.focusHint || '点击节点或链路高亮关联路径');
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div>${badge}</div><div class="state-normal"><div class="topo-stage">${svg}</div><div class="focus-bar">${focusText}</div></div></div>`;
+  } else if (item.key === 'VIZ2-ATTACK-PATH') {
+    const svg = engine.renderLayeredTopoSVG(spec);
+    const evText = escHtml(spec.evidenceHint || '选中链路节点查看原始告警与取证上下文');
+    innerHtml = `<div class="card"><div class="card-hd"><div class="card-title">${title}${sub}</div>${badge}</div><div class="state-normal"><div class="viz-svg-wrap">${svg}</div><div class="evidence-drawer-bar">${evText}</div></div></div>`;
+  } else {
+    throw new Error(`${full} 暂未接入 --data 参数化引擎（已支持：VIZ2-KPI-STRIP#D/E/F、VIZ2-SANKEY#DEFAULT、VIZ2-OBJ-DIST#D、VIZ2-CHART-BAR#HBAR/STACKED/GROUPED、VIZ2-CHARTS-CORE#DONUT、VIZ2-AGG-TOPO、VIZ2-ATTACK-PATH）`);
+  }
+
+  const styleBlock = `<style data-viz-style="${item.key}">\n${entry.css}\n</style>`;
+  const domBlock = `<div class="viz-embed" data-viz="${item.key}" data-viz-variant="${variant.id}" data-viz-generated="engine">\n${innerHtml}\n</div>`;
+  if (mode === 'css') return styleBlock;
+  if (mode === 'html') return domBlock;
+  return `${styleBlock}\n${domBlock}`;
+}
+
 function formatEmbedSnippet(embeds, item, variant, mode) {
   const entry = embeds && embeds.items && embeds.items[item.key];
   if (!entry || !entry.variants || !entry.variants[variant.id]) {
@@ -432,6 +625,27 @@ async function main() {
   const { item, variant, viaAlias } = resolved;
   const embeds = loadEmbeds();
 
+  if (args.includes('--schema')) {
+    const ex = getSchemaExample(item.key, variant.id);
+    if (!ex) {
+      console.error(`${item.key}#${variant.id} 暂无参数化 JSON Schema（可直接用 --embed 取样板结构后按业务文案替换）`);
+      process.exit(1);
+    }
+    console.log(JSON.stringify(ex, null, 2));
+    return;
+  }
+
+  const dataFlagIdx = args.indexOf('--data');
+  const dataEq = argVal(args, '--data=');
+  const dataSrc = dataEq || (dataFlagIdx >= 0 ? args[dataFlagIdx + 1] : '');
+  if (dataSrc) {
+    const rawJson = dataSrc === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(dataSrc, 'utf8');
+    const spec = JSON.parse(rawJson);
+    const mode = args.includes('--embed-html') ? 'html' : (args.includes('--embed-css') ? 'css' : 'both');
+    console.log(renderEmbedWithData(embeds, item, variant, spec, mode));
+    return;
+  }
+
   if (args.includes('--embed')) {
     console.log(formatEmbedSnippet(embeds, item, variant, 'both'));
     return;
@@ -477,4 +691,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { loadCatalog, loadEmbeds, resolveItem, scopeCatalogCss, formatEmbedSnippet };
+module.exports = { loadCatalog, loadEmbeds, resolveItem, scopeCatalogCss, formatEmbedSnippet, renderEmbedWithData, getSchemaExample };

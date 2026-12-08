@@ -1583,12 +1583,25 @@ function runSP() {
   if (domErrsSp.length) bad('SP-S-00', 'HTML 结构缺陷（容器标签未闭合/错位或 SVG <defs> ID 跨图重名）：' + domErrsSp.join('；'));
   else ok('SP-S-00', 'HTML 容器标签闭合平衡且 SVG <defs> ID 无跨图重名');
   const parts = (html.match(/<h2[^>]*class="part"/g) || []).length;
+  const specStyles = [...html.matchAll(/<style(?![^>]*\bdata-viz-style=)[^>]*>([\s\S]*?)<\/style>/gi)].map((x) => x[1]).join('\n');
+  const shellDegenerations = [];
+  const wrapMaxM = specStyles.match(/\.wrap\s*\{[^}]*max-width\s*:\s*(\d+)px/i);
+  if (wrapMaxM && parseInt(wrapMaxM[1], 10) < 1360) {
+    shellDegenerations.push(`.wrap max-width:${wrapMaxM[1]}px < 1360px（禁止使用已淘汰的 1040px 旧窄壳）`);
+  }
+  if (/\.wf-container\s*\{[^}]*border[^;]*dashed/i.test(specStyles)) {
+    shellDegenerations.push('检出旧样板虚线 .wf-container 退化样式');
+  }
+  if (/\.(?:wf-table|wf-card|wf-btn|wf-header)\s*\{[^}]*font-size\s*:\s*11px/i.test(specStyles)) {
+    shellDegenerations.push('检出旧样板 11px 退化线框字号（规范原语须为 12px/14px）');
+  }
   if (parts === 2) {
     const hasTabs = /class="doc-tabs"/.test(html);
     const p2Default = /<section[^>]*id="pane-part2"[^>]*class="tab-pane on"|<section[^>]*class="tab-pane on"[^>]*id="pane-part2"/.test(html);
     if (!hasTabs || !p2Default) bad('SP-S-01', '缺少 Part1 / Part2 双 Tab，或默认未选中 Part2（应为 .doc-tabs + 段落 section#pane-part2 带 class on）');
-    else ok('SP-S-01', '两段式 Part1 / Part2 · 双 Tab 默认选中 Part2');
-  } else bad('SP-S-01', 'part 标题 ' + parts + ' 个，应为 2（或旧五章）');
+    else if (shellDegenerations.length) bad('SP-S-01', '说明书外壳退化（' + shellDegenerations.join('；') + '）——请使用 `node tools/spec-shell.js --scaffold` 初始化 1440px 规范级骨架');
+    else ok('SP-S-01', '两段式 Part1 / Part2 · 双 Tab 默认选中 Part2 · 1440px 规范外壳');
+  } else bad('SP-S-01', 'part 标题 ' + parts + ' 个，应为 2（须使用 `node tools/spec-shell.js --scaffold` 两段式规范骨架）');
   // 门禁结论与确认话术只在对话里给，不进交付文档
   if (/class="checkpoint"|<h3[^>]*>\s*8\.\s*设计说明书准出门禁检视/.test(html)) {
     bad('SP-S-01', '说明书内仍有第 8 节门禁检视 / 末尾 checkpoint 浮层——这两块只在对话里说，不进交付文档');
@@ -1613,9 +1626,45 @@ function runSP() {
   });
   const pageH5 = (html.match(/<h5[^>]*>\s*Page-\d+/g) || []).length;
   const pageH4old = (html.match(/<h4[^>]*>\s*7\.\d+\s+Page-\d+/g) || []).length;
-  const pageCnt = pageH5 || pageH4old;
-  if (pIds.size >= 1 && pageCnt >= 1 && pIds.size === pageCnt) ok('SP-S-02', '页面清单 ' + pIds.size + ' 页 = 分页面小节 ' + pageCnt + ' 个');
-  else bad('SP-S-02', '页面清单 ' + pIds.size + ' 页 ≠ 第 7 节页面小节 ' + pageCnt + ' 个（页面小节写成 <h5 id="page-0x">Page-0x …</h5>）');
+  if (pageH4old > 0 && pageH5 === 0) {
+    bad('SP-S-02', '检出已废止的旧格式页面小节 <h4>7.x Page-0x</h4>（' + pageH4old + ' 处）；必须升级为 5.0 标准格式 <h5 id="page-0x">Page-0x：名称</h5>');
+  } else if (pIds.size >= 1 && pageH5 >= 1 && pIds.size === pageH5) {
+    // 5.0 页面四段顺序、💡/🧭/🛡️ 固定三行批注与 <details class="sec-fold"> 默认折叠硬锁（F1）
+    const p2Segs = noSketch.split(/<h5[^>]*id="page-/).slice(1);
+    const fmtErrs = [];
+    p2Segs.forEach((seg) => {
+      const body = seg.split(/<h5[^>]*id="page-|<h4[^>]*class="[^"]*domain|<\/section>/)[0];
+      const pidM = body.match(/(Page-\d+)/);
+      const pid = pidM ? pidM[1] : '某页';
+      const wfIdx = body.indexOf('wf-container');
+      if (wfIdx < 0) return;
+      const annM = body.match(/<div[^>]*class="[^"]*wf-annotation[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+      if (!annM) {
+        fmtErrs.push(`${pid} 缺少 .wf-annotation 底部设计批注`);
+      } else {
+        const annTxt = annM[1];
+        const missIcons = ['💡', '🧭', '🛡️'].filter((ic) => annTxt.indexOf(ic) < 0);
+        if (missIcons.length) fmtErrs.push(`${pid} 批注缺少固定三行标识（缺 ${missIcons.join('/')}）`);
+      }
+      const foldIdx = body.search(/<details[^>]*class="[^"]*sec-fold[^"]*"/i);
+      if (foldIdx >= 0 && foldIdx < wfIdx) {
+        fmtErrs.push(`${pid} 违反“先线框、后清单”顺序（sec-fold 排在了 .wf-container 前面）`);
+      }
+      // 剥离合法 sec-fold 后，检测线框后是否裸露未折叠的映射表或可视化件声明
+      const afterWf = body.slice(wfIdx);
+      const annEnd = afterWf.search(/<div[^>]*class="[^"]*wf-annotation[^"]*"/i);
+      const tailAfterWf = annEnd >= 0 ? afterWf.slice(annEnd).replace(/<div[^>]*class="[^"]*wf-annotation[^"]*"[^>]*>[\s\S]*?<\/div>/i, '') : '';
+      const tailUnfolded = tailAfterWf.replace(/<details[^>]*class="[^"]*sec-fold[^"]*"[\s\S]*?<\/details>/gi, '');
+      if (/<div[^>]*class="[^"]*viz-decl[^"]*"/i.test(tailUnfolded)) {
+        fmtErrs.push(`${pid}《可视化件声明》未套 <details class="sec-fold"> 默认折叠`);
+      }
+      if (/<table\b/i.test(tailUnfolded) && /(界面区域|映射清单|设计经验|规范引用)/.test(tailUnfolded)) {
+        fmtErrs.push(`${pid}「设计经验与组件选型映射清单」未套 <details class="sec-fold"> 默认折叠`);
+      }
+    });
+    if (fmtErrs.length) bad('SP-S-02', '页面 5.0 规范排版不合规：' + fmtErrs.slice(0, 4).join('；'));
+    else ok('SP-S-02', '页面清单 ' + pIds.size + ' 页 = 分页面小节 ' + pageH5 + ' 个（含 sec-fold 折叠与 💡/🧭/🛡️ 三行批注）');
+  } else bad('SP-S-02', '页面清单 ' + pIds.size + ' 页 ≠ 第 7 节页面小节 ' + pageH5 + ' 个（页面小节须写成 <h5 id="page-0x">Page-0x …</h5>）');
   wr('SP-S-05', '人检内容预算：目标 ≤5 / 每页映射 ≤8 行 / 无废列');
   // SP-S-06 IA 单一来源：5.1 页面清单必须带「所属菜单」（兼容旧稿「所属功能域」）列，有草图时核对页面承接
   if (!/(所属菜单|所属功能域)/.test(sec5only)) bad('SP-S-06', '5.1 页面清单缺「所属菜单」（或「所属功能域」）列：IA 唯一来源是 1.4 草图，缺此列会让菜单层级在说明书断链');

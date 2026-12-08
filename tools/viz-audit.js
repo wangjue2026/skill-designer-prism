@@ -24,7 +24,195 @@ const path = require('path');
 
 const CATALOG_INDEX = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '01-catalog', 'catalog-index.json');
 const CATALOG_EMBEDS = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '01-catalog', 'catalog-embeds.json');
+const VIZ_OVERLAY_TOKENS = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '00-foundation', 'viz-overlay-tokens.json');
 const ARCHIVE_CONTRACT = path.join(__dirname, '..', '03-design-assets', '_archive', 'visual-styles-v1', '内容件', '件型落地契约.json');
+
+// F2：UI 工艺黑话通用正则（补齐 SAMPLE_META_PHRASES 死字符串盲区，落实 5.0 铁律 26）
+const UI_CRAFT_JARGON_RE = /(柱宽\s*\d+(?:\.\d+)?\s*px|流带.{0,10}(?:透明|opacity)|(?:堆叠柱|桑基图)\s*[·•\-—]|fill-opacity|仅顶段圆角|总量与内部对象构成同屏|\b\d+px\s*[·•]\s*流带)/i;
+
+let _vizPaletteCache = null;
+function loadVizAllowedPalette() {
+  if (_vizPaletteCache) return _vizPaletteCache;
+  const allowed = new Set(['#FFFFFF', '#000000', '#1E232B', '#2F3540', '#454C59', '#6F7785', '#8A92A1', '#94A0B2', '#CBD5E1', '#E1E5EB', '#E5E9F0', '#EEF1F6', '#F2F5F9', '#F7F9FC', '#F8FAFC']);
+  const forbiddenFills = new Set(['#1458CC', '#088060', '#454C59', '#FA8C16']);
+  const addHexes = (obj) => {
+    if (!obj) return;
+    if (typeof obj === 'string') {
+      (obj.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach((c) => allowed.add(c.toUpperCase()));
+      return;
+    }
+    if (Array.isArray(obj)) { obj.forEach(addHexes); return; }
+    if (typeof obj === 'object') {
+      for (const [k, v] of Object.entries(obj)) {
+        if (k === 'forbiddenAsChartFill') {
+          if (Array.isArray(v)) v.forEach((c) => forbiddenFills.add(String(c).toUpperCase()));
+          continue;
+        }
+        addHexes(v);
+      }
+    }
+  };
+  if (fs.existsSync(VIZ_OVERLAY_TOKENS)) {
+    try { addHexes(JSON.parse(fs.readFileSync(VIZ_OVERLAY_TOKENS, 'utf8'))); } catch (_) {}
+  }
+  if (fs.existsSync(CATALOG_EMBEDS)) {
+    try {
+      const embeds = JSON.parse(fs.readFileSync(CATALOG_EMBEDS, 'utf8'));
+      for (const item of Object.values(embeds.items || {})) {
+        addHexes(item.css || '');
+        for (const v of Object.values(item.variants || {})) addHexes(v.html || '');
+      }
+    } catch (_) {}
+  }
+  forbiddenFills.forEach((c) => {
+    if (c === '#FA8C16') allowed.delete(c);
+  });
+  _vizPaletteCache = { allowed, forbiddenFills };
+  return _vizPaletteCache;
+}
+
+/**
+ * F2 骨相与样式 Token 硬校验（按 Catalog 真源实现对齐，防套壳自绘、篡改 Token 与数图比例尺失真）
+ */
+function verifyCatalogCraftAndData(pid, key, variantId, innerHtml) {
+  const errs = [];
+  const fullId = variantId ? `${key}#${variantId}` : key;
+  const { allowed, forbiddenFills } = loadVizAllowedPalette();
+
+  // 1. 禁止在 VIZ2-* 内私造常见假冒横条结构类
+  if (/\bclass="[^"]*\b(?:impact-rows|impact-track|impact-seg|fake-bar|custom-bar-row)\b/i.test(innerHtml)) {
+    errs.push(`${pid} 检测到在 \`${fullId}\` 内部私造非官方结构类（严禁套壳自绘），请通过 \`node tools/viz-ref.js "${fullId}" --embed --data <spec.json>\` 复用全部官方样式 Token`);
+  }
+
+  // 2. 色彩 Token 硬核验（撤销 VIZ2-* 无条件色值免检）
+  const badColors = new Set();
+  const badFills = new Set();
+  // 检查 SVG 图元 fill / stroke / stop-color 与内联 style 颜色
+  const shapeTagRe = /<(rect|path|circle|ellipse|polygon|line|polyline|stop|div|span)\b([^>]*)>/gi;
+  let sm;
+  while ((sm = shapeTagRe.exec(innerHtml)) !== null) {
+    const tag = sm[1].toLowerCase();
+    const attrs = sm[2] || '';
+    const isGraphicShape = ['rect', 'path', 'circle', 'ellipse', 'polygon', 'stop'].includes(tag);
+    const isBarDiv = tag === 'div' && /width\s*:\s*[\d.]+%/.test(attrs);
+    const fillAttrM = attrs.match(/\bfill=["']([^"']+)["']/i);
+    const strokeAttrM = attrs.match(/\bstroke=["']([^"']+)["']/i);
+    const stopAttrM = attrs.match(/\bstop-color=["']([^"']+)["']/i);
+    const styleAttrM = attrs.match(/\bstyle=["']([^"']+)["']/i);
+    const checkHex = (raw, isFillSlot) => {
+      if (!raw || /none|transparent|url\(|var\(/i.test(raw)) return;
+      (raw.match(/#[0-9A-Fa-f]{6}\b/g) || []).forEach((c) => {
+        const u = c.toUpperCase();
+        if (isFillSlot && forbiddenFills.has(u)) badFills.add(u);
+        if (!allowed.has(u)) badColors.add(u);
+      });
+    };
+    if (fillAttrM) checkHex(fillAttrM[1], isGraphicShape);
+    if (strokeAttrM) checkHex(strokeAttrM[1], false);
+    if (stopAttrM) checkHex(stopAttrM[1], true);
+    if (styleAttrM) {
+      const st = styleAttrM[1];
+      const bgM = st.match(/background(?:-color)?\s*:\s*([^;]+)/i);
+      if (bgM) checkHex(bgM[1], isBarDiv || /seg-bar-seg|kpi-stack-seg|bar-fill/.test(attrs));
+      const colM = st.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+      if (colM) checkHex(colM[1], false);
+    }
+  }
+  if (badFills.size) {
+    errs.push(`${pid} \`${fullId}\` 图形填充误用禁用 UI 暗色/反例色（${[...badFills].join(' ')}），严禁篡改资产色板 Token`);
+  }
+  if (badColors.size) {
+    errs.push(`${pid} \`${fullId}\` 内部检出表外非资产色值（${[...badColors].slice(0, 6).join(' ')}），必须 100% 复用官方样式 Token`);
+  }
+
+  // 3. 按件型家族校验核心几何骨相（完全对齐 Catalog 真源 HTML）
+  if (key === 'VIZ2-SANKEY') {
+    const svgM = innerHtml.match(/<svg\b[\s\S]*?<\/svg>/i);
+    if (!svgM) {
+      errs.push(`${pid} \`${fullId}\` 缺少原生 <svg> 桑基图形`);
+    } else {
+      const svg = svgM[0];
+      if (!/<rect\b[^>]*\bwidth=["']5(?:\.0)?["']/i.test(svg)) {
+        errs.push(`${pid} \`${fullId}\` 节点柱宽偏离真源（必须为 5px 纤细节点柱，严禁手绘宽方块），请用 \`node tools/viz-ref.js "VIZ2-SANKEY#DEFAULT" --embed --data <spec.json>\` 生成`);
+      }
+      const flowPaths = [...svg.matchAll(/<path\b([^>]*\bsankey-flow[^>]*)>/gi)].map((m) => m[1]);
+      if (!flowPaths.length) {
+        errs.push(`${pid} \`${fullId}\` 缺少闭合贝塞尔流带路径`);
+      } else {
+        const fakeStrokeFlow = flowPaths.some((a) => {
+          const fillNone = /\bfill=["']none["']/i.test(a);
+          const swM = a.match(/\bstroke-width=["']?([\d.]+)/i);
+          const thickStroke = swM && parseFloat(swM[1]) >= 4;
+          const dM = a.match(/\bd=["']([^"']+)["']/i);
+          const notClosedArea = dM && !(/[Cc]/.test(dM[1]) && /[Zz]/.test(dM[1]));
+          return fillNone || thickStroke || notClosedArea;
+        });
+        if (fakeStrokeFlow) {
+          errs.push(`${pid} \`${fullId}\` 检测到粗描边线条/非闭合路径冒充桑基流带（真源必须为闭合三次贝塞尔面积流带 fill-opacity="0.19"），请用 \`node tools/viz-ref.js "VIZ2-SANKEY#DEFAULT" --embed --data <spec.json>\` 生成`);
+        }
+      }
+    }
+  } else if (key === 'VIZ2-CHART-BAR' || key === 'VIZ2-CHARTS-CORE') {
+    const chartBoxIdx = innerHtml.search(/class="[^"]*\bchart-box\b/i);
+    const chartScope = chartBoxIdx >= 0 ? innerHtml.slice(chartBoxIdx) : innerHtml;
+    const svgM = chartScope.match(/<svg\b[\s\S]*?<\/svg>/i);
+    if (!svgM) {
+      errs.push(`${pid} \`${fullId}\` 图形区缺少原生 <svg>（严禁在 .chart-box 内塞入 HTML div 横条冒充图表！异构多行请改用 VIZ2-OBJ-DIST#D）`);
+    } else {
+      const svg = svgM[0];
+      if (key === 'VIZ2-CHART-BAR' && variantId === 'HBAR') {
+        if (!/<rect\b[^>]*\bheight=["']10(?:\.0)?["']/i.test(svg)) {
+          errs.push(`${pid} \`${fullId}\` 横向柱高偏离真源（必须为 10px 细柱），请用 \`node tools/viz-ref.js "VIZ2-CHART-BAR#HBAR" --embed --data <spec.json>\` 生成`);
+        }
+        // F2 #4 数图一致性校验：检查横柱标注数值与柱长单调性及坐标轴上限
+        const tickNums = [...svg.replace(/<g\b[^>]*class="[^"]*hb-row[^"]*"[\s\S]*?<\/g>/gi, '').matchAll(/<text\b[^>]*>([\d,.\s]+)<\/text>/gi)]
+          .map((m) => parseFloat(m[1].replace(/,/g, '').trim()))
+          .filter((n) => Number.isFinite(n));
+        const axisMax = tickNums.length ? Math.max(...tickNums) : 0;
+        const rowPairs = [];
+        const rowRe = /<g\b[^>]*class="[^"]*hb-row[^"]*"[^>]*>([\s\S]*?)<\/g>/gi;
+        let rm;
+        while ((rm = rowRe.exec(svg)) !== null) {
+          const rb = rm[1];
+          const barRectM = rb.match(/<rect\b(?![^>]*fill=["']transparent["'])[^>]*\bwidth=["']([\d.]+)["'][^>]*>/i);
+          const texts = [...rb.matchAll(/<text\b[^>]*>([^<]+)<\/text>/gi)].map((t) => t[1].trim());
+          const numText = texts.slice().reverse().find((t) => /^[\d,]+(?:\.\d+)?$/.test(t));
+          if (barRectM && numText) {
+            rowPairs.push({ w: parseFloat(barRectM[1]), val: parseFloat(numText.replace(/,/g, '')) });
+          }
+        }
+        if (axisMax > 0) {
+          const over = rowPairs.find((p) => p.val > axisMax * 1.02);
+          if (over) {
+            errs.push(`${pid} \`${fullId}\` 数图比例尺穿帮：标注数值 ${over.val} 超出坐标轴最大刻度 ${axisMax}（严禁手改静态 SVG 文字！请用 \`node tools/viz-ref.js "VIZ2-CHART-BAR#HBAR" --embed --data <spec.json>\` 按业务数据重算）`);
+          }
+        }
+        for (let i = 0; i < rowPairs.length; i++) {
+          for (let j = i + 1; j < rowPairs.length; j++) {
+            const a = rowPairs[i], b = rowPairs[j];
+            if ((a.val > b.val * 1.15 && a.w < b.w - 1) || (b.val > a.val * 1.15 && b.w < a.w - 1)) {
+              errs.push(`${pid} \`${fullId}\` 数图比例矛盾（数值 ${a.val} 柱宽 ${a.w} vs 数值 ${b.val} 柱宽 ${b.w}），严禁手改静态 SVG 文字未按数据重算`);
+              i = rowPairs.length;
+              break;
+            }
+          }
+        }
+      } else if (key === 'VIZ2-CHART-BAR' && variantId === 'STACKED') {
+        // 兼容官方 2 系列（1 <rect width="10"> + 1 顶段圆角 <path>）与 3+ 系列
+        const hasColWidth10 = /<rect\b[^>]*\bwidth=["']10(?:\.0)?["']/i.test(svg);
+        const coloredShapes = (svg.match(/<(?:rect|path)\b[^>]*\bfill=["'](?:#[0-9A-Fa-f]{6}|url\()/gi) || []).length;
+        if (!hasColWidth10 || coloredShapes < 2) {
+          errs.push(`${pid} \`${fullId}\` 纵向堆叠柱骨相偏离真源（须为 10px 宽原生 SVG 堆叠段；若每行子项异构请改选 VIZ2-OBJ-DIST#D）`);
+        }
+      } else if (key === 'VIZ2-CHART-BAR' && variantId === 'GROUPED') {
+        if (!/<rect\b[^>]*\bwidth=["']8(?:\.0)?["']/i.test(svg)) {
+          errs.push(`${pid} \`${fullId}\` 分组柱宽偏离真源（必须为 8px 细柱），请用 \`node tools/viz-ref.js "VIZ2-CHART-BAR#GROUPED" --embed --data <spec.json>\` 生成`);
+        }
+      }
+    }
+  }
+  return errs;
+}
 
 // Catalog 样板专属展示元文案与高频固定示例实体（直接粘入真实业务说明书即判“未替换样板演示文案”）
 const SAMPLE_META_PHRASES = [
@@ -233,6 +421,23 @@ function extractBalancedInner(html, tagName, openTagEndIdx) {
   return html.slice(openTagEndIdx, Math.min(html.length, openTagEndIdx + 2000));
 }
 
+function stripBalancedVizBlocks(html, keyPrefixRe) {
+  let out = String(html || '');
+  let guard = 0;
+  const openRe = new RegExp(`<([a-zA-Z][\\w-]*)[^>]*\\bdata-viz="${keyPrefixRe}"[^>]*>`, 'gi');
+  while (guard++ < 60) {
+    openRe.lastIndex = 0;
+    const m = openRe.exec(out);
+    if (!m) break;
+    const tag = m[1];
+    const openEnd = m.index + m[0].length;
+    const inner = extractBalancedInner(out, tag, openEnd);
+    const closeEnd = openEnd + inner.length + tag.length + 3;
+    out = out.slice(0, m.index) + out.slice(Math.min(out.length, closeEnd));
+  }
+  return out;
+}
+
 function hasNonIconSvg(html) {
   const svgs = [...html.matchAll(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/gi)];
   for (const m of svgs) {
@@ -277,6 +482,14 @@ function audit(html, opts) {
   }
 
   const specContract = extractSpecContract(html);
+  // F2：在剥离 <style> 之前从原始 HTML 提取 <style data-viz-style="KEY"> 隔离样式块，核验资产隔离样式完整性
+  const vizStylesMap = new Map();
+  const rawStyleRe = /<style\b[^>]*\bdata-viz-style=["']([^"']+)["'][^>]*>([\s\S]*?)<\/style>/gi;
+  let stM;
+  while ((stM = rawStyleRe.exec(String(html || ''))) !== null) {
+    const k = stM[1].trim().toUpperCase();
+    vizStylesMap.set(k, (vizStylesMap.get(k) || '') + '\n' + stM[2]);
+  }
   const clean = String(html || '')
     .replace(/<details[^>]*class="[^"]*sketch-fold[^"]*"[\s\S]*?<\/details>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -376,7 +589,8 @@ function audit(html, opts) {
       vizes.push({ key, variant, inner, plain: stripTags(inner) });
     }
 
-    const pageHasKpi = hasKpiStripPattern(wf);
+    const wfOutsideV2 = stripBalancedVizBlocks(wf, 'VIZ2-[^"]*');
+    const pageHasKpi = hasKpiStripPattern(wfOutsideV2);
     const pageHasSvg = hasNonIconSvg(wf);
     const wfPlain = stripTags(wf);
 
@@ -430,13 +644,23 @@ function audit(html, opts) {
         const fullId = resolvedVar ? `${v.key}#${resolvedVar.id}` : v.key;
         allUsedVariantKeys.add(fullId);
 
-        // 真身结构特征类名指纹防假冒校验
+        // F2：隔离样式完整性锁（必须原样携带 <style data-viz-style="KEY">）
+        const styleCss = vizStylesMap.get(v.key.toUpperCase()) || '';
+        if (!styleCss || styleCss.indexOf(`.viz-embed[data-viz="${v.key}"]`) < 0) {
+          errors.push(`${pid} 装配了 \`${fullId}\` 但缺失对应的隔离样式块 \`<style data-viz-style="${v.key}">\`（严禁删改资产隔离 CSS），请通过 \`node tools/viz-ref.js "${fullId}" --embed --data <spec.json>\` 一步输出`);
+        }
+
+        // F2：真身结构特征类名指纹由 some() 升级为 every() 必全中，且报错不暗示刷分类名
         if (resolvedVar && Array.isArray(resolvedVar.fingerprints) && resolvedVar.fingerprints.length) {
-          const hitFp = resolvedVar.fingerprints.some((fp) => v.inner.indexOf(fp) >= 0);
-          if (!hitFp) {
-            errors.push(`${pid} 假冒 Catalog 资产：声明了 \`${fullId}\`，但容器内未检出真源特征结构类（需含 ${resolvedVar.fingerprints.join(' / ')} 之一），严禁用手绘 .wf-* 简陋盒冒充！请运行 \`node tools/viz-ref.js "${fullId}" --embed\` 取码还原`);
+          const allHit = resolvedVar.fingerprints.every((fp) => v.inner.indexOf(fp) >= 0);
+          if (!allHit) {
+            errors.push(`${pid} 检测到篡改 \`${fullId}\` 资产内部结构或样式 Token（严禁套壳自绘），请通过 \`node tools/viz-ref.js "${fullId}" --embed --data <spec.json>\` 复用全部官方样式 Token，仅替换业务文案与数值`);
           }
         }
+
+        // F2：样式 Token + 核心几何骨相 + 柱图数图自洽硬核验
+        const craftErrs = verifyCatalogCraftAndData(pid, v.key, resolvedVar ? resolvedVar.id : v.variant, v.inner);
+        craftErrs.forEach((ce) => errors.push(ce));
 
         // Catalog 样板演示文案残留拦截（只复刻样式 Token 与骨架，严禁原样照搬样板演示数据与元副标题）
         const hitMeta = SAMPLE_META_PHRASES.filter((p) => v.plain.indexOf(p) >= 0);
@@ -539,6 +763,21 @@ function audit(html, opts) {
 
     if (hasStackedDistSemantics && !usedKeys.has('VIZ2-CHART-BAR') && !usedKeys.has('VIZ2-OBJ-DIST') && !usedKeys.has('VIZ2-CHARTS-CORE')) {
       errors.push(`${pid} 含业务影响构成/堆叠占比/对象分布语义却落成 REF 手绘（请装配 VIZ2-CHART-BAR#STACKED·HBAR 或 VIZ2-OBJ-DIST#A~C，严禁手绘单色粗条敷衍）`);
+    }
+
+    // F2 #3：UI 工艺黑话泄露拦截（如副标题直接写“柱宽 5px · 流带 .19 透明度 / 堆叠柱 · 总量与内部对象构成同屏”）
+    const jargonHit = wfPlain.match(UI_CRAFT_JARGON_RE);
+    if (jargonHit) {
+      errors.push(`${pid} 产品界面文案中泄露了设计工艺参数黑话「${jargonHit[0]}」（违反 5.0 铁律 26：规格参数与图表类型名只进附录与批注，严禁写进 UI 标题/副标题）`);
+    }
+
+    // F4 #1：同页禁止 VIZ2-KPI-STRIP 与旧 .wf-kpi--strip 双份叠加
+    if (usedKeys.has('VIZ2-KPI-STRIP')) {
+      const wfWithoutV2Kpi = stripBalancedVizBlocks(wf, 'VIZ2-KPI-STRIP');
+      // 仅在未拆进独立子 Tab 面板的同页主体内拦截叠加
+      if (/\bwf-kpi--strip\b/.test(wfWithoutV2Kpi) && !/data-wf-pane=/.test(wfWithoutV2Kpi)) {
+        errors.push(`${pid} 同页叠加了两份 KPI 统计条（已装配 VIZ2-KPI-STRIP，又保留了旧 .wf-kpi--strip）：Part2 装配 VIZ2-KPI-STRIP 是【替换】Part1 概念稿顶部的统计条，而非【叠加】两份 KPI，请删除多余的旧统计条`);
+      }
     }
 
     // 全页 REF 滥用红线：同页 ≥2 个 REF 且 0 个 VIZ2-*，同时具备标准概览/图表语义时直接阻断

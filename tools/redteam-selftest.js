@@ -393,6 +393,165 @@ const cases = [
       return !r.ok && /疑似直接照搬 Catalog 演示文案/.test(r.out) && /VIZ2-SANKEY#DEFAULT/.test(r.out) && /VIZ2-KPI-STRIP#E/.test(r.out);
     },
   },
+  {
+    id: 'RT-23',
+    name: 'Batch F1 旧 1040px/11px 窄壳 + 旧 h4 Page-01 + 工具栏裁切与拓扑横滚条 → SP-S-01/02 & V-05 必全拦',
+    run() {
+      const oldShellHtml = `<!doctype html><html><head><meta charset="utf-8"><style>
+        *{box-sizing:border-box}body{margin:0;background:#F7F9FC;font:12px/20px sans-serif}
+        .wrap{max-width:1040px;margin:0 auto;padding:24px}
+        .doc{background:#FFFFFF;padding:36px}
+        .wf-container{background:#F8FAFC;border:1px dashed #CBD5E1;padding:16px}
+        .wf-shell{background:#FFFFFF;border:1px solid #E1E5EB;overflow:hidden;width:620px}
+        .wf-body{padding:12px}
+        .wf-card{font-size:11px;background:#F8FAFC;padding:8px}
+        .wf-toolbar{display:flex;gap:8px;flex-wrap:nowrap}
+        .wf-btn{display:inline-flex;height:32px;padding:0 16px;white-space:nowrap;flex-shrink:0}
+        .topo-stage{width:580px;overflow-x:auto}
+      </style></head><body><div class="wrap"><div class="doc"><div class="doc-tabs"></div><h2 class="part">Part1</h2><section class="tab-pane" id="pane-part1"><h3>5. 页面</h3><table><tr><th>编号</th><th>所属菜单</th></tr><tr><td>P1</td><td>攻击治理</td></tr></table></section><h2 class="part">Part2</h2><section class="tab-pane on" id="pane-part2"><h4>6.1 定性</h4><p>方案来源：用户选定 方案一</p><h4 class="domain">7.1 攻击治理</h4><h4>7.1 Page-01 攻击全景</h4><div class="wf-container"><div class="wf-shell"><div class="wf-body"><div class="wf-toolbar"><button class="wf-btn">查看路径清单</button><button class="wf-btn">立即更新全景</button><button class="wf-btn">遏制点分析</button><button class="wf-btn">只看核心资产</button><input class="wf-basic-search" style="width:260px;flex-shrink:0" value="按节点名称检索被截断"/></div><div data-viz="VIZ2-AGG-TOPO" class="topo-stage"><div style="width:980px;height:120px;background:#F7F9FC">宽屏拓扑溢出</div></div></div></div></div></section></div></div></body></html>`;
+      const f = writeTmp('rt23-old-shell-overflow.html', oldShellHtml);
+      const rGate = runCmd(`node tools/gate.js sp "${f}"`);
+      const rV05 = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-05`);
+      return !rGate.ok && /SP-S-01/.test(rGate.out) && /1040px/.test(rGate.out) && /SP-S-02/.test(rGate.out)
+        && !rV05.ok && /横向溢出/.test(rV05.out);
+    },
+  },
+  {
+    id: 'RT-24',
+    name: 'Batch F4 同页顶部叠加 .wf-kpi--strip + VIZ2-KPI-STRIP#E（247/86/9/35 复读）→ SP-W-12 & V-23 必双拦',
+    run() {
+      const vizRef = require('./viz-ref');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+      const rKpi = vizRef.resolveItem(catalog, 'VIZ2-KPI-STRIP#E');
+      const schema = vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E');
+      const kpiCss = vizRef.renderEmbedWithData(embeds, rKpi.item, rKpi.variant, schema, 'css');
+      const kpiDom = vizRef.renderEmbedWithData(embeds, rKpi.item, rKpi.variant, schema, 'html');
+      const f = writeTmp('rt24-double-kpi.html', `<!doctype html><html><head><meta charset="utf-8"><style>.doc{background:#FFFFFF}.wf-shell{background:#FFFFFF}.wf-body{padding:16px}.wf-kpi--strip{display:flex;gap:16px}.wf-kpi-item__label{font-size:12px;font-weight:400}.wf-kpi-item__value{font-size:24px;font-weight:700}</style>${kpiCss}</head><body><div class="doc"><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container"><div class="wf-shell"><div class="wf-body"><div class="wf-kpi--strip"><div class="wf-kpi-item"><div class="wf-kpi-item__label">有效路径</div><div class="wf-kpi-item__value">247</div></div><div class="wf-kpi-item"><div class="wf-kpi-item__label">高危路径</div><div class="wf-kpi-item__value">86</div></div><div class="wf-kpi-item"><div class="wf-kpi-item__label">受影响核心资产</div><div class="wf-kpi-item__value">9</div></div><div class="wf-kpi-item"><div class="wf-kpi-item__label">关键遏制点</div><div class="wf-kpi-item__value">35</div></div></div>${kpiDom}</div></div></div><h4>映射清单</h4><table><tr><td>VIZ2-KPI-STRIP#E</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-KPI-STRIP" data-decl-variant="E"><table><tr><td><b>件型键</b></td><td>VIZ2-KPI-STRIP#E</td></tr></table></div></div></body></html>`);
+      const rViz = runCmd(`node tools/viz-audit.js "${f}"`);
+      const rV23 = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-23 --no-measure`);
+      return !rViz.ok && /叠加了两份 KPI/.test(rViz.out)
+        && !rV23.ok && /替换/.test(rV23.out);
+    },
+  },
+  {
+    id: 'RT-25',
+    name: 'Batch F2 套壳自绘（#STACKED 内画 HTML 条 + 桑基粗 stroke 假流带 + 副标题泄露工艺黑话）→ SP-W-12 & SP-A-03 必拦',
+    run() {
+      const vizRef = require('./viz-ref');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+      const barCss = vizRef.formatEmbedSnippet(embeds, vizRef.resolveItem(catalog, 'VIZ2-CHART-BAR#STACKED').item, vizRef.resolveItem(catalog, 'VIZ2-CHART-BAR#STACKED').variant, 'css');
+      const sankeyCss = vizRef.formatEmbedSnippet(embeds, vizRef.resolveItem(catalog, 'VIZ2-SANKEY#DEFAULT').item, vizRef.resolveItem(catalog, 'VIZ2-SANKEY#DEFAULT').variant, 'css');
+      const f = writeTmp('rt25-shell-spoof.html', `<!doctype html><html><head><meta charset="utf-8">${barCss}${sankeyCss}</head><body><div class="doc"><h2 class="part">Part1</h2><h2 class="part">Part2</h2><h3 id="sec7">7. 方案</h3><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container"><div class="wf-shell"><div class="wf-body">
+        <div class="viz-embed" data-viz="VIZ2-SANKEY" data-viz-variant="DEFAULT"><div class="card"><div class="card-hd"><div class="card-title">入口分流 <span class="card-sub">柱宽 5px · 流带 .19 透明度 · 点击筛选</span></div></div><div class="viz-svg-wrap"><svg viewBox="0 0 500 200"><g class="sankey-node"><rect x="40" y="20" width="14" height="60" fill="#FA8C16"/></g><path class="sankey-flow" d="M 54,50 C 150,50 250,50 350,50" fill="none" stroke="#1C6EFF" stroke-width="18"/></svg></div></div></div>
+        <div class="viz-embed" data-viz="VIZ2-CHART-BAR" data-viz-variant="STACKED"><div class="card"><div class="card-hd"><div class="card-title">业务影响构成 <span class="card-sub">堆叠柱 · 总量与内部对象构成同屏</span></div><div class="chart-legend">资产</div></div><div class="chart-box"><div class="impact-rows"><div class="impact-track"><div class="impact-seg" style="width:60%;background:#1458CC">服务器 86</div></div></div></div></div></div>
+      </div></div></div><h4>映射清单</h4><table><tr><td>VIZ2-SANKEY#DEFAULT</td><td>VIZ2-CHART-BAR#STACKED</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-SANKEY" data-decl-variant="DEFAULT"><table><tr><td><b>件型键</b></td><td>VIZ2-SANKEY#DEFAULT</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-SANKEY#DEFAULT</td></tr></table></div><div class="viz-decl" data-decl-viz="VIZ2-CHART-BAR" data-decl-variant="STACKED"><table><tr><td><b>件型键</b></td><td>VIZ2-CHART-BAR#STACKED</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-CHART-BAR#STACKED</td></tr></table></div></div></body></html>`);
+      const rViz = runCmd(`node tools/viz-audit.js "${f}"`);
+      const rSelf = runCmd(`bash tools/design-spec-selfcheck.sh "${f}"`);
+      return !rViz.ok
+        && /粗描边线条/.test(rViz.out)
+        && /缺少原生 <svg>/.test(rViz.out)
+        && /工艺参数黑话/.test(rViz.out)
+        && !rSelf.ok && /#FA8C16/.test(rSelf.out);
+    },
+  },
+  {
+    id: 'RT-26',
+    name: 'Batch F 正向集成标杆 + 官方 37 变体回归：spec-shell 1440px + 一步直出 KPI#E / SANKEY / OBJ-DIST#D + inline-flex 胶囊 → 0 误杀全绿',
+    run() {
+      const specShell = require('./spec-shell');
+      const vizRef = require('./viz-ref');
+      const vizAudit = require('./viz-audit');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+
+      // 1. 全量 37 个官方 Catalog 变体过 F2 骨相/色板/指纹校验零误杀
+      for (const item of catalog.items) {
+        for (const v of item.variants) {
+          const full = `${item.key}#${v.id}`;
+          const mini = `<!doctype html><html><head>${vizRef.formatEmbedSnippet(embeds, item, v, 'css')}</head><body><h5 id="page-01">Page-01 测试</h5><div class="wf-container">${vizRef.formatEmbedSnippet(embeds, item, v, 'html')}</div><h4>映射清单</h4><table><tr><td>${full}</td></tr></table><div class="viz-decl" data-decl-viz="${item.key}" data-decl-variant="${v.id}"><table><tr><td><b>件型键</b></td><td>${full}</td></tr></table></div></body></html>`;
+          const res = vizAudit.audit(mini);
+          const realErrs = res.errors.filter((e) => !/疑似直接照搬 Catalog 演示文案|工艺参数黑话/.test(e));
+          if (realErrs.length) return false;
+        }
+      }
+
+      // 2. 用 spec-shell + viz-ref --embed --data 拼出完整 1440px 说明书跑全套校验
+      const kpiR = vizRef.resolveItem(catalog, 'VIZ2-KPI-STRIP#E');
+      const skR = vizRef.resolveItem(catalog, 'VIZ2-SANKEY#DEFAULT');
+      const distR = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#D');
+      const vizStyles = [
+        vizRef.renderEmbedWithData(embeds, kpiR.item, kpiR.variant, vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E'), 'css'),
+        vizRef.renderEmbedWithData(embeds, skR.item, skR.variant, vizRef.getSchemaExample('VIZ2-SANKEY', 'DEFAULT'), 'css'),
+        vizRef.renderEmbedWithData(embeds, distR.item, distR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), 'css'),
+      ].join('\n');
+      const kpiDom = vizRef.renderEmbedWithData(embeds, kpiR.item, kpiR.variant, vizRef.getSchemaExample('VIZ2-KPI-STRIP', 'E'), 'html');
+      const skDom = vizRef.renderEmbedWithData(embeds, skR.item, skR.variant, vizRef.getSchemaExample('VIZ2-SANKEY', 'DEFAULT'), 'html');
+      const distDom = vizRef.renderEmbedWithData(embeds, distR.item, distR.variant, vizRef.getSchemaExample('VIZ2-OBJ-DIST', 'D'), 'html');
+
+      const outDir = path.join(TMP, '_output', 'rt26-good');
+      fs.mkdirSync(outDir, { recursive: true });
+      const html = specShell.buildSpecScaffoldHtml({
+        title: '攻击路径治理全景',
+        productLine: 'XDR',
+        vizStyles: `${vizStyles}\n<style>.custom-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:2px;background:#ECF9F4;color:#088060;border:1px solid #9BF2CC;font-size:12px;line-height:20px}</style>`,
+        part2Body: `    <h3>6. 设计经验匹配与承接方案</h3>
+    <h4>6.1 需求类型分析</h4>
+    <p class="note">🛑 方案来源：用户选定 方案一 · 遏制点全景收敛路线</p>
+    <h4>6.2 业务场景 → 经验匹配与承接突破点</h4>
+    <table><thead><tr><th>场景</th><th>承接突破点</th><th>必查决策域</th><th>复用标杆经验</th><th>自行设计补充</th><th>落点页面</th></tr></thead><tbody><tr><td>S1</td><td>B1</td><td>D-09 / D-11 / D-12</td><td><span class="tag-exp">D11-EP07</span></td><td><span class="deriv">业务独立推导</span></td><td>Page-01</td></tr></tbody></table>
+    <h3>7. 最终解决方案与分页面详细设计</h3>
+    <h4 class="domain">7.1 攻击路径治理</h4>
+    <h5 id="page-01">Page-01：攻击全景（独立页面 · 有效攻击路径）</h5>
+    <ul><li><b>页面定位与核心任务</b>：一屏掌握风险路径与关键遏制点。</li><li><b>选用页面模板</b>：<code>page-table-overview</code></li><li><b>本页可视化件</b>：<code>VIZ2-KPI-STRIP#E</code> / <code>VIZ2-SANKEY#DEFAULT</code> / <code>VIZ2-OBJ-DIST#D</code></li></ul>
+    <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>攻击路径治理全景</span><span class="custom-pill">已计算成功</span></div><div class="wf-body">
+      <div style="margin-bottom:12px">${kpiDom}</div>
+      <div class="wf-row"><div class="wf-col">${skDom}</div><div class="wf-col">${distDom}</div></div>
+      <div class="wf-card"><div style="display:flex;justify-content:space-between;align-items:center"><span>核心资产受影响摘要</span><span class="custom-pill">置信度 ≥80%</span></div></div>
+    </div></div>
+      <div class="wf-annotation">💡 <b>为什么这样布局</b>：顶部全局指标，中部双栏等高呈现分流与异构业务影响。<br/>🧭 <b>这页能做什么</b>：进入：一级导航「攻击路径治理」 ｜ 去向：点击节点联动筛选 → Page-01。<br/>🛡️ <b>哪些做不了、拦下后怎么提示</b>：空数据时展示空态引导与重试入口。</div>
+    </div>
+    <details class="sec-fold" data-purpose="appendix"><summary>🧾 Page-01 设计经验与组件选型映射清单</summary><div class="sec-fold-body"><table><thead><tr><th>界面区域</th><th>组件</th><th>规范引用</th><th>硬指标</th><th>设计经验</th><th>来源</th></tr></thead><tbody><tr><td>顶部概览</td><td><code>VIZ2-KPI-STRIP#E</code></td><td>01-catalog/01-metrics/kpi-strip.md</td><td>6px 圆角</td><td><span class="tag-exp">D11-EP07</span></td><td>资产复用</td></tr><tr><td>路径分流</td><td><code>VIZ2-SANKEY#DEFAULT</code></td><td>01-catalog/03-topology/sankey-flow.md</td><td>5px 节点柱</td><td><span class="tag-exp">D11-EP02</span></td><td>资产复用</td></tr><tr><td>业务影响</td><td><code>VIZ2-OBJ-DIST#D</code></td><td>01-catalog/01-metrics/object-distribution.md</td><td>8px 分段彩轨</td><td><span class="tag-exp">D11-EP09</span></td><td>资产复用</td></tr></tbody></table></div></details>
+    <details class="sec-fold" data-purpose="appendix"><summary>🧩 Page-01 可视化件声明</summary><div class="sec-fold-body">
+      <div class="viz-decl" data-decl-viz="VIZ2-KPI-STRIP" data-decl-variant="E"><table><tr><td><b>件型键</b></td><td>VIZ2-KPI-STRIP#E</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-KPI-STRIP#E</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="VIZ2-SANKEY" data-decl-variant="DEFAULT"><table><tr><td><b>件型键</b></td><td>VIZ2-SANKEY#DEFAULT</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-SANKEY#DEFAULT</td></tr></table></div>
+      <div class="viz-decl" data-decl-viz="VIZ2-OBJ-DIST" data-decl-variant="D"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-DIST#D</td></tr><tr><td><b>选用变体型号</b></td><td>VIZ2-OBJ-DIST#D</td></tr></table></div>
+    </div></details>
+    <h4 class="domain">7.2 页面体验与异常保护规则</h4>
+    <h5>7.2.1 ① 交互逻辑与状态机</h5><table class="interaction-contract"><thead><tr><th>页面</th><th>触发元素</th><th>交互动作</th><th>系统响应</th><th>状态变化</th><th>异常反馈</th></tr></thead><tbody><tr><td>Page-01</td><td>KPI分段</td><td>点击</td><td>联动筛选</td><td>filter更新</td><td>0条展示空态</td></tr></tbody></table>
+    <h5>7.2.2 ② 数据口径与演示数据集</h5><p>跨页实体数值严格一致，总计等于各风险等级之和用于验收校验。</p>
+    <h5>7.2.3 ③ 组件、Token 与全局样式</h5><p>对齐 design-motion.md 规范，抽屉滑入 280ms、弹窗缩放淡入 220ms 过渡。</p>
+    <h5>7.2.4 ④ 固定文案与状态词表</h5><p>空态与降级文案统一固定并含明确操作引导说明文本。</p>
+    <h5>7.2.5 ⑤ 验收清单</h5><p>逐页验证筛选联动、KPI 切换与异常重试闭环完整有效。</p>
+    <h5>7.2.6 ⑥ 实现边界</h5><p>本期只读分析不直接修改底层防火墙策略配置清单。</p>`,
+        contractJson: JSON.stringify({ vizKeys: ['VIZ2-KPI-STRIP#E', 'VIZ2-SANKEY#DEFAULT', 'VIZ2-OBJ-DIST#D'] }),
+      });
+      const specFile = path.join(outDir, 'design-spec-rt26.html');
+      fs.writeFileSync(specFile, html, 'utf8');
+
+      const rViz = runCmd(`node tools/viz-audit.js "${specFile}"`);
+      const rV = runCmd(`node tools/visual-audit.js "${specFile}" --profile=wireframe --only=V-03,V-05,V-14,V-23,V-24`);
+      return rViz.ok && /PASS\|/.test(rViz.out)
+        && rV.ok && /VIZ2-KPI-STRIP 规范承载/.test(rV.out) && /V-03/.test(rV.out) && /V-05/.test(rV.out);
+    },
+  },
+  {
+    id: 'RT-27',
+    name: 'Batch F 假等高空心白卡 + 手改 SVG 横柱比例尺穿帮（842>800 且单调性倒挂）→ V-05 & SP-W-12 必双拦',
+    run() {
+      const vizRef = require('./viz-ref');
+      const catalog = vizRef.loadCatalog();
+      const embeds = vizRef.loadEmbeds();
+      const hbarCss = vizRef.formatEmbedSnippet(embeds, vizRef.resolveItem(catalog, 'VIZ2-CHART-BAR#HBAR').item, vizRef.resolveItem(catalog, 'VIZ2-CHART-BAR#HBAR').variant, 'css');
+      const fakeScaleSvg = `<svg viewBox="0 0 520 200" width="100%" height="200"><defs><linearGradient id="hb-fake" x1="1" y1="0" x2="0" y2="0"><stop offset="0%" stop-color="#458FFF"/><stop offset="100%" stop-color="#8FBFFF"/></linearGradient></defs><line x1="120" y1="10" x2="120" y2="170" stroke="#E1E5EB"/><text x="120" y="190" font-size="11" fill="#6F7785">0</text><text x="460" y="190" font-size="11" fill="#6F7785">800</text><g class="hb-row"><text x="110" y="40" font-size="11.5" fill="#454C59">受影响资产</text><rect x="120" y="30" width="280" height="10" rx="1.5" fill="url(#hb-fake)"/><text x="410" y="40" font-size="11.5" fill="#2F3540">842</text></g><g class="hb-row"><text x="110" y="80" font-size="11.5" fill="#454C59">泄露凭证</text><rect x="120" y="70" width="120" height="10" rx="1.5" fill="url(#hb-fake)"/><text x="250" y="80" font-size="11.5" fill="#2F3540">97</text></g><g class="hb-row"><text x="110" y="120" font-size="11.5" fill="#454C59">高危路径</text><rect x="120" y="110" width="60" height="10" rx="1.5" fill="url(#hb-fake)"/><text x="190" y="120" font-size="11.5" fill="#2F3540">214</text></g></svg>`;
+      const f = writeTmp('rt27-stretch-and-scale.html', `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#F7F9FC;font:12px/20px sans-serif}.doc{max-width:1360px;margin:0 auto;padding:24px;background:#FFFFFF}.wf-shell{background:#FFFFFF;border:1px solid #E1E5EB}.wf-body{padding:16px;background:#F7F9FC}.wf-row{display:flex;gap:12px;align-items:stretch}.wf-col{flex:1;min-width:0;display:flex;flex-direction:column}.wf-card{background:#FFFFFF;border:1px solid #E1E5EB;padding:16px}</style>${hbarCss}</head><body><div class="doc"><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container"><div class="wf-shell"><div class="wf-body"><div class="wf-row"><div class="wf-col"><div class="viz-embed" data-viz="VIZ2-CHART-BAR" data-viz-variant="HBAR" style="flex:1;display:flex"><div class="card" style="flex:1;height:460px;display:flex;flex-direction:column;justify-content:center"><div class="card-hd"><div class="card-title">业务影响构成</div></div><div class="state-normal"><div class="chart-box" style="height:200px">${fakeScaleSvg}</div></div></div></div></div><div class="wf-col"><div class="wf-card" style="height:460px">右侧双表长内容</div></div></div></div></div></div><h4>映射清单</h4><table><tr><td>VIZ2-CHART-BAR#HBAR</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-CHART-BAR" data-decl-variant="HBAR"><table><tr><td><b>件型键</b></td><td>VIZ2-CHART-BAR#HBAR</td></tr></table></div></div></body></html>`);
+      const rViz = runCmd(`node tools/viz-audit.js "${f}"`);
+      const rV05 = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-05`);
+      return !rViz.ok && /数图比例尺穿帮/.test(rViz.out) && /数图比例矛盾/.test(rViz.out)
+        && !rV05.ok && /疑似硬拉白壳充等高/.test(rV05.out);
+    },
+  },
 ];
 
 let passed = 0;
