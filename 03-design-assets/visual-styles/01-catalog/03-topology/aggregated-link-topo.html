@@ -97,6 +97,7 @@ body {
 }
 .topo-trans { transition: opacity var(--motion-dur-base) ease; }
 .topo-dim { opacity: 0.15 !important; }
+.topo-dim-soft { opacity: 0.42; }
 .topo-node { cursor: pointer; }
 .topo-link { cursor: pointer; }
 
@@ -336,8 +337,8 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
         {
           title: '访问目标应用（1 对多）', width: 196,
           nodes: [
-            { id: 'app_erp', label: '核心 ERP 系统', sub: 'erp.corp.internal', badge: '慢', status: 'err' },
-            { id: 'app_git', label: '研发代码仓库', sub: 'git.corp.internal', badge: '慢', status: 'err' },
+            { id: 'app_erp', label: '核心 ERP 系统', sub: 'erp.corp.internal', badge: '慢', badgeTone: 'err', status: 'err' },
+            { id: 'app_git', label: '研发代码仓库', sub: 'git.corp.internal', badge: '慢', badgeTone: 'err', status: 'err' },
             { id: 'app_oa',  label: 'OA 审批门户', sub: 'oa.corp.internal', status: 'ok' },
             { id: 'app_bi',  label: '经营分析 BI', sub: 'bi.corp.internal', status: 'ok' },
             { id: 'app_im',  label: '企业即时通讯', sub: 'im.corp.internal', status: 'ok' }
@@ -383,17 +384,23 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
         }
       ],
       links: [
-        { from: 'd_rd',  to: 'z_east',  status: 'ok',  users: '540终端', loss: '0.0%', ttfb: '16ms' },
-        { from: 'd_rd',  to: 'z_north', status: 'ok',  users: '280终端', loss: '0.0%', ttfb: '20ms' },
-        { from: 'd_fin', to: 'z_south', status: 'err', users: '190终端', loss: '4.2%', ttfb: '240ms' },
-        { from: 'd_ops', to: 'z_east',  status: 'ok',  users: '150终端', loss: '0.0%', ttfb: '15ms' },
+        { from: 'd_rd',  to: 'z_east',  status: 'ok',   users: '540终端', loss: '0.0%', ttfb: '16ms' },
+        { from: 'd_rd',  to: 'z_south', status: 'warn', users: '180终端', loss: '1.6%', ttfb: '96ms' },
+        { from: 'd_rd',  to: 'z_north', status: 'ok',   users: '280终端', loss: '0.0%', ttfb: '20ms' },
+        { from: 'd_fin', to: 'z_east',  status: 'ok',   users: '65终端',  loss: '0.0%', ttfb: '19ms' },
+        { from: 'd_fin', to: 'z_south', status: 'err',  users: '190终端', loss: '4.2%', ttfb: '240ms' },
+        { from: 'd_ops', to: 'z_east',  status: 'ok',   users: '150终端', loss: '0.0%', ttfb: '15ms' },
         { from: 'd_ops', to: 'z_south', status: 'warn', users: '110终端', loss: '1.3%', ttfb: '82ms' },
-        { from: 'z_east',  to: 's_ci',  status: 'ok',  users: '510终端', loss: '0.0%', ttfb: '19ms' },
-        { from: 'z_east',  to: 's_api', status: 'ok',  users: '340终端', loss: '0.0%', ttfb: '14ms' },
-        { from: 'z_south', to: 's_db',  status: 'err', users: '190终端', loss: '4.8%', ttfb: '268ms' },
-        { from: 'z_south', to: 's_log', status: 'ok',  users: '110终端', loss: '0.0%', ttfb: '24ms' },
-        { from: 'z_north', to: 's_api', status: 'ok',  users: '220终端', loss: '0.0%', ttfb: '18ms' },
-        { from: 'z_north', to: 's_log', status: 'ok',  users: '140终端', loss: '0.0%', ttfb: '21ms' }
+        { from: 'd_ops', to: 'z_north', status: 'ok',   users: '95终端',  loss: '0.0%', ttfb: '22ms' },
+        { from: 'z_east',  to: 's_db',  status: 'ok',   users: '120终端', loss: '0.0%', ttfb: '18ms' },
+        { from: 'z_east',  to: 's_ci',  status: 'ok',   users: '510终端', loss: '0.0%', ttfb: '19ms' },
+        { from: 'z_east',  to: 's_api', status: 'ok',   users: '340终端', loss: '0.0%', ttfb: '14ms' },
+        { from: 'z_south', to: 's_db',  status: 'err',  users: '190终端', loss: '4.8%', ttfb: '268ms' },
+        { from: 'z_south', to: 's_ci',  status: 'warn', users: '120终端', loss: '1.5%', ttfb: '92ms' },
+        { from: 'z_south', to: 's_log', status: 'ok',   users: '110终端', loss: '0.0%', ttfb: '24ms' },
+        { from: 'z_north', to: 's_ci',  status: 'err',  users: '160终端', loss: '3.1%', ttfb: '184ms' },
+        { from: 'z_north', to: 's_api', status: 'ok',   users: '220终端', loss: '0.0%', ttfb: '18ms' },
+        { from: 'z_north', to: 's_log', status: 'ok',   users: '140终端', loss: '0.0%', ttfb: '21ms' }
       ]
     }
   };
@@ -459,13 +466,67 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
       c.nodes.forEach(function (n) { nodeIds.add(n.id); nameMap[n.id] = n.label; });
     });
 
-    var links = preset.links.filter(function (l) {
-      if (!nodeIds.has(l.from) || !nodeIds.has(l.to)) return false;
-      if (onlyErr && l.status === 'ok') return false;
-      return true;
+    var allVisibleLinks = preset.links.filter(function (l) {
+      return nodeIds.has(l.from) && nodeIds.has(l.to);
     });
 
-    var W = 1040, rowGap = 64, cardH = 48, topPad = 42, bottomPad = 44, padX = 24;
+    /* 仅看异常链路时，完整保留异常段及其下游延续/上游来源链路，避免出现断链 */
+    var errRelatedNodes = null;
+    var links = allVisibleLinks;
+    if (onlyErr) {
+      var errLinks = allVisibleLinks.filter(function (l) { return l.status !== 'ok'; });
+      var keptKeys = new Set();
+      var downstreamNodes = new Set();
+      var upstreamNodes = new Set();
+      errRelatedNodes = new Set();
+      errLinks.forEach(function (l) {
+        keptKeys.add(l.from + '->' + l.to);
+        downstreamNodes.add(l.to);
+        upstreamNodes.add(l.from);
+        errRelatedNodes.add(l.from);
+        errRelatedNodes.add(l.to);
+      });
+      /* 沿异常节点向下游补全收口段（例如 总部01连接器 -> OA协同办公） */
+      var grew = true;
+      while (grew) {
+        grew = false;
+        allVisibleLinks.forEach(function (l) {
+          var k = l.from + '->' + l.to;
+          if (!keptKeys.has(k) && downstreamNodes.has(l.from)) {
+            /* 仅当该节点没有任何异常出边时补齐其正常延续出边，避免无关支路膨胀 */
+            var hasErrOut = errLinks.some(function (el) { return el.from === l.from; });
+            if (!hasErrOut) {
+              keptKeys.add(k);
+              downstreamNodes.add(l.to);
+              errRelatedNodes.add(l.from);
+              errRelatedNodes.add(l.to);
+              grew = true;
+            }
+          }
+        });
+      }
+      /* 沿异常节点向上游补全入口段（避免中段异常节点无入边悬空） */
+      grew = true;
+      while (grew) {
+        grew = false;
+        allVisibleLinks.forEach(function (l) {
+          var k = l.from + '->' + l.to;
+          if (!keptKeys.has(k) && upstreamNodes.has(l.to)) {
+            var hasErrIn = errLinks.some(function (el) { return el.to === l.to; });
+            if (!hasErrIn) {
+              keptKeys.add(k);
+              upstreamNodes.add(l.from);
+              errRelatedNodes.add(l.from);
+              errRelatedNodes.add(l.to);
+              grew = true;
+            }
+          }
+        });
+      }
+      links = allVisibleLinks.filter(function (l) { return keptKeys.has(l.from + '->' + l.to); });
+    }
+
+    var W = 1040, rowGap = 68, cardH = 50, topPad = 42, bottomPad = 44, padX = 24;
     var maxRows = Math.max.apply(null, cols.map(function (c) { return Math.max(1, c.nodes.length); }));
     var contentH = (maxRows - 1) * rowGap + cardH;
     var H = topPad + contentH + bottomPad;
@@ -504,10 +565,10 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
       var key = l.from + '->' + l.to;
       var isDim = focused && !focused.activeLinks.has(key);
       var isAct = focused && focused.activeLinks.has(key);
-      var stroke = l.status === 'err' ? '#D9363E' : (l.status === 'warn' ? '#FA721B' : '#94A0B2');
-      var baseW = l.weight ? Math.min(6, Math.max(1.5, Number(l.weight))) : (l.status === 'err' ? 3.2 : (l.status === 'warn' ? 2.2 : 1.5));
+      var stroke = l.status === 'err' ? '#D9363E' : (l.status === 'warn' ? '#FA721B' : '#94A3B8');
+      var baseW = l.weight ? Math.min(6, Math.max(1.5, Number(l.weight))) : (l.status === 'err' ? 3.2 : (l.status === 'warn' ? 2.2 : 1.6));
       var sw = isAct ? baseW + 1 : baseW;
-      var op = l.status === 'err' ? (isAct ? 0.82 : 0.48) : (l.status === 'warn' ? (isAct ? 0.78 : 0.42) : (isAct ? 0.65 : 0.24));
+      var op = l.status === 'err' ? (isAct ? 0.86 : 0.62) : (l.status === 'warn' ? (isAct ? 0.82 : 0.56) : (isAct ? 0.72 : 0.42));
       return '<g class="topo-link topo-trans' + (isDim ? ' topo-dim' : '') + '" data-link-idx="' + i + '">' +
         '<path d="' + d + '" fill="none" stroke="transparent" stroke-width="16"/>' +
         '<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-opacity="' + op + '"/>' +
@@ -517,19 +578,26 @@ body[data-demo-state="error"] .state-error { display: flex; align-items: center;
     var nodesSvg = Object.keys(pos).map(function (id) {
       var p = pos[id], n = p.node;
       var isDim = focused && !focused.activeNodes.has(id);
+      var isSoftDim = !focused && errRelatedNodes && !errRelatedNodes.has(id);
       var isSel = focused && focused.type === 'node' && focused.id === id;
       var fill = n.tone === 'blue' ? '#EEF4FF' : (n.tone === 'mint' ? '#ECF9F4' : (n.tone === 'peach' ? '#FFF4EE' : '#FFFFFF'));
       var stroke = isSel ? '#1C6EFF' : (n.tone === 'blue' ? '#BFDBFE' : (n.tone === 'mint' ? '#B7EB8F' : (n.tone === 'peach' ? '#FFE58F' : '#DCE3EE')));
       var sw = isSel ? 1.8 : 1;
       var subCol = n.status === 'err' ? '#D9363E' : (n.status === 'warn' ? '#FA721B' : '#6F7785');
-      var badge = n.badge
-        ? '<rect x="' + (p.w / 2 - 22) + '" y="-11" width="44" height="17" rx="4" fill="#0F2D52"/>' +
-          '<text x="' + (p.w / 2) + '" y="1" text-anchor="middle" font-size="9.5" font-weight="700" fill="#FFFFFF">' + n.badge + '</text>'
-        : '';
-      return '<g class="topo-node topo-trans' + (isDim ? ' topo-dim' : '') + '" data-node-id="' + id + '" transform="translate(' + p.x + ',' + p.y + ')">' +
+      var badge = '';
+      if (n.badge) {
+        var bw = Math.max(34, String(n.badge).length * 5.6 + 12);
+        var bIsErr = n.badgeTone === 'err';
+        var bFill = bIsErr ? '#FFF1F0' : '#E8F4FF';
+        var bStroke = bIsErr ? '#FFA39E' : '#BFDBFE';
+        var bText = bIsErr ? '#D9363E' : '#1C6EFF';
+        badge = '<rect x="' + (p.w / 2 - bw / 2).toFixed(1) + '" y="-8" width="' + bw.toFixed(1) + '" height="15" rx="7.5" fill="' + bFill + '" stroke="' + bStroke + '" stroke-width="0.9"/>' +
+          '<text x="' + (p.w / 2).toFixed(1) + '" y="2.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="' + bText + '">' + n.badge + '</text>';
+      }
+      return '<g class="topo-node topo-trans' + (isDim ? ' topo-dim' : (isSoftDim ? ' topo-dim-soft' : '')) + '" data-node-id="' + id + '" transform="translate(' + p.x + ',' + p.y + ')">' +
         '<rect x="0" y="0" width="' + p.w + '" height="' + p.h + '" rx="7" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"/>' +
-        '<text x="' + (p.w / 2) + '" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="#1E232B">' + n.label + '</text>' +
-        '<text x="' + (p.w / 2) + '" y="37" text-anchor="middle" font-size="10.5" fill="' + subCol + '">' + n.sub + '</text>' +
+        '<text x="' + (p.w / 2) + '" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="#1E232B">' + n.label + '</text>' +
+        '<text x="' + (p.w / 2) + '" y="39" text-anchor="middle" font-size="10.5" fill="' + subCol + '">' + n.sub + '</text>' +
         badge + '</g>';
     }).join('');
 

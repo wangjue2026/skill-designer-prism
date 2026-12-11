@@ -310,7 +310,7 @@ const VALID_BLOCK_CARRIERS = new Set([
   'filter-toolbar', 'table', 'form', 'custom-viz',
 ]);
 
-const VALID_SHAPE_RE = /\b(kpi-flat|kpi-composite|kpi-triage|kpi-queue|kpi-spark|single-entity-header|entity-header-metrics|entity-header-score|entity-header-compact|linear-chain|link-segments-detail|link-segments|dag-causal|agg-n21|agg-12n|layered-m2n|sankey-flow|tri-seg-dist|feature-cluster|bar-rank-list|single-rank-list|grid-dist-top10|compact-micro-cards|hetero-seg-grid|hetero-seg-stack|bar-v|bar-h|bar-grouped|bar-stacked|bar-markline|line-area|line-multi|line-dual|pie-donut|pie-ring|pie-rose|matrix-heatmap|matrix-sparkline|time-slice|status-band-healthy|status-band|ai-detail|ai-banner|ai-summary|custom-shape)\b/i;
+const VALID_SHAPE_RE = /\b(kpi-flat|kpi-composite|kpi-triage|kpi-queue|kpi-spark|single-entity-header|entity-header-metrics|entity-header-score|entity-header-compact|linear-chain|link-segments|vpn-tunnel-direct|vpn-tunnel-accel|vpn-tunnel-ga|vpn-tunnel|dual-layer-link|ga-tunnel-link|dag-causal|agg-n21|agg-12n|layered-m2n|sankey-flow|tri-seg-dist|feature-cluster|bar-rank-list|single-rank-list|grid-dist|top10-rank|compact-micro-cards|hetero-seg-grid|hetero-seg-stack|bar-v|bar-h|bar-grouped|bar-stacked|bar-markline|line-area|line-multi|line-dual|pie-donut|pie-ring|pie-rose|matrix-heatmap|matrix-sparkline|time-slice|status-band-healthy|status-band|ai-detail|ai-banner|ai-summary|custom-shape)\b/i;
 
 const VALID_SLOT_RE = /\b(left-2fr|right-1fr|left-1fr|aux-band-3col|aux-band|page-header-full|top-full|main-full|half|side|full|table-cell)\b/i;
 

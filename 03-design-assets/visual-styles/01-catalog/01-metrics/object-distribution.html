@@ -805,11 +805,40 @@ body {
 .obj-stat-chip.active { background: var(--color-blue-l50); color: var(--color-blue); }
 .obj-stat-chip.active .chip-lbl, .obj-stat-chip.active .chip-val { color: var(--color-blue); }
 
-/* 变体 C：紧凑多类微卡分布（有限空间无描边去重版） */
+/* 变体 C：紧凑多类微卡分布（有限空间无描边去重版 · 含总数锚点） */
 .compact-dist-demo-grid {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
   gap: 16px;
+}
+.compact-dist-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+.compact-dist-total-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.compact-dist-total-val {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.1;
+  letter-spacing: -0.3px;
+}
+.compact-dist-total-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.compact-dist-total-hint {
+  font-size: 11px;
+  color: var(--text-weak);
 }
 .compact-dist-4 {
   display: grid;
@@ -1112,11 +1141,14 @@ body {
   cursor: pointer;
 }
 
-/* 2x3 共性特征聚类卡 */
+/* 轻量中性 TOP 统计排行卡（支持网格或单列） */
 .cluster-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+}
+.cluster-grid.is-single {
+  grid-template-columns: 1fr;
 }
 .cluster-item {
   background: var(--bg-sub);
@@ -1383,12 +1415,13 @@ body { padding: 20px 24px 48px; }
       </div>
       <div class="seg-tabs" data-tab-group="dist" style="flex-wrap:wrap;">
         <button class="seg-tab active" data-tab="dist">变体 DIST · 三色分段分布</button>
-        <button class="seg-tab" data-tab="cluster">变体 CLUSTER · 共性特征聚类</button>
-        <button class="seg-tab" data-tab="barrank">变体 BAR-RANK · 2px 细竖条榜</button>
-        <button class="seg-tab" data-tab="rank">变体 RANK · 富摘要条目榜</button>
-        <button class="seg-tab" data-tab="gridrank">变体 B · 网格分布 + Top10</button>
+        <button class="seg-tab" data-tab="cluster">变体 CLUSTER · 轻量 TOP 排行</button>
+        <button class="seg-tab" data-tab="barrank">变体 BAR-RANK · 风险细竖条榜</button>
+        <button class="seg-tab" data-tab="rank">变体 RANK · 高危清单列表</button>
+        <button class="seg-tab" data-tab="griddist">变体 GRID-DIST · 多格占比统计</button>
+        <button class="seg-tab" data-tab="top10rank">变体 TOP10-RANK · 双列 Top10 排行</button>
         <button class="seg-tab" data-tab="compact">变体 C · 紧凑多类微卡</button>
-        <button class="seg-tab" data-tab="segbars">变体 D · 多维异构构成条</button>
+        <button class="seg-tab" data-tab="segbars">变体 D · 分段构成条</button>
       </div>
     </div>
 
@@ -1540,12 +1573,11 @@ body { padding: 20px 24px 48px; }
       </div>
     </div>
 
-    <!-- 变体 B：多列网格固定 N（VIZ-09-B）+ 名次色阶排行卡（VIZ-09-C）同行并排 -->
-    <div data-pane-group="dist" data-pane="gridrank" data-viz-variant="B" style="display:none;">
-      <div class="gridrank-row">
+    <!-- 独立变体 GRID-DIST：纯多格占比分布统计（原 VIZ-09-B） -->
+    <div data-pane-group="dist" data-pane="griddist" data-viz-variant="GRID-DIST" style="display:none;">
       <div class="card">
         <div class="card-hd">
-          <div class="card-title">终端操作系统分布 <span class="card-sub">VIZ-09-B</span></div>
+          <div class="card-title">终端操作系统分布 <span class="card-sub">多格占比纯统计（VIZ-09-B）</span></div>
           <span class="pill pill-mute">按版本</span>
         </div>
         <div class="state-normal">
@@ -1580,7 +1612,10 @@ body { padding: 20px 24px 48px; }
         <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">暂无终端操作系统分布数据</div></div>
         <div class="state-overlay state-error"><span class="pill pill-warn">分布统计加载失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
       </div>
+    </div>
 
+    <!-- 独立变体 TOP10-RANK：双列紧凑 Top10 统计排行（原 VIZ-09-C） -->
+    <div data-pane-group="dist" data-pane="top10rank" data-viz-variant="TOP10-RANK" style="display:none;">
       <div class="card">
         <div class="card-hd">
           <div class="card-title">访问量 Top 10 应用 <span class="card-sub">左列 1–5 · 右列 6–10（VIZ-09-C）</span></div>
@@ -1604,18 +1639,24 @@ body { padding: 20px 24px 48px; }
         <div class="state-overlay state-empty"><div style="font-size:12px;color:var(--text-muted);">近 7 天暂无应用访问排行记录</div></div>
         <div class="state-overlay state-error"><span class="pill pill-warn">排行数据加载失败</span><button class="btn-ghost" onclick="setGlobalState('normal')">重试</button></div>
       </div>
-      </div>
     </div>
 
-    <!-- 变体 C：有限空间多类型紧凑微卡分布（无硬描边，微底色区分） -->
+    <!-- 变体 C：有限空间多类型紧凑微卡分布（含总数展示 · 无硬描边微底色） -->
     <div data-pane-group="dist" data-pane="compact" data-viz-variant="C" style="display:none;">
       <div class="compact-dist-demo-grid">
         <div class="card">
           <div class="card-hd">
             <div class="card-title">问题定位情况概览 <span class="card-sub">无描边 · 微底色 · 3px 占比轨</span></div>
-            <span style="font-size:11px;color:var(--text-weak);">点击微卡联动筛选</span>
+            <span class="pill pill-blue num">共 11 起</span>
           </div>
           <div class="state-normal">
+            <div class="compact-dist-total">
+              <div class="compact-dist-total-main">
+                <b class="compact-dist-total-val num">11</b>
+                <span class="compact-dist-total-label">起已定位异常总计</span>
+              </div>
+              <span class="compact-dist-total-hint">点击微卡联动筛选</span>
+            </div>
             <div class="compact-dist-4" id="compact-dist-mount"></div>
           </div>
           <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:96px;"></div></div>
@@ -1626,9 +1667,16 @@ body { padding: 20px 24px 48px; }
         <div class="card">
           <div class="card-hd">
             <div class="card-title">告警处置去向占比 <span class="card-sub">同构复用 · 4 类互斥</span></div>
-            <span style="font-size:11px;color:var(--text-weak);">共 120 条</span>
+            <span class="pill pill-blue num">共 120 条</span>
           </div>
           <div class="state-normal">
+            <div class="compact-dist-total">
+              <div class="compact-dist-total-main">
+                <b class="compact-dist-total-val num">120</b>
+                <span class="compact-dist-total-label">条告警处置总计</span>
+              </div>
+              <span class="compact-dist-total-hint">4 类互斥占比</span>
+            </div>
             <div class="compact-dist-4" id="compact-dist-mount-2"></div>
           </div>
           <div class="state-overlay state-loading"><div class="skel" style="width:100%;height:96px;"></div></div>

@@ -563,6 +563,7 @@ function renderTriDistHTML(spec) {
  * 异常共性特征聚类卡 HTML 渲染器（对齐 VIZ2-OBJ-DIST#CLUSTER 独立件）
  */
 function renderClusterHTML(spec) {
+  const isSingle = spec.layout === 'list' || spec.layout === 'single' || Number(spec.columns) === 1;
   const items = (spec.items || []).map((it) => {
     const col = it.tone === 'err' ? 'var(--sem-err-text)' : (it.tone === 'warn' ? 'var(--sem-warn-text)' : 'var(--color-blue)');
     return `<div class="cluster-item">
@@ -570,7 +571,7 @@ function renderClusterHTML(spec) {
   <span style="font-size:11px;color:var(--text-muted);">${esc(it.metricLabel || '')} <b class="num" style="color:${col};">${esc(it.metricValue || '')}</b>${it.sub ? ` / ${esc(it.sub)}` : ''}</span>
 </div>`;
   }).join('\n');
-  return `<div class="cluster-grid" data-viz-generated="engine">\n${items}\n</div>`;
+  return `<div class="cluster-grid${isSingle ? ' is-single' : ''}" data-viz-generated="engine">\n${items}\n</div>`;
 }
 
 /**
@@ -698,9 +699,9 @@ function renderLinearPathSVG(spec) {
     const sw = (role === 'kp' || n.highlight) ? 1.5 : 1;
     const subCol = n.status === 'err' || role === 'target' ? '#D9363E' : (role === 'entry' ? '#1C6EFF' : '#6F7785');
     const badgeTop = n.badgeTop || n.badge || '';
-    const bw = Math.max(44, String(badgeTop).length * 7.5 + 14);
+    const bw = Math.max(36, String(badgeTop).length * 5.8 + 12);
     const badgeSvg = badgeTop
-      ? `<rect x="${(nodeW - bw - 6).toFixed(1)}" y="-11" width="${bw}" height="18" rx="4" fill="#0F2D52"/><text x="${(nodeW - bw / 2 - 6).toFixed(1)}" y="1.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" class="mono">${esc(badgeTop)}</text>`
+      ? `<rect x="${(nodeW - bw - 6).toFixed(1)}" y="-8" width="${bw.toFixed(1)}" height="15" rx="3.5" fill="#E8F4FF" stroke="#93C5FD" stroke-width="0.9"/><text x="${(nodeW - bw / 2 - 6).toFixed(1)}" y="2.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1C6EFF" class="mono">${esc(badgeTop)}</text>`
       : '';
     const tip = `${n.label || ''}${badgeTop ? ' [' + badgeTop + ']' : ''}${n.sub ? ' · ' + n.sub : ''}${n.foot ? ' · ' + n.foot : ''}`;
     parts.push(`<g class="lp-node" data-node="${esc(n.id || ('hop-' + (idx + 1)))}" data-idx="${idx}" data-label="${esc(n.label || '')}" data-sub="${esc(n.sub || '')}" data-foot="${esc(n.foot || '')}" transform="translate(${x},${startY})">
@@ -912,11 +913,11 @@ function renderAggTopoSVG(spec) {
     const mx = (x1 + x2) / 2;
     const d = Math.abs(y1 - y2) < 1 ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}` : `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
     const st = l.status || 'ok';
-    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#94A0B2');
+    const stroke = st === 'err' ? '#D9363E' : (st === 'warn' ? '#FA721B' : '#94A3B8');
     const sw = l.weight
       ? (1.6 + (Math.max(0, Number(l.weight)) / maxW) * 4.4).toFixed(1)
-      : (st === 'err' ? '3.4' : (st === 'warn' ? '2.2' : '1.5'));
-    const op = st === 'err' ? '0.46' : (st === 'warn' ? '0.42' : '0.26');
+      : (st === 'err' ? '3.4' : (st === 'warn' ? '2.2' : '1.6'));
+    const op = st === 'err' ? '0.58' : (st === 'warn' ? '0.52' : '0.42');
     return `<g data-link-from="${esc(l.from)}" data-link-to="${esc(l.to)}" data-link-status="${st}">
       <path d="${d}" fill="none" stroke="transparent" stroke-width="14"/>
       <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-opacity="${op}"/>
@@ -933,9 +934,9 @@ function renderAggTopoSVG(spec) {
     const stroke = tone === 'blue' ? '#BFDBFE' : (tone === 'mint' ? '#B7EB8F' : (tone === 'peach' ? '#FFE58F' : (tone === 'target' ? '#D6E4FF' : '#E1E5EB')));
     const subCol = (isLastCol && st === 'err') ? '#D9363E' : (tone === 'blue' ? '#1C6EFF' : (tone === 'mint' ? '#12A679' : (tone === 'peach' ? '#FA721B' : '#6F7785')));
     const badgeTop = n.badgeTop || n.badge || '';
-    const bw = Math.max(44, String(badgeTop).length * 7.5 + 14);
+    const bw = Math.max(36, String(badgeTop).length * 5.8 + 12);
     const badge = badgeTop
-      ? `<rect x="${(p.w / 2 - bw / 2).toFixed(1)}" y="-11" width="${bw}" height="18" rx="4" fill="#0F2D52"/><text x="${(p.w / 2).toFixed(1)}" y="1.5" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF" class="mono">${esc(badgeTop)}</text>`
+      ? `<rect x="${(p.w / 2 - bw / 2).toFixed(1)}" y="-8" width="${bw.toFixed(1)}" height="15" rx="7.5" fill="#E8F4FF" stroke="#BFDBFE" stroke-width="0.9"/><text x="${(p.w / 2).toFixed(1)}" y="2.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1C6EFF" class="mono">${esc(badgeTop)}</text>`
       : '';
     const ring = n.highlightRing
       ? `<circle cx="${(p.w / 2).toFixed(1)}" cy="${(p.h / 2).toFixed(1)}" r="${Math.min(p.w, p.h) * 0.56}" fill="none" stroke="#1C6EFF" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.72"/>`

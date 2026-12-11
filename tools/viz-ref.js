@@ -30,12 +30,13 @@ const ALIAS_VARIANT_MAP = {
   'VIZ-01-B2': { key: 'VIZ2-KPI-STRIP', variant: 'D' },
   'VIZ-11-A': { key: 'VIZ2-AI-INSIGHT', variant: 'C' },
   'VIZ-09-A': { key: 'VIZ2-OBJ-DIST', variant: 'DIST' },
-  'VIZ-09-B': { key: 'VIZ2-OBJ-DIST', variant: 'B' },
-  'VIZ-09-C': { key: 'VIZ2-OBJ-DIST', variant: 'B' },
+  'VIZ-09-B': { key: 'VIZ2-OBJ-DIST', variant: 'GRID-DIST' },
+  'VIZ-09-C': { key: 'VIZ2-OBJ-DIST', variant: 'TOP10-RANK' },
   'VIZ-10-A': { key: 'VIZ2-OBJ-DIST', variant: 'BAR-RANK' },
   'VIZ-10-B': { key: 'VIZ2-OBJ-DIST', variant: 'C' },
   'VIZ-02': { key: 'VIZ2-OBJ-HEADER', variant: 'A' },
   'VIZ-08-C': { key: 'VIZ2-LINK-SEGMENTS', variant: 'A' },
+  'VIZ2-VPN-TUNNEL': { key: 'VIZ2-LINK-SEGMENTS', variant: 'TUNNEL-DIRECT' },
   'CHART-柱状图·基础-竖向': { key: 'VIZ2-CHARTS-CORE', variant: 'BAR' },
   'CHART-折线图·面积': { key: 'VIZ2-CHARTS-CORE', variant: 'AREA' },
   'CHART-饼图·环形带总数': { key: 'VIZ2-CHARTS-CORE', variant: 'DONUT' },
@@ -90,8 +91,11 @@ function resolveItem(catalog, rawQuery, explicitVariant) {
 
   const variants = hit.variants || [];
   let targetVarId = mappedVariant || hit.defaultVariant || (variants[0] && variants[0].id) || 'DEFAULT';
-  // 向后兼容历史 VIZ2-OBJ-HEADER#DEFAULT → #A
+  // 向后兼容历史 VIZ2-OBJ-HEADER#DEFAULT → #A、VIZ2-OBJ-DIST#B → #GRID-DIST、VIZ2-VPN-TUNNEL#DIRECT|ACCEL → VIZ2-LINK-SEGMENTS#TUNNEL-DIRECT|TUNNEL-ACCEL
   if (hit.key === 'VIZ2-OBJ-HEADER' && targetVarId.toUpperCase() === 'DEFAULT') targetVarId = 'A';
+  if (hit.key === 'VIZ2-OBJ-DIST' && targetVarId.toUpperCase() === 'B') targetVarId = 'GRID-DIST';
+  if (hit.key === 'VIZ2-LINK-SEGMENTS' && targetVarId.toUpperCase() === 'DIRECT') targetVarId = 'TUNNEL-DIRECT';
+  if (hit.key === 'VIZ2-LINK-SEGMENTS' && targetVarId.toUpperCase() === 'ACCEL') targetVarId = 'TUNNEL-ACCEL';
   const variant = variants.find((v) => v.id.toUpperCase() === targetVarId.toUpperCase());
   if (!variant) {
     return {
@@ -280,9 +284,10 @@ async function buildEmbeds() {
             if (clone.style && clone.style.display === 'none') clone.style.removeProperty('display');
             if (clone.getAttribute('style') === '') clone.removeAttribute('style');
             // 移除非当前变体子面板、演示态切换条与隐藏异常遮罩层
-            clone.querySelectorAll('.state-overlay, #topo-mode-tabs, #mode-tabs, #link-variant-tabs').forEach((n) => n.remove());
+            clone.querySelectorAll('.state-overlay, #topo-mode-tabs, #mode-tabs, #link-variant-tabs, .vpn-scenario-tabs').forEach((n) => n.remove());
             clone.querySelectorAll('[data-variant-pane]').forEach((n) => {
-              if (n.getAttribute('data-variant-pane') !== (${JSON.stringify(v.id === 'A' ? 'linear' : v.id === 'B' ? 'capsule' : '')})) {
+              const targetPane = ${JSON.stringify(v.id === 'A' ? 'linear' : v.id === 'TUNNEL-DIRECT' ? 'tunnel-direct' : v.id === 'TUNNEL-ACCEL' ? 'tunnel-accel' : '')};
+              if (targetPane && n.getAttribute('data-variant-pane') !== targetPane) {
                 if (${JSON.stringify(item.key === 'VIZ2-LINK-SEGMENTS')}) n.remove();
               } else {
                 n.style.removeProperty('display');

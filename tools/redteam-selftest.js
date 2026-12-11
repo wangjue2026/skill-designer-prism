@@ -555,15 +555,15 @@ const cases = [
   },
   {
     id: 'RT-28',
-    name: 'Batch G1 复合资产倒灌拦截：Part1 标 single-rank-list(right-1fr) 却硬套双栏复合件 OBJ-DIST#B → SP-W-12 必拦并指向 #RANK',
+    name: 'Batch G1 跨几何资产错配拦截：Part1 标 single-rank-list(right-1fr) 却硬套纯分布统计 OBJ-DIST#GRID-DIST → SP-W-12 必拦并指向 #RANK',
     run() {
       const vizRef = require('./viz-ref');
       const vizAudit = require('./viz-audit');
       const catalog = vizRef.loadCatalog();
       const embeds = vizRef.loadEmbeds();
-      const rB = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#B');
+      const rB = vizRef.resolveItem(catalog, 'VIZ2-OBJ-DIST#GRID-DIST');
       const sketch = `<details class="handoff"><table class="block-ledger"><tr><td>P1</td><td>高优攻击路径清单</td><td>dist-rank</td><td>single-rank-list</td><td>right-1fr</td><td>side · 仅右栏 5 条高优路径</td></tr></table></details>`;
-      const spec = `<!doctype html><html><head>${vizRef.formatEmbedSnippet(embeds, rB.item, rB.variant, 'css')}</head><body><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container">${vizRef.formatEmbedSnippet(embeds, rB.item, rB.variant, 'html')}</div><h4>映射清单</h4><table><tr><td>VIZ2-OBJ-DIST#B</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-OBJ-DIST" data-decl-variant="B"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-DIST#B</td></tr></table></div></body></html>`;
+      const spec = `<!doctype html><html><head>${vizRef.formatEmbedSnippet(embeds, rB.item, rB.variant, 'css')}</head><body><h5 id="page-01">Page-01 攻击全景</h5><div class="wf-container">${vizRef.formatEmbedSnippet(embeds, rB.item, rB.variant, 'html')}</div><h4>映射清单</h4><table><tr><td>VIZ2-OBJ-DIST#GRID-DIST</td></tr></table><div class="viz-decl" data-decl-viz="VIZ2-OBJ-DIST" data-decl-variant="GRID-DIST"><table><tr><td><b>件型键</b></td><td>VIZ2-OBJ-DIST#GRID-DIST</td></tr></table></div></body></html>`;
       const res = vizAudit.audit(spec, { sketchHtml: sketch });
       const joined = res.errors.join('；');
       return res.errors.length > 0 && /几何\/变体错配/.test(joined) && /VIZ2-OBJ-DIST#RANK/.test(joined);

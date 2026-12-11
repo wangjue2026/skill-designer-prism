@@ -3,15 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>VIZ2-LINK-SEGMENTS · 端到端链路分段态拓扑</title>
+<title>VIZ2-LINK-SEGMENTS · 端到端访问链路分段态拓扑（含隧道双链路）</title>
 <style>
 :root {
   --color-blue-l50: #E8F4FF;
   --color-blue: #1C6EFF;
-  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;    --sem-ok-bd: #B7EB8F;
-  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;  --sem-warn-bd: #FFE58F;
+  --color-cyan: #0BA7B5;
+  --sem-ok-text: #12A679;    --sem-ok-bg: #ECF9F4;    --sem-ok-bd: #87E0BE;
+  --sem-warn-text: #FA721B;  --sem-warn-bg: #FFF7E6;  --sem-warn-bd: #FFC985;
   --sem-err-text: #D9363E;   --sem-err-bg: #FFF1F0;   --sem-err-bd: #FFA39E;
-  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;
+  --sem-mute-text: #64748B;  --sem-mute-bg: #F1F5F9;  --sem-mute-bd: #CBD5E1;
 
   --bg-canvas: #F2F5F9;
   --bg-surface: #FFFFFF;
@@ -33,7 +34,7 @@
   --motion-ease-std: cubic-bezier(0.4, 0, 0.2, 1);
 
   --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.035), 0 1px 2px rgba(15, 23, 42, 0.02);
-  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.16);
+  --shadow-tooltip: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
@@ -62,7 +63,7 @@ body {
 .state-btn.active { background: #fff; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
 .section { display: flex; flex-direction: column; gap: 12px; }
 .sec-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-.sec-title-group { display: flex; align-items: center; gap: 10px; }
+.sec-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sec-num {
   font-family: var(--font-num); font-size: 11px; font-weight: 700;
   color: var(--color-blue); background: var(--color-blue-l50); padding: 2px 7px; border-radius: 4px;
@@ -71,7 +72,7 @@ body {
 .sec-tag { font-size: 11px; color: var(--text-muted); background: #fff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
 .card { background: var(--bg-surface); border-radius: 6px; box-shadow: var(--shadow-card); padding: 18px 20px; }
 .card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
-.card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btn-ghost {
   border: 1px solid var(--border-hairline); background: #fff; color: var(--text-secondary);
   font-size: 12px; height: 28px; padding: 0 10px; border-radius: 4px; cursor: pointer;
@@ -83,123 +84,7 @@ body {
 .pill-warn { background: var(--sem-warn-bg); color: var(--sem-warn-text); }
 .pill-err { background: var(--sem-err-bg); color: var(--sem-err-text); }
 
-/* 链路分段态画布（VIZ-08-C 新审美重绘） */
-.link-stage {
-  background: var(--bg-sub);
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 28px 28px 24px;
-  overflow-x: auto;
-}
-.link-track {
-  min-width: 720px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.link-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  cursor: pointer;
-  user-select: none;
-}
-.link-node-circle {
-  width: 46px; height: 46px; border-radius: 50%;
-  background: #FFFFFF; border: 2px solid #CBD5E1; color: var(--text-secondary);
-  display: flex; align-items: center; justify-content: center;
-  transition: transform var(--motion-dur-fast) var(--motion-ease-out), box-shadow var(--motion-dur-fast);
-}
-.link-node.is-ok .link-node-circle {
-  border-color: var(--sem-ok-text); color: var(--text-secondary);
-  box-shadow: 0 0 0 4px rgba(18, 166, 121, 0.08);
-}
-.link-node.is-err .link-node-circle {
-  border-color: var(--sem-err-text); color: var(--sem-err-text);
-  box-shadow: 0 0 0 4px rgba(217, 54, 62, 0.1);
-}
-.link-node:hover .link-node-circle { transform: translateY(-2px); }
-.link-node.active .link-node-circle { box-shadow: 0 0 0 4px rgba(28, 110, 255, 0.18); }
-.link-node-name { font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
-.link-node-sub { font-size: 11px; color: var(--text-weak); margin-top: -5px; }
-
-.link-seg {
-  flex: 1;
-  min-width: 120px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
-  margin-top: -22px;
-  cursor: pointer;
-}
-.seg-badge {
-  font-size: 11px; font-weight: 500; padding: 2px 10px; border-radius: 999px;
-  border: 1px solid transparent; line-height: 16px;
-}
-.link-seg.is-ok .seg-badge { background: var(--sem-ok-bg); color: var(--sem-ok-text); border-color: #B7EB8F; }
-.link-seg.is-err .seg-badge { background: var(--sem-err-bg); color: var(--sem-err-text); border-color: #FFA39E; }
-
-.seg-line-wrap {
-  width: 100%; display: flex; align-items: center; height: 10px; position: relative;
-}
-.seg-line { flex: 1; height: 2px; border-radius: 2px; transition: height var(--motion-dur-fast); }
-.link-seg.is-ok .seg-line { background: var(--sem-ok-text); }
-.link-seg.is-err .seg-line { background: var(--sem-err-text); }
-.link-seg:hover .seg-line { height: 3px; }
-.seg-arrow { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-.link-seg.is-ok .seg-arrow { border-left: 8px solid var(--sem-ok-text); }
-.link-seg.is-err .seg-arrow { border-left: 8px solid var(--sem-err-text); }
-
-.seg-val {
-  font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 4px;
-  background: #FFFFFF; border: 1px solid var(--border-hairline); color: var(--text-secondary);
-}
-.link-seg.is-err .seg-val {
-  background: #FFF6F6; border-color: #FFA39E; color: var(--sem-err-text);
-}
-.link-seg.active .seg-val { border-color: var(--color-blue); color: var(--color-blue); }
-
-.seg-detail-bar {
-  margin-top: 12px; background: var(--bg-sub); border-radius: 6px;
-  padding: 11px 16px; border-left: 3px solid var(--sem-err-text);
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-}
-.seg-detail-bar.is-ok { border-left-color: var(--sem-ok-text); }
-
-/* 四态 */
-@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
-.skel {
-  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
-  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px;
-}
-.state-overlay {
-  display: none; min-height: 140px; align-items: center; justify-content: center;
-  flex-direction: column; gap: 8px; text-align: center; padding: 24px;
-}
-body[data-demo-state="loading"] .state-normal,
-body[data-demo-state="empty"] .state-normal,
-body[data-demo-state="error"] .state-normal { display: none !important; }
-body[data-demo-state="loading"] .state-loading { display: flex !important; }
-body[data-demo-state="empty"] .state-empty { display: flex !important; }
-body[data-demo-state="error"] .state-error { display: flex !important; }
-
-#viz-tooltip {
-  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
-  background: #FFFFFF; color: #1E232B; border: 1px solid #E2E8F0; font-size: 12px; padding: 8px 12px;
-  border-radius: 5px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.10), 0 1px 3px rgba(15, 23, 42, 0.05); min-width: 152px;
-  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
-}
-#viz-tooltip.show { opacity: 1; transform: translateY(0); }
-.tt-title { font-weight: 600; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid #EEF1F6; color: #1E232B; }
-.tt-row { display: flex; justify-content: space-between; gap: 14px; color: #6F7785; margin-top: 2px; }
-.tt-val { color: #1E232B; font-family: var(--font-num); font-weight: 600; }
-
-/* 变体切换 Tab 与 变体 B（极简线性单链路） */
-.seg-tabs { display: inline-flex; background: var(--bg-sub); padding: 3px; border-radius: 6px; gap: 2px; }
+.seg-tabs { display: inline-flex; background: var(--bg-sub); padding: 3px; border-radius: 6px; gap: 2px; flex-wrap: wrap; }
 .seg-tab {
   border: none; background: transparent; color: var(--text-muted); font-size: 12px;
   padding: 4px 11px; border-radius: 4px; cursor: pointer; font-family: inherit;
@@ -208,6 +93,14 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 .seg-tab:hover { color: var(--text-primary); }
 .seg-tab.active { background: #FFFFFF; color: var(--color-blue); font-weight: 600; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
 
+/* 变体 A：端到端单层访问链路（突出网络质量） */
+.link-stage {
+  background: var(--bg-sub);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  padding: 28px 28px 24px;
+  overflow-x: auto;
+}
 .linear-track {
   min-width: 720px;
   display: flex;
@@ -261,13 +154,95 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
 .lin-arrow { width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
 .lin-seg.is-ok .lin-arrow { border-left: 8px solid #12A679; }
 .lin-seg.is-err .lin-arrow { border-left: 8px solid #D9363E; }
+
+.seg-detail-bar {
+  margin-top: 12px; background: var(--bg-sub); border-radius: 6px;
+  padding: 11px 16px; border-left: 3px solid var(--sem-err-text);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.seg-detail-bar.is-ok { border-left-color: var(--sem-ok-text); }
+
+/* 变体 TUNNEL-DIRECT / TUNNEL-ACCEL：带 VPN 隧道双层对照访问链路 */
+.vpn-stage {
+  background: var(--bg-sub);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  padding: 12px 14px 10px;
+}
+.vpn-stage-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-bottom: 6px;
+}
+.vpn-legend {
+  display: flex; align-items: center; gap: 14px; font-size: 11.5px; color: var(--text-muted); flex-wrap: wrap;
+}
+.vpn-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.vpn-lg-pipe {
+  display: inline-block; width: 16px; height: 9px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(28,110,255,0.28) 0%, rgba(255,255,255,0.9) 25%, rgba(11,167,181,0.22) 100%);
+  border: 1px solid rgba(28,110,255,0.75);
+}
+.vpn-lg-ok { display: inline-block; width: 16px; height: 2px; background: var(--sem-ok-text); }
+.vpn-lg-err { display: inline-block; width: 16px; height: 2px; background: var(--sem-err-text); }
+
+.vpn-svg-wrap { width: 100%; overflow-x: auto; }
+.vpn-topo-svg { width: 100%; min-width: 780px; height: auto; display: block; user-select: none; }
+
+@keyframes vpnFlowDash {
+  from { stroke-dashoffset: 32; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes vpnFlowSlow {
+  from { stroke-dashoffset: 24; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes vpnChevPulse {
+  0%, 100% { opacity: 0.2; }
+  50%      { opacity: 0.85; }
+}
+.vpn-anim-flow { animation: vpnFlowDash 1.15s linear infinite; }
+.vpn-anim-slow { animation: vpnFlowSlow 2.1s linear infinite; }
+.vpn-chev-1 { animation: vpnChevPulse 1.6s ease-in-out infinite 0s; }
+.vpn-chev-2 { animation: vpnChevPulse 1.6s ease-in-out infinite 0.3s; }
+.vpn-chev-3 { animation: vpnChevPulse 1.6s ease-in-out infinite 0.6s; }
+.vpn-chev-4 { animation: vpnChevPulse 1.6s ease-in-out infinite 0.9s; }
+.vpn-hit { cursor: pointer; transition: filter 150ms ease; }
+.vpn-hit:hover { filter: drop-shadow(0 2px 6px rgba(28, 110, 255, 0.16)); }
+
+/* 四态 */
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel {
+  background: linear-gradient(90deg, #EDF1F7 25%, #F7F9FC 50%, #EDF1F7 75%);
+  background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 4px;
+}
+.state-overlay {
+  display: none; min-height: 150px; align-items: center; justify-content: center;
+  flex-direction: column; gap: 8px; text-align: center; padding: 24px;
+}
+body[data-demo-state="loading"] .state-normal,
+body[data-demo-state="empty"] .state-normal,
+body[data-demo-state="error"] .state-normal { display: none !important; }
+body[data-demo-state="loading"] .state-loading { display: flex !important; }
+body[data-demo-state="empty"] .state-empty { display: flex !important; }
+body[data-demo-state="error"] .state-error { display: flex !important; }
+
+#viz-tooltip {
+  position: fixed; z-index: 999; pointer-events: none; opacity: 0; transform: translateY(4px);
+  background: #FFFFFF; color: var(--text-primary); border: 1px solid #E2E8F0; font-size: 12px;
+  padding: 9px 12px; border-radius: 5px; box-shadow: var(--shadow-tooltip); min-width: 170px;
+  transition: opacity var(--motion-dur-fast), transform var(--motion-dur-fast);
+}
+#viz-tooltip.show { opacity: 1; transform: translateY(0); }
+.tt-title { font-weight: 600; margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid var(--border-light); color: var(--text-primary); }
+.tt-row { display: flex; justify-content: space-between; gap: 14px; color: var(--text-muted); margin-top: 2px; font-size: 11.5px; }
+.tt-val { color: var(--text-primary); font-family: var(--font-num); font-weight: 600; }
 </style>
 </head>
 <body data-demo-state="normal">
 <div class="sample-bar">
   <div style="display:flex;align-items:center;gap:8px;">
     <span style="font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--color-blue);background:var(--color-blue-l50);padding:2px 8px;border-radius:4px;">VIZ2-LINK-SEGMENTS</span>
-    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">端到端链路分段态拓扑</span>
+    <span style="font-size:14px;font-weight:600;color:var(--text-primary);">端到端访问链路分段态拓扑（含隧道双链路）</span>
   </div>
   <div class="state-switcher" role="group" aria-label="五态演练">
     <span class="state-label">五态演练</span>
@@ -283,24 +258,25 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
     <div class="sec-hd">
       <div class="sec-title-group">
         <span class="sec-num">08</span>
-        <h2 class="sec-title">端到端链路分段态拓扑（VIZ-08-C 新审美重绘）</h2>
-        <span class="sec-tag">适配场景：DEM 卡慢分段定界 / 单一线性访问路径诊断</span>
+        <h2 class="sec-title">端到端访问链路分段态拓扑（单层质量 #A / 带隧道双层 #TUNNEL-DIRECT &amp; #TUNNEL-ACCEL）</h2>
+        <span class="sec-tag">适配场景：端到端访问链路网络质量定界 / 移动办公 VPN 隧道双层对照</span>
       </div>
       <div class="seg-tabs" id="link-variant-tabs">
-        <button class="seg-tab active" data-variant="linear">变体 A · 极简线性单链路（无分叉单行指标）</button>
-        <button class="seg-tab" data-variant="capsule">变体 B · 双胶囊精细诊断版</button>
+        <button class="seg-tab active" data-variant="linear">变体 A · 单层访问链路（网络质量）</button>
+        <button class="seg-tab" data-variant="tunnel-direct">变体 TUNNEL-DIRECT · 隧道直连（3 节点）</button>
+        <button class="seg-tab" data-variant="tunnel-accel">变体 TUNNEL-ACCEL · 隧道全球加速（4 节点）</button>
       </div>
     </div>
 
-    <div class="card">
+    <!-- 变体 A：端到端单层访问链路（突出网络质量） -->
+    <div class="card" data-pane-group="linkseg" data-pane="linear" data-viz-variant="A">
       <div class="card-hd">
         <div class="card-title">访问链路逐段质量诊断 <span class="pill pill-err">1 段时延异常</span></div>
         <span style="font-size:11px;color:var(--text-weak);">点击节点或分段查看详细探针指标</span>
       </div>
 
       <div class="state-normal">
-        <!-- 变体 A：极简线性单链路（无分叉 · 单行状态图标+复合指标） -->
-        <div class="link-stage" data-variant-pane="linear" data-viz-variant="A">
+        <div class="link-stage">
           <div class="linear-track">
             <div class="lin-node role-blue" data-info="终端 · 局域网/Wi-Fi 接入正常 · 客户端版本 v4.2">
               <div class="lin-circle">
@@ -356,61 +332,6 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
           </div>
         </div>
 
-        <!-- 变体 B：双胶囊精细诊断版（原 VIZ-08-C） -->
-        <div class="link-stage" data-variant-pane="capsule" data-viz-variant="B" style="display:none;">
-          <div class="link-track">
-            <div class="link-node is-ok" data-info="终端 PC-DEV-001 · Wi-Fi 信号良 · CPU 28%">
-              <div class="link-node-circle">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
-              </div>
-              <span class="link-node-name mono">PC-DEV-001</span>
-              <span class="link-node-sub">发起终端</span>
-            </div>
-
-            <div class="link-seg is-ok" data-seg="0" data-tip="PC-DEV-001 → GW-SZ-01|P95 时延:28ms|丢包率:0.0%|抖动:2.1ms">
-              <span class="seg-badge">正常</span>
-              <div class="seg-line-wrap"><span class="seg-line"></span><span class="seg-arrow"></span></div>
-              <span class="seg-val num">28ms</span>
-            </div>
-
-            <div class="link-node is-err" data-info="网关 GW-SZ-01 · 出口链路拥塞 · 队列丢包 3.4%">
-              <div class="link-node-circle">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3z"/></svg>
-              </div>
-              <span class="link-node-name mono">GW-SZ-01</span>
-              <span class="link-node-sub">接入网关</span>
-            </div>
-
-            <div class="link-seg is-err active" data-seg="1" data-tip="GW-SZ-01 → PX-02|P95 时延:180ms|丢包率:3.4%|抖动:42ms">
-              <span class="seg-badge">时延异常</span>
-              <div class="seg-line-wrap"><span class="seg-line"></span><span class="seg-arrow"></span></div>
-              <span class="seg-val num">180ms</span>
-            </div>
-
-            <div class="link-node" data-info="代理节点 PX-02 · 负载正常 · 转发延迟 1.8ms">
-              <div class="link-node-circle">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
-              </div>
-              <span class="link-node-name mono">PX-02</span>
-              <span class="link-node-sub">转发代理</span>
-            </div>
-
-            <div class="link-seg is-ok" data-seg="2" data-tip="PX-02 → OA 系统|P95 时延:4ms|丢包率:0.0%|抖动:0.4ms">
-              <span class="seg-badge">正常</span>
-              <div class="seg-line-wrap"><span class="seg-line"></span><span class="seg-arrow"></span></div>
-              <span class="seg-val num">4ms</span>
-            </div>
-
-            <div class="link-node is-ok" data-info="目标应用 OA 系统 · HTTP 200 · 首包响应 14ms">
-              <div class="link-node-circle">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
-              </div>
-              <span class="link-node-name">OA 系统</span>
-              <span class="link-node-sub">目标应用</span>
-            </div>
-          </div>
-        </div>
-
         <div id="seg-detail" class="seg-detail-bar">
           <div style="font-size:12.5px;color:var(--text-primary);">
             <b>定界焦点：</b><span class="mono">终端 → 全球加速骨干网</span> 分段时延飙升至 <b class="num" style="color:var(--sem-err-text);">132ms</b>，伴随 <b>5.1%</b> 丢包，疑似终端本地运营商出口拥塞。
@@ -437,6 +358,108 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
         <button class="btn-ghost" onclick="setGlobalState('normal')">重新探测</button>
       </div>
     </div>
+
+    <!-- 变体 TUNNEL-DIRECT：带隧道访问链路 · 无加速直连模式（3 节点等距） -->
+    <div class="card" data-pane-group="linkseg" data-pane="tunnel-direct" data-viz-variant="TUNNEL-DIRECT" style="display:none;">
+      <div class="card-hd">
+        <div class="card-title">
+          <span>无加速直连模式 · 终端 — 代理网关 — OA 系统</span>
+          <span id="vpn-status-pill-direct" class="pill pill-err">物理公网劣化 · 牵连 VPN 隧道</span>
+        </div>
+        <div class="seg-tabs vpn-scenario-tabs" data-vpn-tabs="direct">
+          <button class="seg-tab active" data-scenario="first-hop-err">公网首跳劣化</button>
+          <button class="seg-tab" data-scenario="all-ok">全链路健康</button>
+          <button class="seg-tab" data-scenario="tunnel-err">隧道自身异常</button>
+          <button class="seg-tab" data-scenario="app-err">内网应用卡慢</button>
+        </div>
+      </div>
+      <div class="state-normal">
+        <div class="vpn-stage">
+          <div class="vpn-stage-bar">
+            <span style="font-size:11.5px;color:var(--text-muted);">悬浮节点、隧道或物理分段查看设备 IP 与质量明细</span>
+            <div class="vpn-legend">
+              <span class="vpn-legend-item"><span class="vpn-lg-pipe"></span>VPN 加密隧道</span>
+              <span class="vpn-legend-item"><span class="vpn-lg-ok"></span>链路正常</span>
+              <span class="vpn-legend-item"><span class="vpn-lg-err"></span>链路异常</span>
+            </div>
+          </div>
+          <div class="vpn-svg-wrap">
+            <svg id="vpn-svg-direct" class="vpn-topo-svg" viewBox="0 0 1080 198" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+      </div>
+      <div class="state-overlay state-loading">
+        <div style="width:100%;max-width:860px;display:flex;flex-direction:column;gap:18px;align-items:center;">
+          <div class="skel" style="width:52%;height:28px;border-radius:14px;"></div>
+          <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+            <div class="skel" style="width:52px;height:52px;border-radius:50%;flex-shrink:0;"></div>
+            <div class="skel" style="height:10px;flex:1;"></div>
+            <div class="skel" style="width:52px;height:52px;border-radius:50%;flex-shrink:0;"></div>
+            <div class="skel" style="height:10px;flex:1;"></div>
+            <div class="skel" style="width:52px;height:52px;border-radius:50%;flex-shrink:0;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="state-overlay state-empty">
+        <div style="font-size:13px;font-weight:500;color:var(--text-secondary);">近 1 小时暂无 VPN 隧道拨测采样</div>
+        <div style="font-size:12px;color:var(--text-muted);">终端未建立加密隧道或未命中链路质量监测策略</div>
+      </div>
+      <div class="state-overlay state-error">
+        <span class="pill pill-warn">隧道与物理探针采集服务响应超时</span>
+        <button class="btn-ghost" onclick="setGlobalState('normal')">重新探测</button>
+      </div>
+    </div>
+
+    <!-- 变体 TUNNEL-ACCEL：带隧道访问链路 · 全球加速 GA 模式（4 节点等距） -->
+    <div class="card" data-pane-group="linkseg" data-pane="tunnel-accel" data-viz-variant="TUNNEL-ACCEL" style="display:none;">
+      <div class="card-hd">
+        <div class="card-title">
+          <span>全球加速模式 · 终端 — 全球加速骨干网 — 代理网关 — 邮件系统</span>
+          <span id="vpn-status-pill-accel" class="pill pill-err">终端→上车点异常 · 隧道受累</span>
+        </div>
+        <div class="seg-tabs vpn-scenario-tabs" data-vpn-tabs="accel">
+          <button class="seg-tab active" data-scenario="first-hop-err">公网首跳劣化</button>
+          <button class="seg-tab" data-scenario="all-ok">全链路健康</button>
+          <button class="seg-tab" data-scenario="tunnel-err">隧道自身异常</button>
+          <button class="seg-tab" data-scenario="app-err">内网应用卡慢</button>
+        </div>
+      </div>
+      <div class="state-normal">
+        <div class="vpn-stage">
+          <div class="vpn-stage-bar">
+            <span style="font-size:11.5px;color:var(--text-muted);">悬浮全球加速骨干网查看上车点 / 下车点 POP，悬浮节点查看设备与 IP</span>
+            <div class="vpn-legend">
+              <span class="vpn-legend-item"><span class="vpn-lg-pipe"></span>端到端 VPN 隧道</span>
+              <span class="vpn-legend-item"><span class="vpn-lg-ok"></span>链路正常</span>
+              <span class="vpn-legend-item"><span class="vpn-lg-err"></span>链路异常</span>
+            </div>
+          </div>
+          <div class="vpn-svg-wrap">
+            <svg id="vpn-svg-accel" class="vpn-topo-svg" viewBox="0 0 1080 198" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
+      </div>
+      <div class="state-overlay state-loading">
+        <div style="width:100%;max-width:860px;display:flex;flex-direction:column;gap:18px;align-items:center;">
+          <div class="skel" style="width:52%;height:28px;border-radius:14px;"></div>
+          <div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;">
+            <div class="skel" style="width:52px;height:52px;border-radius:50%;flex-shrink:0;"></div>
+            <div class="skel" style="height:10px;flex:1;"></div>
+            <div class="skel" style="width:52px;height:52px;border-radius:50%;flex-shrink:0;"></div>
+            <div class="skel" style="height:10px;flex:1;"></div>
+            <div class="skel" style="width:52px;height:52px;border-radius:50%;flex-shrink:0;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="state-overlay state-empty">
+        <div style="font-size:13px;font-weight:500;color:var(--text-secondary);">近 1 小时暂无 VPN 隧道拨测采样</div>
+        <div style="font-size:12px;color:var(--text-muted);">终端未建立加密隧道或未命中链路质量监测策略</div>
+      </div>
+      <div class="state-overlay state-error">
+        <span class="pill pill-warn">隧道与物理探针采集服务响应超时</span>
+        <button class="btn-ghost" onclick="setGlobalState('normal')">重新探测</button>
+      </div>
+    </div>
   </section>
 </div>
 <div id="viz-tooltip"></div>
@@ -451,7 +474,8 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
     const r = ttEl.getBoundingClientRect();
     if (x + r.width > window.innerWidth - 12) x = evt.clientX - r.width - 14;
     if (y + r.height > window.innerHeight - 12) y = evt.clientY - r.height - 14;
-    ttEl.style.left = x + 'px'; ttEl.style.top = y + 'px';
+    ttEl.style.left = Math.max(8, x) + 'px';
+    ttEl.style.top = Math.max(8, y) + 'px';
   }
   function hideTT() { ttEl.classList.remove('show'); }
 
@@ -465,31 +489,24 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
     btn.addEventListener('click', () => setGlobalState(btn.getAttribute('data-set-state')));
   });
 
-  const detailEl = document.getElementById('seg-detail');
-  const segDetails = [
-    { ok: true, html: '<b>链路正常：</b><span class="mono">PC-DEV-001 → GW-SZ-01</span> P95 时延 <b class="num" style="color:var(--sem-ok-text);">28ms</b>，零丢包，本地接入质量健康。', badge: '<span class="pill pill-ok">健康段</span>' },
-    { ok: false, html: '<b>定界焦点：</b><span class="mono">GW-SZ-01 → PX-02</span> 分段 P95 时延飙升至 <b class="num" style="color:var(--sem-err-text);">180ms</b>（基线 35ms），伴随 <b>3.4%</b> 丢包，建议切换备用 POP 隧道。', badge: '<span class="pill pill-err">主瓶颈段</span>' },
-    { ok: true, html: '<b>内网直连健康：</b><span class="mono">PX-02 → OA 系统</span> P95 时延 <b class="num" style="color:var(--sem-ok-text);">4ms</b>，应用侧响应稳定。', badge: '<span class="pill pill-ok">健康段</span>' }
-  ];
+  /* ---------- 变体切换（#A / #TUNNEL-DIRECT / #TUNNEL-ACCEL） ---------- */
+  document.querySelectorAll('#link-variant-tabs .seg-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.getAttribute('data-variant');
+      document.querySelectorAll('#link-variant-tabs .seg-tab').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('[data-pane-group="linkseg"]').forEach(p => {
+        p.style.display = p.getAttribute('data-pane') === v ? '' : 'none';
+      });
+    });
+  });
 
+  /* ---------- 变体 A：端到端单层访问链路交互 ---------- */
+  const detailEl = document.getElementById('seg-detail');
   const linearSegDetails = [
     { ok: false, html: '<b>定界焦点：</b><span class="mono">终端 → 全球加速骨干网</span> 分段时延飙升至 <b class="num" style="color:var(--sem-err-text);">132ms</b>，伴随 <b>5.1%</b> 丢包，疑似终端本地运营商出口拥塞。', badge: '<span class="pill pill-err">主瓶颈段</span>' },
     { ok: true,  html: '<b>骨干转发正常：</b><span class="mono">全球加速骨干网 → 代理网关</span> 时延 <b class="num" style="color:var(--sem-ok-text);">18ms</b>，丢包 0.0%，跨境链路稳定。', badge: '<span class="pill pill-ok">健康段</span>' },
     { ok: true,  html: '<b>内网直连健康：</b><span class="mono">代理网关 → OA系统</span> 时延 <b class="num" style="color:var(--sem-ok-text);">22ms</b>，丢包 0.0%，应用响应稳定。', badge: '<span class="pill pill-ok">健康段</span>' }
   ];
-
-  document.querySelectorAll('#link-variant-tabs .seg-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const v = btn.getAttribute('data-variant');
-      document.querySelectorAll('#link-variant-tabs .seg-tab').forEach(b => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('[data-variant-pane]').forEach(p => {
-        p.style.display = p.getAttribute('data-variant-pane') === v ? '' : 'none';
-      });
-      const def = v === 'linear' ? linearSegDetails[0] : segDetails[1];
-      detailEl.className = 'seg-detail-bar' + (def.ok ? ' is-ok' : '');
-      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);">${def.html}</div>${def.badge}`;
-    });
-  });
 
   document.querySelectorAll('.lin-seg').forEach(seg => {
     seg.addEventListener('mousemove', e => {
@@ -519,34 +536,330 @@ body[data-demo-state="error"] .state-error { display: flex !important; }
     });
   });
 
-  document.querySelectorAll('.link-seg').forEach(seg => {
-    seg.addEventListener('mousemove', e => {
-      const parts = seg.getAttribute('data-tip').split('|');
-      const rows = parts.slice(1).map(p => {
-        const kv = p.split(':');
-        return `<div class="tt-row"><span>${kv[0]}</span><span class="tt-val">${kv[1]}</span></div>`;
-      }).join('');
-      showTT(e, `<div class="tt-title">${parts[0]}</div>${rows}`);
+  /* ---------- 变体 TUNNEL-DIRECT / TUNNEL-ACCEL：带 3D 玻璃加密隧道访问链路 ---------- */
+  const PALETTE = {
+    ok:   { main: '#12A679', light: '#ECF9F4', text: '#12A679', pipeA: '#1C6EFF', pipeB: '#0BA7B5' },
+    warn: { main: '#FA721B', light: '#FFF7E6', text: '#D95B0B', pipeA: '#FA721B', pipeB: '#F59E0B' },
+    err:  { main: '#D9363E', light: '#FFF1F0', text: '#D9363E', pipeA: '#D9363E', pipeB: '#F5654F' },
+    mute: { main: '#94A0B2', light: '#F1F5F9', text: '#64748B', pipeA: '#94A0B2', pipeB: '#CBD5E1' }
+  };
+
+  const VPN_DATA = {
+    'first-hop-err': {
+      direct: {
+        pill: { text: '物理公网劣化 · 牵连 VPN 隧道', cls: 'pill-err' },
+        tunnel: {
+          status: 'warn', metric: '时延 176ms | 丢包 4.8%',
+          tip: 'VPN 加密隧道（终端 → 代理网关）|隧道时延:176ms|隧道丢包:4.8%|状态:受底层物理公网牵连'
+        },
+        segs: [
+          { id: 'phy', status: 'err', metric: '时延 152ms | 丢包 5.3%', sub: '物理链路 · 公网直连', tip: '物理链路（终端 → 代理网关）|物理时延:152ms|物理丢包:5.3%|定界:公网根因段' },
+          { id: 'oa',  status: 'ok',  metric: '时延 8ms | 丢包 0%',    sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → OA 系统）|时延:8ms|丢包:0%|状态:健康' }
+        ]
+      },
+      accel: {
+        pill: { text: '终端→上车点异常 · 隧道受累', cls: 'pill-err' },
+        tunnel: {
+          status: 'warn', metric: '时延 236ms | 丢包 5.6%',
+          tip: '端到端 VPN 隧道（终端 ⇢ 代理网关）|隧道时延:236ms|隧道丢包:5.6%|定界:受首跳公网拖累'
+        },
+        segs: [
+          { id: 'hop1', status: 'err', metric: '时延 198ms | 丢包 5.3%', sub: '终端—上车点',       tip: '物理链路（终端 → 上车点 POP）|上车点:华东-上海 POP|时延:198ms|丢包:5.3%|定界:根因故障段' },
+          { id: 'hop2', status: 'ok',  metric: '时延 38ms | 丢包 0.3%',  sub: '下车点—代理网关',   tip: '物理链路（下车点 POP → 代理网关）|下车点:华南-深圳 POP|时延:38ms|丢包:0.3%|状态:正常' },
+          { id: 'hop3', status: 'ok',  metric: '时延 8ms | 丢包 0%',     sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → 邮件系统）|时延:8ms|丢包:0%|状态:健康' }
+        ]
+      }
+    },
+    'all-ok': {
+      direct: {
+        pill: { text: '全链路健康', cls: 'pill-ok' },
+        tunnel: {
+          status: 'ok', metric: '时延 32ms | 丢包 0%',
+          tip: 'VPN 加密隧道（终端 → 代理网关）|隧道时延:32ms|隧道丢包:0%|状态:健康'
+        },
+        segs: [
+          { id: 'phy', status: 'ok', metric: '时延 22ms | 丢包 0.1%', sub: '物理链路 · 公网直连', tip: '物理链路（终端 → 代理网关）|物理时延:22ms|物理丢包:0.1%|状态:健康' },
+          { id: 'oa',  status: 'ok', metric: '时延 6ms | 丢包 0%',    sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → OA 系统）|时延:6ms|丢包:0%|状态:健康' }
+        ]
+      },
+      accel: {
+        pill: { text: '全球加速全链路健康', cls: 'pill-ok' },
+        tunnel: {
+          status: 'ok', metric: '时延 46ms | 丢包 0.1%',
+          tip: '端到端 VPN 隧道（终端 ⇢ 代理网关）|隧道时延:46ms|隧道丢包:0.1%|状态:健康'
+        },
+        segs: [
+          { id: 'hop1', status: 'ok', metric: '时延 14ms | 丢包 0%',   sub: '终端—上车点',       tip: '物理链路（终端 → 上车点 POP）|上车点:华东-上海 POP|时延:14ms|丢包:0%' },
+          { id: 'hop2', status: 'ok', metric: '时延 28ms | 丢包 0.1%', sub: '下车点—代理网关',   tip: '物理链路（下车点 POP → 代理网关）|下车点:华南-深圳 POP|时延:28ms|丢包:0.1%' },
+          { id: 'hop3', status: 'ok', metric: '时延 6ms | 丢包 0%',    sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → 邮件系统）|时延:6ms|丢包:0%|状态:健康' }
+        ]
+      }
+    },
+    'tunnel-err': {
+      direct: {
+        pill: { text: 'VPN 隧道异常 · 物理链路正常', cls: 'pill-err' },
+        tunnel: {
+          status: 'err', metric: '握手超时 | 丢包 100%',
+          tip: 'VPN 加密隧道（终端 → 代理网关）|状态:建连失败|底层物理:正常'
+        },
+        segs: [
+          { id: 'phy', status: 'ok',   metric: '时延 24ms | 丢包 0%', sub: '物理链路 · 公网直连', tip: '物理链路（终端 → 代理网关）|物理时延:24ms|物理丢包:0%|状态:正常' },
+          { id: 'oa',  status: 'mute', metric: '未建立 · 无流量',     sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → OA 系统）|状态:无业务流量到达' }
+        ]
+      },
+      accel: {
+        pill: { text: 'VPN 隧道异常 · 物理与加速网正常', cls: 'pill-err' },
+        tunnel: {
+          status: 'err', metric: '隧道重连中 | 丢包 100%',
+          tip: '端到端 VPN 隧道（终端 ⇢ 代理网关）|状态:隧道断开|底层物理:正常'
+        },
+        segs: [
+          { id: 'hop1', status: 'ok',   metric: '时延 18ms | 丢包 0%',   sub: '终端—上车点',       tip: '物理链路（终端 → 上车点 POP）|上车点:华东-上海 POP|时延:18ms|丢包:0%' },
+          { id: 'hop2', status: 'ok',   metric: '时延 34ms | 丢包 0.1%', sub: '下车点—代理网关',   tip: '物理链路（下车点 POP → 代理网关）|下车点:华南-深圳 POP|时延:34ms|丢包:0.1%' },
+          { id: 'hop3', status: 'mute', metric: '未建立 · 无流量',       sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → 邮件系统）|状态:等待上游隧道恢复' }
+        ]
+      }
+    },
+    'app-err': {
+      direct: {
+        pill: { text: '内网 OA 段卡慢 · 隧道健康', cls: 'pill-err' },
+        tunnel: {
+          status: 'ok', metric: '时延 30ms | 丢包 0%',
+          tip: 'VPN 加密隧道（终端 → 代理网关）|隧道时延:30ms|隧道丢包:0%|状态:健康'
+        },
+        segs: [
+          { id: 'phy', status: 'ok',  metric: '时延 21ms | 丢包 0%',    sub: '物理链路 · 公网直连', tip: '物理链路（终端 → 代理网关）|时延:21ms|丢包:0%|状态:健康' },
+          { id: 'oa',  status: 'err', metric: '时延 286ms | 丢包 2.4%', sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → OA 系统）|时延:286ms|丢包:2.4%|定界:内网根因段' }
+        ]
+      },
+      accel: {
+        pill: { text: '内网邮件段卡慢 · 加速隧道健康', cls: 'pill-err' },
+        tunnel: {
+          status: 'ok', metric: '时延 48ms | 丢包 0.1%',
+          tip: '端到端 VPN 隧道（终端 ⇢ 代理网关）|隧道时延:48ms|隧道丢包:0.1%|状态:健康'
+        },
+        segs: [
+          { id: 'hop1', status: 'ok',  metric: '时延 16ms | 丢包 0%',    sub: '终端—上车点',       tip: '物理链路（终端 → 上车点 POP）|上车点:华东-上海 POP|时延:16ms|丢包:0%' },
+          { id: 'hop2', status: 'ok',  metric: '时延 31ms | 丢包 0.1%',  sub: '下车点—代理网关',   tip: '物理链路（下车点 POP → 代理网关）|下车点:华南-深圳 POP|时延:31ms|丢包:0.1%' },
+          { id: 'hop3', status: 'err', metric: '时延 312ms | 丢包 3.1%', sub: '物理链路 · 企业内网', tip: '物理链路（代理网关 → 邮件系统）|时延:312ms|丢包:3.1%|定界:内网根因段' }
+        ]
+      }
+    }
+  };
+
+  const NODE_TIPS = {
+    endpoint: '移动终端|设备名称:DESKTOP-WJ-042|接入 IP:116.228.45.19（中国·上海 电信）',
+    backbone: '全球加速骨干网|上车点 POP:华东-上海 POP|下车点 POP:华南-深圳 POP',
+    gateway:  '代理网关|节点名称:aTrust-GW-华东01|节点 IP:101.89.142.36',
+    oa:       'OA 办公系统|域名:oa.corp.internal',
+    mail:     '邮件系统|域名:mail.corp.internal'
+  };
+
+  const ICONS = {
+    endpoint: '<rect x="2" y="3" width="18" height="12" rx="1.8" stroke="#475569" stroke-width="1.8" fill="none"/><path d="M7 19h8M11 15v4" stroke="#475569" stroke-width="1.8" stroke-linecap="round"/><line x1="2.5" y1="11.5" x2="19.5" y2="11.5" stroke="#94A3B8" stroke-width="1.2"/>',
+    backbone: '<path d="M4 7.5h10.5c2.2 0 3.5 1.3 3.5 3.2 0 1.9-1.3 3.3-3.5 3.3H10" stroke="#475569" stroke-width="2.1" stroke-linecap="round" fill="none"/><path d="M8.5 7.5L5.5 17.5" stroke="#475569" stroke-width="2.1" stroke-linecap="round"/><path d="M12.5 10.8L10.2 17.5" stroke="#1C6EFF" stroke-width="2" stroke-linecap="round"/>',
+    gateway:  '<rect x="3" y="3.5" width="16" height="6.5" rx="1.5" fill="#68A89B" fill-opacity="0.22" stroke="#475569" stroke-width="1.6"/><rect x="3" y="12" width="16" height="6.5" rx="1.5" fill="#68A89B" fill-opacity="0.35" stroke="#475569" stroke-width="1.6"/><circle cx="6.5" cy="6.7" r="1.1" fill="#12A679"/><circle cx="6.5" cy="15.2" r="1.1" fill="#12A679"/><line x1="11" y1="6.7" x2="15.5" y2="6.7" stroke="#475569" stroke-width="1.4" stroke-linecap="round"/><line x1="11" y1="15.2" x2="15.5" y2="15.2" stroke="#475569" stroke-width="1.4" stroke-linecap="round"/>',
+    app:      '<rect x="3" y="3.5" width="7.2" height="6.2" rx="1.2" fill="#64748B"/><rect x="11.8" y="3.5" width="7.2" height="3.2" rx="1" fill="#94A3B8"/><rect x="11.8" y="8" width="7.2" height="2" rx="0.8" fill="#CBD5E1"/><rect x="3" y="11.5" width="7.2" height="7" rx="1.2" fill="#94A3B8"/><polygon points="15.4,11.3 19.2,15 15.4,18.7 11.6,15" fill="#64748B" fill-opacity="0.65"/>'
+  };
+
+  let curScenario = 'first-hop-err';
+
+  function calcTextWidth(str) {
+    let w = 0;
+    for (const ch of str) w += /[\u4e00-\u9fa5]/.test(ch) ? 11.4 : 6.1;
+    return w;
+  }
+
+  function renderStatusIcon(cx, cy, status) {
+    const p = PALETTE[status];
+    if (status === 'err') {
+      return `<circle cx="${cx}" cy="${cy}" r="8" fill="${p.light}" stroke="${p.main}" stroke-width="1.2" /><path d="M ${cx - 3} ${cy - 3} L ${cx + 3} ${cy + 3} M ${cx + 3} ${cy - 3} L ${cx - 3} ${cy + 3}" stroke="${p.main}" stroke-width="1.5" stroke-linecap="round" />`;
+    }
+    if (status === 'warn') {
+      return `<circle cx="${cx}" cy="${cy}" r="8" fill="${p.light}" stroke="${p.main}" stroke-width="1.2" /><path d="M ${cx} ${cy - 3.5} L ${cx} ${cy + 1}" stroke="${p.main}" stroke-width="1.6" stroke-linecap="round" /><circle cx="${cx}" cy="${cy + 3.6}" r="0.95" fill="${p.main}" />`;
+    }
+    if (status === 'mute') {
+      return `<circle cx="${cx}" cy="${cy}" r="8" fill="${p.light}" stroke="${p.main}" stroke-width="1.2" /><line x1="${cx - 3.2}" y1="${cy}" x2="${cx + 3.2}" y2="${cy}" stroke="${p.main}" stroke-width="1.5" stroke-linecap="round" />`;
+    }
+    return `<circle cx="${cx}" cy="${cy}" r="8" fill="${p.light}" stroke="${p.main}" stroke-width="1.2" /><path d="M ${cx - 3.4} ${cy + 0.2} L ${cx - 1} ${cy + 2.6} L ${cx + 3.6} ${cy - 2.4}" fill="none" stroke="${p.main}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />`;
+  }
+
+  function renderNode(x, y, iconKey, label, id, statusRole) {
+    const strokeCol = statusRole === 'err' ? '#D9363E' : '#94A3B8';
+    const haloCol = statusRole === 'err' ? 'rgba(217,54,62,0.10)' : 'rgba(148,163,184,0.08)';
+    return `
+      <g class="vpn-hit" data-tip="${NODE_TIPS[id]}">
+        <circle cx="${x}" cy="${y}" r="34" fill="${haloCol}" />
+        <circle cx="${x}" cy="${y}" r="28" fill="#FFFFFF" stroke="${strokeCol}" stroke-width="2" />
+        <g transform="translate(${x - 11}, ${y - 11})">${ICONS[iconKey]}</g>
+        <text x="${x}" y="${y + 49}" text-anchor="middle" font-size="13.5" font-weight="600" fill="#1E232B">${label}</text>
+      </g>
+    `;
+  }
+
+  function renderBottomSeg(x1, x2, y, seg) {
+    const p = PALETTE[seg.status];
+    const mid = (x1 + x2) / 2;
+    const isMute = seg.status === 'mute';
+    const textCol = seg.status === 'err' ? '#D9363E' : seg.status === 'mute' ? '#94A0B2' : '#454C59';
+    const metricW = calcTextWidth(seg.metric) + 22;
+    const iconX = mid - metricW / 2 + 8;
+    return `
+      <g class="vpn-hit" data-tip="${seg.tip}">
+        <rect x="${x1}" y="${y - 34}" width="${x2 - x1}" height="58" fill="transparent" />
+        ${renderStatusIcon(iconX, y - 20, seg.status)}
+        <text x="${iconX + 14}" y="${y - 15.5}" font-size="12.5" font-weight="${seg.status === 'err' ? 600 : 500}" fill="${textCol}" class="num">${seg.metric}</text>
+        <line x1="${x1}" y1="${y}" x2="${x2 - 9}" y2="${y}" stroke="${p.main}" stroke-width="2" ${isMute ? 'stroke-dasharray="5 5"' : ''} />
+        ${!isMute ? `<line x1="${x1}" y1="${y}" x2="${x2 - 11}" y2="${y}" stroke="#FFFFFF" stroke-width="1.8" stroke-dasharray="4 20" stroke-linecap="round" class="vpn-anim-slow" opacity="0.72" />` : ''}
+        <polygon points="${x2 - 10},${y - 5.5} ${x2},${y} ${x2 - 10},${y + 5.5}" fill="${p.main}" />
+        <text x="${mid}" y="${y + 20}" text-anchor="middle" font-size="11" fill="#94A0B2">${seg.sub}</text>
+      </g>
+    `;
+  }
+
+  function renderGlassTunnel(uid, xStartNode, xEndNode, nodeTopY, tunnel) {
+    const p = PALETTE[tunnel.status];
+    const isOk = tunnel.status === 'ok';
+    const isErr = tunnel.status === 'err';
+    const strokeCol = isOk ? '#1C6EFF' : p.main;
+    const fillA = isOk ? '#1C6EFF' : p.pipeA;
+    const fillB = isOk ? '#0BA7B5' : p.pipeB;
+
+    const ry = 16;
+    const rx = 7;
+    const ty = 40;
+    const tx1 = xStartNode + 36;
+    const tx2 = xEndNode - 36;
+    const tMid = (tx1 + tx2) / 2;
+    const spanW = tx2 - tx1;
+
+    const labelText = `加密隧道 · ${tunnel.metric}`;
+    const pillW = Math.round(calcTextWidth(labelText) + 52);
+    const pillH = 22;
+    const pillLeft = tMid - pillW / 2;
+
+    return `
+      <defs>
+        <linearGradient id="vpnGlass-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="${fillA}" stop-opacity="0.24" />
+          <stop offset="18%"  stop-color="#FFFFFF"  stop-opacity="0.86" />
+          <stop offset="38%"  stop-color="${fillA}" stop-opacity="0.09" />
+          <stop offset="72%"  stop-color="${fillB}" stop-opacity="0.16" />
+          <stop offset="100%" stop-color="${fillA}" stop-opacity="0.28" />
+        </linearGradient>
+        <radialGradient id="vpnPortal-${uid}" cx="35%" cy="45%" r="65%">
+          <stop offset="0%"   stop-color="#FFFFFF" stop-opacity="0.88" />
+          <stop offset="65%"  stop-color="${fillA}" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="${fillA}" stop-opacity="0.42" />
+        </radialGradient>
+        <linearGradient id="vpnBeam-${uid}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%"   stop-color="${fillA}" stop-opacity="0.22" />
+          <stop offset="50%"  stop-color="${fillB}" stop-opacity="0.92" />
+          <stop offset="100%" stop-color="${fillA}" stop-opacity="0.28" />
+        </linearGradient>
+      </defs>
+
+      <g class="vpn-hit" data-tip="${tunnel.tip}">
+        <path d="M ${xStartNode} ${nodeTopY - 7} L ${xStartNode} ${ty + 12} Q ${xStartNode} ${ty} ${xStartNode + 12} ${ty} L ${tx1 + 2} ${ty}" fill="none" stroke="${strokeCol}" stroke-width="2" />
+        <circle cx="${xStartNode}" cy="${nodeTopY - 7}" r="3.2" fill="#FFFFFF" stroke="${strokeCol}" stroke-width="2" />
+
+        <path d="M ${tx2} ${ty - ry} A ${rx} ${ry} 0 0 0 ${tx2} ${ty + ry}" fill="none" stroke="${strokeCol}" stroke-width="1" stroke-dasharray="3 3" opacity="0.45" />
+        <path d="M ${tx1} ${ty - ry} L ${tx2} ${ty - ry} A ${rx} ${ry} 0 0 1 ${tx2} ${ty + ry} L ${tx1} ${ty + ry} A ${rx} ${ry} 0 0 1 ${tx1} ${ty - ry} Z"
+              fill="url(#vpnGlass-${uid})" stroke="${strokeCol}" stroke-width="1.3" stroke-opacity="0.78" />
+        <line x1="${tx1 + 8}" y1="${ty - ry + 4}" x2="${tx2 - 6}" y2="${ty - ry + 4}" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.85" />
+
+        <path d="M ${tx1 + spanW * 0.13} ${ty - ry + 1} A ${rx * 0.85} ${ry - 1} 0 0 1 ${tx1 + spanW * 0.13} ${ty + ry - 1}" fill="none" stroke="${strokeCol}" stroke-width="1" opacity="0.22" />
+        <path d="M ${tx2 - spanW * 0.13} ${ty - ry + 1} A ${rx * 0.85} ${ry - 1} 0 0 1 ${tx2 - spanW * 0.13} ${ty + ry - 1}" fill="none" stroke="${strokeCol}" stroke-width="1" opacity="0.22" />
+
+        ${!isErr ? `
+          <line x1="${tx1 + 8}" y1="${ty}" x2="${tx2 - 6}" y2="${ty}" stroke="url(#vpnBeam-${uid})" stroke-width="4" opacity="0.26" />
+          <line x1="${tx1 + 10}" y1="${ty}" x2="${tx2 - 8}" y2="${ty}" stroke="${strokeCol}" stroke-width="1.8" stroke-dasharray="9 9" stroke-linecap="round" class="vpn-anim-flow" />
+          <g fill="none" stroke="${strokeCol}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M ${tx1 + 20} ${ty - 4.5} L ${tx1 + 25} ${ty} L ${tx1 + 20} ${ty + 4.5}" class="vpn-chev-1" />
+            <path d="M ${tx1 + 30} ${ty - 4.5} L ${tx1 + 35} ${ty} L ${tx1 + 30} ${ty + 4.5}" class="vpn-chev-2" />
+            <path d="M ${tx2 - 34} ${ty - 4.5} L ${tx2 - 29} ${ty} L ${tx2 - 34} ${ty + 4.5}" class="vpn-chev-3" />
+            <path d="M ${tx2 - 24} ${ty - 4.5} L ${tx2 - 19} ${ty} L ${tx2 - 24} ${ty + 4.5}" class="vpn-chev-4" />
+          </g>
+        ` : `
+          <line x1="${tx1 + 10}" y1="${ty}" x2="${pillLeft - 8}" y2="${ty}" stroke="#D9363E" stroke-width="1.8" stroke-dasharray="5 5" />
+          <line x1="${pillLeft + pillW + 8}" y1="${ty}" x2="${tx2 - 10}" y2="${ty}" stroke="#D9363E" stroke-width="1.8" stroke-dasharray="4 5" opacity="0.45" />
+        `}
+
+        <ellipse cx="${tx1}" cy="${ty}" rx="${rx}" ry="${ry}" fill="url(#vpnPortal-${uid})" stroke="${strokeCol}" stroke-width="1.4" />
+        <circle cx="${tx1 + 1.5}" cy="${ty}" r="2.8" fill="${strokeCol}" />
+        <path d="M ${tx2} ${ty - ry} A ${rx} ${ry} 0 0 1 ${tx2} ${ty + ry}" fill="none" stroke="${strokeCol}" stroke-width="1.4" />
+
+        <path d="M ${tx2 + rx - 1} ${ty} L ${xEndNode - 12} ${ty} Q ${xEndNode} ${ty} ${xEndNode} ${ty + 12} L ${xEndNode} ${nodeTopY - 11}" fill="none" stroke="${strokeCol}" stroke-width="2" />
+        <polygon points="${xEndNode - 4.8},${nodeTopY - 14} ${xEndNode},${nodeTopY - 5} ${xEndNode + 4.8},${nodeTopY - 14}" fill="${strokeCol}" />
+
+        <rect x="${pillLeft}" y="${ty - pillH / 2}" width="${pillW}" height="${pillH}" rx="${pillH / 2}" fill="rgba(255,255,255,0.92)" stroke="none" />
+        ${renderStatusIcon(pillLeft + 13, ty, tunnel.status)}
+        <g transform="translate(${pillLeft + 25}, ${ty - 6})" stroke="${strokeCol}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1.5" y="5.5" width="9" height="6.5" rx="1.5" />
+          <path d="M3.5 5.5V3.8a2.5 2.5 0 0 1 5 0v1.7" />
+        </g>
+        <text x="${pillLeft + 41}" y="${ty + 4}" font-size="11.5" font-weight="600" fill="${isOk ? '#1C6EFF' : p.text}" class="num">${labelText}</text>
+      </g>
+    `;
+  }
+
+  function renderVpnAll() {
+    const scD = VPN_DATA[curScenario].direct;
+    const scA = VPN_DATA[curScenario].accel;
+    const nodeY = 122;
+
+    const pillD = document.getElementById('vpn-status-pill-direct');
+    const pillA = document.getElementById('vpn-status-pill-accel');
+    if (pillD) { pillD.textContent = scD.pill.text; pillD.className = 'pill ' + scD.pill.cls; }
+    if (pillA) { pillA.textContent = scA.pill.text; pillA.className = 'pill ' + scA.pill.cls; }
+
+    document.getElementById('vpn-svg-direct').innerHTML = `
+      ${renderGlassTunnel('direct', 130, 540, nodeY - 28, scD.tunnel)}
+      ${renderBottomSeg(168, 502, nodeY, scD.segs[0])}
+      ${renderBottomSeg(578, 912, nodeY, scD.segs[1])}
+      ${renderNode(130, nodeY, 'endpoint', '终端', 'endpoint', 'ok')}
+      ${renderNode(540, nodeY, 'gateway', '代理网关', 'gateway', scD.tunnel.status === 'err' ? 'err' : 'ok')}
+      ${renderNode(950, nodeY, 'app', 'OA 系统', 'oa', scD.segs[1].status)}
+    `;
+
+    document.getElementById('vpn-svg-accel').innerHTML = `
+      ${renderGlassTunnel('accel', 100, 687, nodeY - 28, scA.tunnel)}
+      ${renderBottomSeg(138, 355, nodeY, scA.segs[0])}
+      ${renderBottomSeg(431, 649, nodeY, scA.segs[1])}
+      ${renderBottomSeg(725, 942, nodeY, scA.segs[2])}
+      ${renderNode(100, nodeY, 'endpoint', '终端', 'endpoint', 'ok')}
+      ${renderNode(393, nodeY, 'backbone', '全球加速骨干网', 'backbone', 'ok')}
+      ${renderNode(687, nodeY, 'gateway', '代理网关', 'gateway', scA.tunnel.status === 'err' ? 'err' : 'ok')}
+      ${renderNode(980, nodeY, 'app', '邮件系统', 'mail', scA.segs[2].status)}
+    `;
+
+    document.querySelectorAll('.vpn-hit').forEach(el => {
+      el.addEventListener('mousemove', (e) => {
+        const raw = el.getAttribute('data-tip');
+        if (!raw) return;
+        const parts = raw.split('|');
+        let html = `<div class="tt-title">${parts[0]}</div>`;
+        for (let i = 1; i < parts.length; i++) {
+          const kv = parts[i].split(':');
+          html += `<div class="tt-row"><span>${kv[0]}</span><span class="tt-val">${kv.slice(1).join(':')}</span></div>`;
+        }
+        showTT(e, html);
+      });
+      el.addEventListener('mouseleave', hideTT);
     });
-    seg.addEventListener('mouseleave', hideTT);
-    seg.addEventListener('click', () => {
-      document.querySelectorAll('.link-seg.active, .link-node.active').forEach(el => el.classList.remove('active'));
-      seg.classList.add('active');
-      const d = segDetails[Number(seg.getAttribute('data-seg'))];
-      detailEl.className = 'seg-detail-bar' + (d.ok ? ' is-ok' : '');
-      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);">${d.html}</div>${d.badge}`;
+  }
+
+  document.querySelectorAll('.vpn-scenario-tabs .seg-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      curScenario = btn.getAttribute('data-scenario');
+      document.querySelectorAll('.vpn-scenario-tabs .seg-tab').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-scenario') === curScenario);
+      });
+      renderVpnAll();
     });
   });
 
-  document.querySelectorAll('.link-node').forEach(node => {
-    node.addEventListener('click', () => {
-      document.querySelectorAll('.link-seg.active, .link-node.active').forEach(el => el.classList.remove('active'));
-      node.classList.add('active');
-      const isErr = node.classList.contains('is-err');
-      detailEl.className = 'seg-detail-bar' + (isErr ? '' : ' is-ok');
-      detailEl.innerHTML = `<div style="font-size:12.5px;color:var(--text-primary);"><b>节点探针：</b>${node.getAttribute('data-info')}</div><span class="pill ${isErr ? 'pill-err' : 'pill-ok'}">${isErr ? '节点告警' : '节点正常'}</span>`;
-    });
-  });
+  renderVpnAll();
 })();
 </script>
 </body>
