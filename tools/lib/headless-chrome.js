@@ -17,6 +17,9 @@ const path = require('path');
 const http = require('http');
 const net = require('net');
 const { spawn } = require('child_process');
+const frierenBootstrap = (() => {
+  try { return require('../frieren-bootstrap'); } catch { return null; }
+})();
 
 const SANDBOX_GUIDANCE = [
   '【跨 Agent 沙箱提权指引】宿主 Agent 安全沙箱可能拦截了本地无头浏览器进程派生或端口/IPC 绑定。',
@@ -100,6 +103,14 @@ function findSafeBrowser() {
   for (const b of sysBins) {
     if (isExecutable(b) && !/Chrome for Testing/i.test(b)) {
       return { kind: 'system_browser', bin: b };
+    }
+  }
+
+  // 优先级 3：Linux 容器中已由 frieren-bootstrap.js 解压就绪的 @sparticuz/chromium（$TMPDIR/chromium）
+  if (frierenBootstrap && typeof frierenBootstrap.findExistingFrierenBrowser === 'function') {
+    const frierenBin = frierenBootstrap.findExistingFrierenBrowser();
+    if (frierenBin) {
+      return { kind: 'frieren_chromium', bin: frierenBin };
     }
   }
   return null;
@@ -295,7 +306,14 @@ function createPipeCdp(proc) {
 
 async function launchHeadless(opts = {}) {
   const o = typeof opts === 'number' ? { port: opts } : (opts || {});
-  const found = findSafeBrowser();
+  let found = findSafeBrowser();
+  // 若显式标记处于 Frieren 沙箱平台且本机无可用浏览器（且用户未显式传入坏的 CHROME_PATH），自动自举 @sparticuz/chromium
+  if (!found && !process.env.CHROME_PATH && frierenBootstrap && frierenBootstrap.isFrierenEnv()) {
+    const prep = await frierenBootstrap.prepareFrierenBrowser({ workspace: process.cwd() });
+    if (prep && prep.executablePath && isExecutable(prep.executablePath)) {
+      found = { kind: 'frieren_chromium', bin: prep.executablePath };
+    }
+  }
   if (!found) {
     throw new Error('未检测到安全无头浏览器（chromium_headless_shell 或系统正规 Chrome/Edge）');
   }
@@ -305,9 +323,10 @@ async function launchHeadless(opts = {}) {
   const timeoutMs = o.timeoutMs || 8000;
   const tmpDir = path.join(os.tmpdir(), `prism-headless-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
   const usePort = o.transport === 'port';
+  const isLinux = process.platform === 'linux';
 
   const baseArgs = [
-    ...(found.kind === 'system_browser' ? ['--headless=new'] : ['--headless']),
+    ...(found.kind === 'headless_shell' ? ['--headless'] : ['--headless=new']),
     '--disable-gpu',
     '--no-first-run',
     '--no-default-browser-check',
@@ -316,15 +335,20 @@ async function launchHeadless(opts = {}) {
     '--disable-sync',
     '--disable-extensions',
     '--no-sandbox',
+    ...(isLinux ? ['--disable-setuid-sandbox', '--disable-dev-shm-usage', '--font-render-hinting=none'] : []),
     `--user-data-dir=${tmpDir}`,
     `--window-size=${width},${height}`,
   ];
+
+  const spawnEnv = isLinux && !process.env.FONTCONFIG_PATH && fs.existsSync('/etc/fonts')
+    ? Object.assign({}, process.env, { FONTCONFIG_PATH: '/etc/fonts' })
+    : process.env;
 
   const tryLaunchPipe = async () => {
     const pipeDir = `${tmpDir}-pipe`;
     const args = [...baseArgs.filter((a) => !a.startsWith('--user-data-dir=')), `--user-data-dir=${pipeDir}`, '--remote-debugging-pipe', 'about:blank'];
     let stderrBuf = '';
-    const proc = spawn(found.bin, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'] });
+    const proc = spawn(found.bin, args, { stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'], env: spawnEnv });
     if (proc.stderr) {
       proc.stderr.on('data', (c) => { if (stderrBuf.length < 1200) stderrBuf += c.toString('utf8'); });
     }
@@ -385,7 +409,7 @@ async function launchHeadless(opts = {}) {
     const portDir = `${tmpDir}-p${port}`;
     const args = [...baseArgs.filter((a) => !a.startsWith('--user-data-dir=')), `--user-data-dir=${portDir}`, `--remote-debugging-port=${port}`, 'about:blank'];
     let stderrBuf = '';
-    const proc = spawn(found.bin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const proc = spawn(found.bin, args, { stdio: ['ignore', 'ignore', 'pipe'], env: spawnEnv });
     if (proc.stderr) {
       proc.stderr.on('data', (c) => { if (stderrBuf.length < 1200) stderrBuf += c.toString('utf8'); });
     }

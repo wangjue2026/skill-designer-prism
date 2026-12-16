@@ -278,6 +278,13 @@ TARGET=<内网地址> PORT=<独占端口> node tools/internal-reverse-proxy.js
 | 边界 | 只读、不改页面状态；排除 `.handoff` 台账区与空态 / 加载 / 无权限区块（`.empty`/`.state`/`[data-state]`） |
 | 降级 | 端口未开返回 `null`，`V-01`/`V-02`/`V-05`/`V-24` 输出 `⚠️ 未量测`（`V-24` 仍判类名顺序），**不抛错、不阻断**；`V-04`/`V-21` 改走静态近似，**不算未量测** |
 
+### `frieren-bootstrap.js` & `proto-shots.js` —— Frieren 沙箱平台浏览器自举与原型多态视觉自审截图
+
+| 工具 | 用途 | 常用命令 |
+| :--- | :--- | :--- |
+| **`frieren-bootstrap.js`** | 仅限 Frieren Design 沙箱平台（无内置浏览器）：在 workspace 临时目录 `browser-tmp/` 用内网镜像安装并解压 `@sparticuz/chromium`（不改根 `package.json`、不做全局安装，自动兜底 `chown EINVAL` / `FONTCONFIG_PATH`），收尾清理 `browser-tmp/` | `node tools/frieren-bootstrap.js prepare --workspace "$(pwd)"`<br>`node tools/frieren-bootstrap.js cleanup --workspace "$(pwd)"` |
+| **`proto-shots.js`** | 复用 `tools/lib/headless-chrome.js`（支持 `CHROME_PATH` / Frieren `$TMPDIR/chromium`），一次截出 1.4 概念原型的 **默认态 + 方案一主战场 + 方案二主战场** 三张 PNG 落盘 `/tmp/`（不污染 `_output/`），供视觉自审 | `node tools/proto-shots.js _output/<业务名>/草图-<业务名>.html` |
+
 ### `check-links.js` —— 文档链接可达性校验（常规校验）
 
 > 目录改名 / 文件搬迁后，"链接还写着旧路径"是最典型的静默失效：文档还能打开，但点进去是空的，AI 会据此判断"资产不存在"从而退回猜。本脚本把它挡在提交之前。

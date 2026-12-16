@@ -35,6 +35,26 @@ for arg in "$@"; do
 done
 
 find_safe_browser() {
+  # 优先级 0：显式传入的 CHROME_PATH（支持 Frieren 平台解压的 @sparticuz/chromium 等）
+  if [ -n "${CHROME_PATH:-}" ]; then
+    if [[ "$CHROME_PATH" == *"Chrome for Testing"* ]]; then
+      echo "❌ 禁止使用未签名钥匙串敏感的 Google Chrome for Testing: $CHROME_PATH" >&2
+      return 1
+    fi
+    if [ -x "$CHROME_PATH" ] && [ -s "$CHROME_PATH" ]; then
+      local base_name
+      base_name="$(basename "$CHROME_PATH")"
+      if [[ "$base_name" == *headless*shell* ]]; then
+        echo "headless_shell|$CHROME_PATH"
+      else
+        echo "system_browser|$CHROME_PATH"
+      fi
+      return 0
+    fi
+    echo "❌ 指定的 CHROME_PATH 不可执行或为空文件: $CHROME_PATH" >&2
+    return 1
+  fi
+
   # 优先级 1：chromium_headless_shell（不加载 macOS Keychain，零弹窗）
   local cache_dirs=(
     "$HOME/Library/Caches/ms-playwright"
@@ -74,6 +94,17 @@ find_safe_browser() {
       fi
     fi
   done
+
+  # 优先级 3：Linux 容器中已解压就绪的 Frieren @sparticuz/chromium（$TMPDIR/chromium）
+  if [ "$(uname -s)" = "Linux" ]; then
+    local frieren_bins=("${TMPDIR:-/tmp}/chromium" "/tmp/chromium")
+    for fb in "${frieren_bins[@]}"; do
+      if [ -x "$fb" ] && [ -s "$fb" ]; then
+        echo "system_browser|$fb"
+        return 0
+      fi
+    done
+  fi
 
   return 1
 }
@@ -126,6 +157,17 @@ COMMON_FLAGS=(
   "--window-size=${WIDTH},${HEIGHT}"
   "--screenshot=${OUT_PNG}"
 )
+
+if [ "$(uname -s)" = "Linux" ]; then
+  COMMON_FLAGS+=(
+    "--disable-setuid-sandbox"
+    "--disable-dev-shm-usage"
+    "--font-render-hinting=none"
+  )
+  if [ -z "${FONTCONFIG_PATH:-}" ] && [ -d "/etc/fonts" ]; then
+    export FONTCONFIG_PATH="/etc/fonts"
+  fi
+fi
 
 if [ "$KIND" = "headless_shell" ]; then
   "$BIN" "--headless" "${COMMON_FLAGS[@]}" "$FILE_URL" >/dev/null 2>&1
