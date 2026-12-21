@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-CONFIRM-TIER · 四档分级破坏性确认与影响面试算标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .tier-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 1020px) { .tier-grid { grid-template-columns: 1fr; } }
+    .tier-card { display: flex; flex-direction: column; gap: 12px; }
+    .stage {
+      background: var(--color-graphite-l40);
+      border-radius: 2px;
+      padding: 24px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 332px;
+    }
+
+    /* L1 Popconfirm (distinct lightweight bubble style, no modal header, 16px icon) */
+    .pop-wrap { width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+    .pop-box {
+      width: 296px; background: var(--color-white); border-radius: 2px;
+      border: 1px solid var(--color-graphite-l30); box-shadow: var(--dropshadow-s2);
+      padding: 16px; position: relative;
+    }
+    .pop-box::after {
+      content: ""; position: absolute; bottom: -5px; right: 22px;
+      width: 8px; height: 8px; background: var(--color-white);
+      border-right: 1px solid var(--color-graphite-l30);
+      border-bottom: 1px solid var(--color-graphite-l30);
+      transform: rotate(45deg);
+    }
+    .pop-body { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+    .pop-acts { display: flex; justify-content: flex-end; gap: 8px; }
+    .mock-row {
+      width: 100%; background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      height: 40px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--color-graphite-d40);
+    }
+
+    /* Echo object tags & Impact metrics inside modal body */
+    .echo-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .impact-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 12px;
+    }
+    .impact-cell {
+      background: var(--color-graphite-l50); border-radius: 2px;
+      padding: 8px 8px; text-align: center;
+    }
+    .impact-num {
+      font-size: 18px; line-height: 24px; font-weight: 600;
+      color: var(--color-graphite-d40); font-variant-numeric: tabular-nums;
+    }
+    .impact-num.is-risk { color: var(--color-red-d10); }
+    .impact-lbl { font-size: 11px; color: var(--color-graphite-d10); margin-top: 2px; }
+
+    .gate-block { margin-top: 10px; }
+    .gate-lbl { display: block; font-size: 12px; color: var(--color-graphite-d40); margin-bottom: 6px; }
+    .gate-code {
+      font-family: var(--font-mono); font-size: 12px; color: var(--color-graphite-d40);
+      background: var(--color-graphite-l40); padding: 1px 6px; border-radius: 2px;
+    }
+    .gate-hint { font-size: 12px; color: var(--color-graphite-d10); margin-top: 4px; }
+    .gate-hint.ok { color: var(--color-turquoise-d10); }
+    .gate-hint.err { color: var(--color-red-d10); }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-CONFIRM-TIER</span>
+        <h1 class="sd-head-title">四档分级破坏性确认与影响面试算标杆</h1>
+      </div>
+      <div class="sd-head-desc">L1 为无标题轻量气泡（16px 图标）；L2 / L3 / L4 为标准三段式弹窗：48px 独立标题栏（无底线）+ 内容区左侧 40×40 大状态图标与普通正文说明 + 56px 底部「主左取消右」14px 按钮</div>
+    </div>
+    <span class="sd-tag sd-tag-blue">按钮铁律：主确认品牌蓝 #1C6EFF · 居左</span>
+  </header>
+
+  <main class="sd-wrap">
+    <div class="tier-grid">
+      <!-- L1 #POP -->
+      <article class="sd-card tier-card">
+        <div class="sd-card-hd" style="margin-bottom:0;">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-CONFIRM-TIER#POP</span>
+            <span class="sd-tag sd-tag-green">L1 · 轻量气泡（无标题栏）</span>
+          </div>
+          <button type="button" class="sd-btn sd-btn-sm" onclick="document.getElementById('pop-box').style.visibility='visible'">重置气泡</button>
+        </div>
+        <div>
+          <h2 class="sd-card-title" style="margin-bottom:2px;">Popconfirm 就近气泡轻确认</h2>
+          <div class="sd-card-sub">适用单条可逆/低影响操作。无弹窗标题栏，采用 16px 小图标就近锚定于触发词上方。</div>
+        </div>
+        <div class="stage">
+          <div class="pop-wrap">
+            <div class="pop-box" id="pop-box">
+              <div class="pop-body">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;margin-top:2px;"><circle cx="8" cy="8" r="7" fill="#FDAA1D"/><path d="M8 4.6V8.8M8 10.8V11.5" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round"/></svg>
+                <div>
+                  <div style="font-size:12px;font-weight:500;color:var(--color-graphite-d40);">确认停用「DMZ 弱口令巡检规则」？</div>
+                  <div style="font-size:12px;color:var(--color-graphite-d10);margin-top:4px;">停用后暂停增量告警，历史数据保留且可随时重新启用。</div>
+                </div>
+              </div>
+              <div class="pop-acts">
+                <button type="button" class="sd-btn sd-btn-primary sd-btn-sm" onclick="hidePop('L1 气泡确认成功：规则已停用')">确定</button>
+                <button type="button" class="sd-btn sd-btn-sm" onclick="hidePop('已取消停用')">取消</button>
+              </div>
+            </div>
+            <div class="mock-row">
+              <span>DMZ 弱口令巡检规则</span>
+              <span>
+                <button type="button" class="sd-link">编辑</button><span class="sd-link-sep"></span><button type="button" class="sd-link" onclick="document.getElementById('pop-box').style.visibility='visible'">停用</button>
+              </span>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- L2 #STD -->
+      <article class="sd-card tier-card">
+        <div class="sd-card-hd" style="margin-bottom:0;">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-CONFIRM-TIER#STD</span>
+            <span class="sd-tag sd-tag-blue">L2 · 标准确认弹窗（480px）</span>
+          </div>
+        </div>
+        <div>
+          <h2 class="sd-card-title" style="margin-bottom:2px;">独立标题栏 + 40×40 警告图标 + 对象名与数量回显</h2>
+          <div class="sd-card-sub">顶部 48px 标题栏清晰定义操作名称，内容区左侧 40×40 状态图标引导视线，强制回显删除对象与数量。</div>
+        </div>
+        <div class="stage">
+          <div class="sd-modal sd-modal-480">
+            <div class="sd-modal-hd">
+              <h3 class="sd-modal-title">删除策略</h3>
+              <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭弹窗')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="sd-modal-bd">
+              <div class="sd-confirm-body">
+                <span class="sd-confirm-icon" aria-hidden="true">
+                  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                    <circle cx="20" cy="20" r="19" fill="#FFFAE8"/>
+                    <circle cx="20" cy="20" r="14" fill="#FDAA1D"/>
+                    <path d="M20 13V22" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+                    <circle cx="20" cy="27" r="1.7" fill="#FFFFFF"/>
+                  </svg>
+                </span>
+                <div class="sd-confirm-content">
+                  <p class="sd-confirm-lead">确认永久删除已选的 5 条访问控制策略？</p>
+                  <p class="sd-confirm-desc">删除后策略配置与关联命中统计将永久移除，无法恢复，请谨慎操作。</p>
+                  <div class="echo-list">
+                    <span class="sd-tag sd-tag-gray">核心交易库外联阻断</span>
+                    <span class="sd-tag sd-tag-gray">跳板机双因子校验</span>
+                    <span class="sd-tag sd-tag-gray">SMB 445 隔离</span>
+                    <span class="sd-tag sd-tag-blue">等共 5 项</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="sd-modal-ft">
+              <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" onclick="toast('L2 确认通过：已删除 5 条策略（部分失败转 PAT-STATES-6#PARTIAL-FAIL）')">确认删除</button>
+              <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已取消删除')">取消</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- L3 #IMPACT -->
+      <article class="sd-card tier-card">
+        <div class="sd-card-hd" style="margin-bottom:0;">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-CONFIRM-TIER#IMPACT</span>
+            <span class="sd-tag sd-tag-orange">L3 · 高危影响面弹窗（480px）</span>
+          </div>
+        </div>
+        <div>
+          <h2 class="sd-card-title" style="margin-bottom:2px;">独立标题栏 + 40×40 高危图标 + 影响面试算与输入门控</h2>
+          <div class="sd-card-sub">左侧已含 40×40 高危图标，说明文字直接使用普通正文，不叠加多余感叹号条；下方配量化试算指标与文本解锁。</div>
+        </div>
+        <div class="stage">
+          <div class="sd-modal sd-modal-480">
+            <div class="sd-modal-hd">
+              <h3 class="sd-modal-title">下线对象组</h3>
+              <button type="button" class="sd-modal-close" aria-label="关闭" onclick="resetImpact()">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="sd-modal-bd">
+              <div class="sd-confirm-body">
+                <span class="sd-confirm-icon" aria-hidden="true">
+                  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                    <circle cx="20" cy="20" r="19" fill="#FFF1F0"/>
+                    <circle cx="20" cy="20" r="14" fill="#CF171D"/>
+                    <path d="M20 13V22" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+                    <circle cx="20" cy="27" r="1.7" fill="#FFFFFF"/>
+                  </svg>
+                </span>
+                <div class="sd-confirm-content">
+                  <p class="sd-confirm-lead">确认下线并删除「prod-core-db」？</p>
+                  <p class="sd-confirm-desc">实时试算：下线后以下关联资产与防护策略将立即失效，请确认影响范围后再操作。</p>
+                  <div class="impact-strip">
+                    <div class="impact-cell"><div class="impact-num is-risk">14</div><div class="impact-lbl">关联核心主机</div></div>
+                    <div class="impact-cell"><div class="impact-num">6</div><div class="impact-lbl">引用防护策略</div></div>
+                    <div class="impact-cell"><div class="impact-num">2</div><div class="impact-lbl">在线调度任务</div></div>
+                  </div>
+                  <div class="gate-block">
+                    <label class="gate-lbl" for="imp-in">请输入 <span class="gate-code">prod-core-db</span> 或 <span class="gate-code">OK</span> 解锁确认：</label>
+                    <input class="sd-input" style="width:100%;" id="imp-in" placeholder="请输入 prod-core-db 或 OK" oninput="checkImpact(this.value)" />
+                    <div class="gate-hint" id="imp-hint">未匹配前主按钮保持禁用</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="sd-modal-ft">
+              <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" id="imp-btn" disabled onclick="toast('L3 影响面强阻断校验通过，已执行下线');resetImpact()">确认下线</button>
+              <button type="button" class="sd-btn sd-btn-modal" onclick="resetImpact()">取消</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- L4 #AUTH -->
+      <article class="sd-card tier-card">
+        <div class="sd-card-hd" style="margin-bottom:0;">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-CONFIRM-TIER#AUTH</span>
+            <span class="sd-tag sd-tag-red">L4 · 极高危鉴权弹窗（480px）</span>
+          </div>
+        </div>
+        <div>
+          <h2 class="sd-card-title" style="margin-bottom:2px;">独立标题栏 + 40×40 高危图标 + 管理员二次身份鉴权</h2>
+          <div class="sd-card-sub">适用租户清空、核心网段紧急隔离等不可逆灾难级操作。说明文字采用普通正文样式，密码校验失败行内标红不关窗。</div>
+        </div>
+        <div class="stage">
+          <div class="sd-modal sd-modal-480">
+            <div class="sd-modal-hd">
+              <h3 class="sd-modal-title">高危操作鉴权</h3>
+              <button type="button" class="sd-modal-close" aria-label="关闭" onclick="resetAuth()">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="sd-modal-bd">
+              <div class="sd-confirm-body">
+                <span class="sd-confirm-icon" aria-hidden="true">
+                  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                    <circle cx="20" cy="20" r="19" fill="#FFF1F0"/>
+                    <circle cx="20" cy="20" r="14" fill="#CF171D"/>
+                    <path d="M20 13V22" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+                    <circle cx="20" cy="27" r="1.7" fill="#FFFFFF"/>
+                  </svg>
+                </span>
+                <div class="sd-confirm-content">
+                  <p class="sd-confirm-lead">确认执行核心域紧急断网隔离？</p>
+                  <p class="sd-confirm-desc">将立即切断 14 台核心交易库对外链路，并写入不可篡改安全审计日志（操作人：admin-sec）。</p>
+                  <div class="gate-block">
+                    <label class="gate-lbl" for="auth-pwd">请输入管理员登录密码（演示口令：<span class="gate-code">Admin@123</span>）：</label>
+                    <input class="sd-input" style="width:100%;" id="auth-pwd" type="password" placeholder="请输入当前管理员密码" oninput="clearAuthErr()" />
+                    <div class="gate-hint" id="auth-hint">身份校验通过后立即执行并生成回滚快照</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="sd-modal-ft">
+              <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" onclick="submitAuth()">验证并执行</button>
+              <button type="button" class="sd-btn sd-btn-modal" onclick="resetAuth()">取消</button>
+            </div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const ICON_OK = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="#12A679"/><path d="M5 8.1L7 10.1L11.2 5.9" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_OK + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+    function hidePop(msg) { document.getElementById('pop-box').style.visibility = 'hidden'; toast(msg); }
+    function checkImpact(val) {
+      const v = val.trim();
+      const ok = (v === 'prod-core-db' || v.toUpperCase() === 'OK');
+      document.getElementById('imp-btn').disabled = !ok;
+      const h = document.getElementById('imp-hint');
+      h.className = 'gate-hint ' + (ok ? 'ok' : '');
+      h.textContent = ok ? '确认词匹配，已解锁主按钮' : '未匹配前主按钮保持禁用';
+    }
+    function resetImpact() { document.getElementById('imp-in').value = ''; checkImpact(''); }
+    function clearAuthErr() {
+      document.getElementById('auth-pwd').classList.remove('is-error');
+      const h = document.getElementById('auth-hint');
+      h.className = 'gate-hint';
+      h.textContent = '身份校验通过后立即执行并生成回滚快照';
+    }
+    function resetAuth() { document.getElementById('auth-pwd').value = ''; clearAuthErr(); toast('已取消隔离操作'); }
+    function submitAuth() {
+      const inp = document.getElementById('auth-pwd');
+      const h = document.getElementById('auth-hint');
+      if (inp.value === 'Admin@123') {
+        toast('L4 二次身份鉴权通过，已执行隔离并记录审计日志');
+        inp.value = '';
+        clearAuthErr();
+      } else {
+        inp.classList.add('is-error');
+        h.className = 'gate-hint err';
+        h.textContent = '管理员密码校验失败（演示请输入 Admin@123），请重新输入';
+      }
+    }
+  </script>
+</body>
+</html>

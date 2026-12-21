@@ -1857,6 +1857,26 @@ function runSP() {
     let srcDx = dxIdsOf(skDx);
     if (selectedCode && srcDx.some((id) => /^DX-[AB]-/i.test(id))) {
       srcDx = srcDx.filter((id) => !/^DX-[AB]-/i.test(id) || new RegExp('^DX-' + selectedCode + '-', 'i').test(id));
+    } else if (selectedPlan) {
+      const dxLed = (skDx.match(/<table[^>]*class="[^"]*dx-ledger[^"]*"[\s\S]*?<\/table>/) || [''])[0];
+      if (dxLed) {
+        const excludedDx = new Set();
+        const hdr = ((dxLed.match(/<tr[^>]*>[\s\S]*?<\/tr>/) || [''])[0].match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) || []).map(strip);
+        const planCol = hdr.findIndex((h) => /方案/.test(h));
+        const pCol = planCol >= 0 ? planCol : 1;
+        (dxLed.match(/<tr[^>]*>[\s\S]*?<\/tr>/g) || []).forEach((r) => {
+          const cells = (r.match(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g) || []).map(strip);
+          if (cells.length <= pCol) return;
+          const rowId = (cells[0] || '').trim();
+          const rowPlan = (cells[pCol] || '').trim();
+          if (/^DX-/i.test(rowId) && (rowPlan === '方案一' || rowPlan === '方案二') && rowPlan !== selectedPlan) {
+            excludedDx.add(rowId);
+          }
+        });
+        if (excludedDx.size) {
+          srcDx = srcDx.filter((id) => !excludedDx.has(id));
+        }
+      }
     }
     const outDx = dxIdsOf(noStyle);
     if (srcDx.length) {

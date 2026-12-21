@@ -932,11 +932,11 @@ function renderAggTopoSVG(spec) {
     const tone = n.tone || (isFirstCol ? (st === 'err' ? 'blue' : (st === 'warn' ? 'peach' : 'mint')) : (isLastCol ? 'target' : 'white'));
     const fill = tone === 'blue' ? '#EEF4FF' : (tone === 'mint' ? '#ECF9F4' : (tone === 'peach' ? '#FFF4EE' : (tone === 'target' ? '#F4F8FF' : '#FFFFFF')));
     const stroke = tone === 'blue' ? '#BFDBFE' : (tone === 'mint' ? '#B7EB8F' : (tone === 'peach' ? '#FFE58F' : (tone === 'target' ? '#D6E4FF' : '#E1E5EB')));
-    const subCol = (isLastCol && st === 'err') ? '#D9363E' : (tone === 'blue' ? '#1C6EFF' : (tone === 'mint' ? '#12A679' : (tone === 'peach' ? '#FA721B' : '#6F7785')));
+    const subCol = (isLastCol && st === 'err') ? '#CF171D' : (tone === 'blue' ? '#1458CC' : (tone === 'mint' ? '#088060' : (tone === 'peach' ? '#A35F40' : '#454C59')));
     const badgeTop = n.badgeTop || n.badge || '';
     const bw = Math.max(36, String(badgeTop).length * 5.8 + 12);
     const badge = badgeTop
-      ? `<rect x="${(p.w / 2 - bw / 2).toFixed(1)}" y="-8" width="${bw.toFixed(1)}" height="15" rx="7.5" fill="#E8F4FF" stroke="#BFDBFE" stroke-width="0.9"/><text x="${(p.w / 2).toFixed(1)}" y="2.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1C6EFF" class="mono">${esc(badgeTop)}</text>`
+      ? `<rect x="${(p.w / 2 - bw / 2).toFixed(1)}" y="-8" width="${bw.toFixed(1)}" height="15" rx="7.5" fill="#E8F4FF" stroke="#BFDBFE" stroke-width="0.9"/><text x="${(p.w / 2).toFixed(1)}" y="2.5" text-anchor="middle" font-size="8.5" font-weight="600" fill="#1458CC" class="mono">${esc(badgeTop)}</text>`
       : '';
     const ring = n.highlightRing
       ? `<circle cx="${(p.w / 2).toFixed(1)}" cy="${(p.h / 2).toFixed(1)}" r="${Math.min(p.w, p.h) * 0.56}" fill="none" stroke="#1C6EFF" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.72"/>`

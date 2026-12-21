@@ -259,7 +259,7 @@ bash tools/gate-sp.sh _output/<业务名>/design-spec-<业务名>.html _output/<
 | 件 | 从哪取 | 取到什么算够 |
 | :--- | :--- | :--- |
 | **① 判据** | 横向库 `D0x-EPxx`（经[桥协议](横向库承接与场景拆解桥协议.md) Step 2.5 定必查域、Step 3 域内取料） | 编号 + **档位**（如 `D09-EP02 ④`）+ 一句"这条治这页哪个判断" |
-| **② 结构** | `03-design-assets/`：`page-templates/01-page-types.md`（骨架）、`feature/`（高频能力）、`patterns/`（范式）；可视化件跑 `node tools/viz-ref.js "<KEY#VARIANT>" --embed` 取作用域隔离样式与真身 DOM（动态图配合 `viz-engine.js`） | 模板 ID + 精确变体键 `VIZ2-KEY#VARIANT` + 真身特征类名，能直接无损嵌入说明书 |
+| **② 结构** | `03-design-assets/`：`page-templates/01-page-types.md`（骨架 `TPL-*`）、`pattern-catalog/PATTERN-INDEX.md`（复合业务标杆 `PAT-*`）、`patterns/`（微规则与文案）；可视化件跑 `node tools/viz-ref.js "<KEY#VARIANT>" --embed` 取作用域隔离样式与真身 DOM（动态图配合 `viz-engine.js`） | 模板 ID + 精确型号 `PAT-*` / `VIZ2-KEY#VARIANT` + 真身特征类名，能直接无损嵌入说明书 |
 | **③ Token** | `comp-*` 组件规范 + `tokens-cheatsheet.md` | 真实 idux 组件名 + 尺寸 / 色值 / 间距的**具体值**（如 `32px` / `#1C6EFF` / `r2`） |
 
 ### 二、三条执行铁律

@@ -61,7 +61,7 @@ graph TD
     
     subgraph Assets ["03-design-assets/ (统一设计资产库)"]
         Comps["components/ (20+ 基础原子组件 + idux 组件映射)"]
-        Feature["feature/ (高频功能模块: 批量编辑/导入/导出/执行周期/标签/优先级)"]
+        PatternCat["pattern-catalog/ (复合业务模式标杆 PAT-*：含原批量/导入/导出/周期/标签/优先级)"]
         Pages["page-templates/ (页面类型与布局: 01-page-types)"]
         Patterns["patterns/ (通用设计范式 01~06: 导航/表格/表单/交互/状态/文案)"]
         PKB["product-lines-knowledge/ (产线导航知识库: SASE / XDR / aES)"]
@@ -93,7 +93,7 @@ graph TD
 | └─ [`c-execute-tuning/`](02-detail-tuning-design/c-execute-tuning/) | **c. 局部调优补丁执行** | [`c-局部调优补丁执行模板.md`](02-detail-tuning-design/c-execute-tuning/c-局部调优补丁执行模板.md) (生成针对局部模块的精准补丁 Prompt 与通俗设计说明)。 |
 | **`03-design-assets/`** | **【统一设计资产库基座】** | **提供客观数值、组件映射、页面模板、设计范式与产线导航知识支撑** |
 | ├─ [`components/`](03-design-assets/components/) | **基础原子组件规范 (20+) & idux 组件映射** | 包含 20+ 原子组件规范及 `idux-component-map.md`（语义到 `IxButton` / `IxTable` 等标准调用契约）。 |
-| ├─ [`feature/`](03-design-assets/feature/) | **高频业务功能模块规范** | 包含批量编辑、导入、导出、执行周期、优先级配置、标签管理等通用业务功能交互设计标准。 |
+| ├─ [`pattern-catalog/`](03-design-assets/pattern-catalog/PATTERN-INDEX.md) | **复合业务模式标杆库 (`PAT-*`)** | L3 高体验复合模式真源（含总索引 [`PATTERN-INDEX.md`](03-design-assets/pattern-catalog/PATTERN-INDEX.md)、预览画廊 [`pattern-gallery.html`](03-design-assets/pattern-catalog/pattern-gallery.html) 及 `06-standard-features/` 批量编辑/导入/导出/执行周期/优先级/标签管理标准规范；原 `feature/` 已合并迁入）。 |
 | ├─ [`page-templates/`](03-design-assets/page-templates/) | **页面类型与模板库** | `01-page-types.md` 标准页面类型、布局结构与骨架选型。 |
 | ├─ [`patterns/`](03-design-assets/patterns/) | **通用设计范式库 (01~06)** | 导航与层级、表格、表单、交互、状态、文案术语规范。 |
 | ├─ [`product-lines-knowledge/`](03-design-assets/product-lines-knowledge/) | **产线设计与导航知识库** | 按 SASE (aTrust/SASE)、XDR、aES (DR) 分目录纳管产线菜单层级、导航路径与业务归属。 |

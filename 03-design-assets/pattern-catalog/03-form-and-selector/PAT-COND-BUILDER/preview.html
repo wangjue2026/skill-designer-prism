@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-COND-BUILDER · 条件 / 规则组合构建器标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .rel-strip {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 12px; margin-bottom: 12px;
+      background: var(--color-graphite-l50); border-radius: 2px;
+      font-size: 12px; color: var(--color-graphite-d30);
+    }
+    .cond-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .cond-field { width: 164px; flex-shrink: 0; }
+    .cond-op { width: 112px; flex-shrink: 0; }
+    .cond-val { flex: 1; min-width: 180px; }
+    .cond-val .sd-input, .cond-val .sd-select { width: 100%; }
+
+    /* Nested tree (left rail + clean surface nesting) */
+    .grp-box {
+      display: flex; align-items: stretch; gap: 12px;
+      padding: 12px; border-radius: 2px;
+      border: 1px solid var(--color-graphite-l30);
+      background: var(--color-white);
+      margin-bottom: 8px;
+    }
+    .grp-box.depth-2 { background: var(--color-graphite-l50); }
+    .grp-box.depth-3 { background: var(--color-white); border-style: dashed; }
+
+    .logic-rail {
+      width: 32px; flex-shrink: 0; position: relative;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .logic-rail::before {
+      content: ""; position: absolute; top: 6px; bottom: 6px; left: 50%;
+      width: 1px; background: var(--color-blue-l10); transform: translateX(-50%);
+    }
+    .logic-rail.is-or::before { background: var(--color-brown); }
+
+    .logic-btn {
+      position: relative; z-index: 1;
+      height: 24px; min-width: 28px; padding: 0 6px;
+      border-radius: 2px; border: 1px solid var(--color-blue);
+      background: var(--color-blue-l50); color: var(--color-blue);
+      font-family: inherit; font-size: 12px; font-weight: 500;
+      cursor: pointer; outline: none; transition: all 150ms;
+    }
+    .logic-btn:hover { background: var(--color-blue); color: var(--color-white); }
+    .logic-rail.is-or .logic-btn {
+      border-color: var(--color-brown);
+      background: #FFFAE8;
+      color: var(--color-brown-d10);
+    }
+    .logic-rail.is-or .logic-btn:hover { background: var(--color-brown); color: var(--color-white); }
+
+    .grp-body { flex: 1; min-width: 0; }
+    .grp-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; font-size: 12px; color: var(--color-graphite-d10);
+    }
+    .grp-acts { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+    .expr-alert { margin-top: 12px; }
+    .expr-code { font-family: var(--font-mono); color: var(--color-graphite-d40); word-break: break-all; }
+    .status-note { font-size: 12px; margin-left: 4px; }
+    .status-note.ok { color: var(--color-turquoise-d10); }
+    .status-note.err { color: var(--color-red-d10); }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-COND-BUILDER</span>
+        <h1 class="sd-head-title">条件 / 规则组合构建器标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 comp-select / comp-input / comp-button / comp-alert：32px 控件基线 · 三级联动 · 左竖线导轨「且/或」切换 · 严格 ≤3 层嵌套与行内空值报错</div>
+    </div>
+    <div class="sd-seg-group" role="tablist">
+      <button type="button" class="sd-seg-item active" data-view="all">双变体总览</button>
+      <button type="button" class="sd-seg-item" data-view="inline">#INLINE 扁平横排</button>
+      <button type="button" class="sd-seg-item" data-view="nested">#NESTED 嵌套分组树</button>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Variant 1: #INLINE -->
+    <section class="sd-card" id="sec-inline">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-COND-BUILDER#INLINE</span>
+          <h2 class="sd-card-title">单层扁平横排条件行（适用 ≤8 条单层规则）</h2>
+        </div>
+        <button type="button" class="sd-btn sd-btn-primary" onclick="validateInline()">校验规则</button>
+      </div>
+
+      <div class="rel-strip">
+        <span>满足以下</span>
+        <select class="sd-select" id="inline-rel" style="width:128px;height:28px;padding-top:3px;padding-bottom:3px;" onchange="renderInline()">
+          <option value="AND">全部（且 / AND）</option>
+          <option value="OR">任一（或 / OR）</option>
+        </select>
+        <span>条件时命中分组（仅剩最后 1 条时删除按钮置灰禁用）</span>
+      </div>
+
+      <div id="inline-rows"></div>
+
+      <div class="grp-acts">
+        <button type="button" class="sd-btn sd-btn-dashed" onclick="addInlineRow()">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 2V10M2 6H10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          添加条件
+        </button>
+        <span class="status-note" id="inline-msg"></span>
+      </div>
+
+      <div class="sd-alert sd-alert-info expr-alert">
+        <span class="sd-alert-icon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2V11.2M8 4.8V5.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </span>
+        <div><span>实时逻辑表达式：</span><span class="expr-code" id="inline-expr"></span></div>
+      </div>
+    </section>
+
+    <!-- Variant 2: #NESTED -->
+    <section class="sd-card" id="sec-nested">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-COND-BUILDER#NESTED</span>
+          <h2 class="sd-card-title">可嵌套「且/或」分组树（左竖线导轨 · 严格 ≤3 层）</h2>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="sd-btn sd-btn-primary" onclick="validateTree()">校验嵌套规则</button>
+          <button type="button" class="sd-btn" onclick="injectInvalidDemo()">演示空值报错态</button>
+        </div>
+      </div>
+
+      <div id="tree-root"></div>
+
+      <div class="sd-alert sd-alert-info expr-alert">
+        <span class="sd-alert-icon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2V11.2M8 4.8V5.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        </span>
+        <div style="flex:1;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div><span>转译逻辑树：</span><span class="expr-code" id="tree-expr"></span></div>
+          <span class="status-note" id="tree-msg"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FIELD_META = {
+      risk: { label: '风险等级', ops: ['等于', '不等于', '高于'], type: 'enum', options: ['高危', '中危', '低危'] },
+      port: { label: '暴露端口', ops: ['等于', '属于列表', '范围'], type: 'text', placeholder: '例如：22, 445, 3389' },
+      cidr: { label: '源 IP 网段', ops: ['属于网段', '不属于网段', '精确匹配'], type: 'text', placeholder: '例如：10.24.0.0/16' },
+      tag:  { label: '资产业务标签', ops: ['包含', '不包含'], type: 'enum', options: ['核心交易库', 'DMZ 跳板机', '研发构建机', '互联网入口'] },
+      conf: { label: '路径置信度(%)', ops: ['≥', '>', '≤'], type: 'number', placeholder: '0 - 100' },
+    };
+
+    const ICON_DEL = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 4H11M5.2 4V2.8C5.2 2.5 5.4 2.3 5.7 2.3H8.3C8.6 2.3 8.8 2.5 8.8 2.8V4M4.2 4L4.7 11.2C4.7 11.5 5 11.7 5.3 11.7H8.7C9 11.7 9.3 11.5 9.3 11.2L9.8 4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICON_PLUS = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 2V10M2 6H10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
+
+    let inlineData = [
+      { id: 1, field: 'tag', op: '包含', val: '核心交易库', err: '' },
+      { id: 2, field: 'port', op: '属于列表', val: '22, 445', err: '' },
+      { id: 3, field: 'conf', op: '≥', val: '80', err: '' },
+    ];
+    let nextId = 100;
+
+    function renderValControl(item, fnCall) {
+      const m = FIELD_META[item.field];
+      if (m.type === 'enum') {
+        const opts = ['<option value="">请选择</option>'].concat(m.options.map(o => `<option value="${o}" ${item.val === o ? 'selected' : ''}>${o}</option>`)).join('');
+        return `<select class="sd-select ${item.err ? 'is-error' : ''} ${!item.val ? 'is-placeholder' : ''}" onchange="${fnCall}(this.value)">${opts}</select>`;
+      }
+      return `<input class="sd-input ${item.err ? 'is-error' : ''}" type="${m.type === 'number' ? 'number' : 'text'}" placeholder="${m.placeholder}" value="${String(item.val || '').replace(/"/g,'&quot;')}" oninput="${fnCall}(this.value)" />`;
+    }
+
+    function renderInline() {
+      document.getElementById('inline-rows').innerHTML = inlineData.map(r => {
+        const m = FIELD_META[r.field];
+        const fOpts = Object.entries(FIELD_META).map(([k, v]) => `<option value="${k}" ${r.field === k ? 'selected' : ''}>${v.label}</option>`).join('');
+        const opOpts = m.ops.map(o => `<option value="${o}" ${r.op === o ? 'selected' : ''}>${o}</option>`).join('');
+        return `
+          <div class="cond-row">
+            <select class="sd-select cond-field" onchange="setInlineField(${r.id}, this.value)">${fOpts}</select>
+            <select class="sd-select cond-op" onchange="setInlineOp(${r.id}, this.value)">${opOpts}</select>
+            <div class="cond-val">
+              ${renderValControl(r, `setInlineVal.bind(null, ${r.id})`)}
+              ${r.err ? `<div class="sd-field-error">${r.err}</div>` : ''}
+            </div>
+            <button type="button" class="sd-btn-icon" ${inlineData.length <= 1 ? 'disabled title="至少保留 1 条条件"' : 'title="删除条件"'} onclick="delInlineRow(${r.id})">${ICON_DEL}</button>
+          </div>
+        `;
+      }).join('');
+      const rel = document.getElementById('inline-rel').value;
+      document.getElementById('inline-expr').textContent = inlineData.map(r => `${FIELD_META[r.field].label} ${r.op} "${r.val || '未填'}"`).join(` ${rel} `);
+    }
+
+    function setInlineField(id, f) { const r = inlineData.find(x => x.id === id); r.field = f; r.op = FIELD_META[f].ops[0]; r.val = ''; r.err = ''; renderInline(); }
+    function setInlineOp(id, op) { inlineData.find(x => x.id === id).op = op; renderInline(); }
+    function setInlineVal(id, v) { const r = inlineData.find(x => x.id === id); r.val = v; r.err = ''; renderInline(); }
+    function addInlineRow() { inlineData.push({ id: ++nextId, field: 'cidr', op: FIELD_META.cidr.ops[0], val: '', err: '' }); renderInline(); }
+    function delInlineRow(id) { if (inlineData.length <= 1) return; inlineData = inlineData.filter(x => x.id !== id); renderInline(); }
+    function validateInline() {
+      let bad = 0;
+      inlineData.forEach(r => { if (!String(r.val || '').trim()) { r.err = '请填写或选择条件值'; bad++; } else r.err = ''; });
+      const msg = document.getElementById('inline-msg');
+      msg.className = 'status-note ' + (bad ? 'err' : 'ok');
+      msg.textContent = bad ? `存在 ${bad} 项空值未填，请按行内标红补齐` : '校验通过';
+      renderInline();
+    }
+
+    let treeData = {
+      id: 1, type: 'group', logic: 'AND', children: [
+        { id: 2, type: 'cond', field: 'risk', op: '等于', val: '高危', err: '' },
+        {
+          id: 3, type: 'group', logic: 'OR', children: [
+            { id: 4, type: 'cond', field: 'cidr', op: '属于网段', val: '10.24.0.0/16', err: '' },
+            {
+              id: 5, type: 'group', logic: 'AND', children: [
+                { id: 6, type: 'cond', field: 'port', op: '属于列表', val: '445, 3389', err: '' },
+                { id: 7, type: 'cond', field: 'conf', op: '≥', val: '85', err: '' },
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    function findNode(node, id, parent = null) {
+      if (node.id === id) return { node, parent };
+      if (node.children) { for (const c of node.children) { const h = findNode(c, id, node); if (h) return h; } }
+      return null;
+    }
+
+    function renderGroup(grp, depth) {
+      const isOr = grp.logic === 'OR';
+      const childrenHtml = grp.children.map(ch => {
+        if (ch.type === 'group') return renderGroup(ch, depth + 1);
+        const m = FIELD_META[ch.field];
+        const fOpts = Object.entries(FIELD_META).map(([k, v]) => `<option value="${k}" ${ch.field === k ? 'selected' : ''}>${v.label}</option>`).join('');
+        const opOpts = m.ops.map(o => `<option value="${o}" ${ch.op === o ? 'selected' : ''}>${o}</option>`).join('');
+        const onlyOne = grp.children.length <= 1;
+        return `
+          <div class="cond-row">
+            <select class="sd-select cond-field" onchange="setTreeField(${ch.id}, this.value)">${fOpts}</select>
+            <select class="sd-select cond-op" onchange="setTreeOp(${ch.id}, this.value)">${opOpts}</select>
+            <div class="cond-val">
+              ${renderValControl(ch, `setTreeVal.bind(null, ${ch.id})`)}
+              ${ch.err ? `<div class="sd-field-error">${ch.err}</div>` : ''}
+            </div>
+            <button type="button" class="sd-btn-icon" ${onlyOne ? 'disabled title="当前分组至少保留 1 条条件"' : 'title="删除条件"'} onclick="delTreeNode(${ch.id})">${ICON_DEL}</button>
+          </div>
+        `;
+      }).join('');
+
+      const canSub = depth < 3;
+      return `
+        <div class="grp-box depth-${depth}">
+          <div class="logic-rail ${isOr ? 'is-or' : ''}">
+            <button type="button" class="logic-btn" title="点击切换 且 / 或" onclick="toggleGroupLogic(${grp.id})">${isOr ? '或' : '且'}</button>
+          </div>
+          <div class="grp-body">
+            <div class="grp-hd">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="sd-tag sd-tag-gray">L${depth} 条件组</span>
+                <span>组内满足 <span style="color:var(--color-graphite-d40);font-weight:500;">${isOr ? '任一（或）' : '全部（且）'}</span></span>
+              </div>
+              ${depth > 1 ? `<button type="button" class="sd-link" onclick="delTreeNode(${grp.id})">移除子组</button>` : ''}
+            </div>
+            ${childrenHtml}
+            <div class="grp-acts">
+              <button type="button" class="sd-btn sd-btn-dashed" onclick="addTreeCond(${grp.id})">${ICON_PLUS} 添加条件</button>
+              <button type="button" class="sd-btn sd-btn-dashed" ${canSub ? '' : 'disabled title="最多支持 3 层嵌套，避免规则不可读"'} onclick="addTreeGroup(${grp.id})">${ICON_PLUS} 添加子条件组${canSub ? '' : '（已达 3 层上限）'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function exprOf(n) {
+      if (n.type === 'cond') return `${FIELD_META[n.field].label} ${n.op} "${n.val || '未填'}"`;
+      return '(' + n.children.map(exprOf).join(` ${n.logic} `) + ')';
+    }
+    function renderTree() {
+      document.getElementById('tree-root').innerHTML = renderGroup(treeData, 1);
+      document.getElementById('tree-expr').textContent = exprOf(treeData);
+    }
+    function toggleGroupLogic(id) { const h = findNode(treeData, id); if (h) h.node.logic = h.node.logic === 'AND' ? 'OR' : 'AND'; renderTree(); }
+    function setTreeField(id, f) { const h = findNode(treeData, id); if (h) { h.node.field = f; h.node.op = FIELD_META[f].ops[0]; h.node.val = ''; h.node.err = ''; } renderTree(); }
+    function setTreeOp(id, op) { const h = findNode(treeData, id); if (h) h.node.op = op; renderTree(); }
+    function setTreeVal(id, v) { const h = findNode(treeData, id); if (h) { h.node.val = v; h.node.err = ''; } renderTree(); }
+    function addTreeCond(gid) { const h = findNode(treeData, gid); if (h) h.node.children.push({ id: ++nextId, type: 'cond', field: 'tag', op: FIELD_META.tag.ops[0], val: '', err: '' }); renderTree(); }
+    function addTreeGroup(gid) { const h = findNode(treeData, gid); if (h) h.node.children.push({ id: ++nextId, type: 'group', logic: 'OR', children: [{ id: ++nextId, type: 'cond', field: 'port', op: FIELD_META.port.ops[0], val: '', err: '' }] }); renderTree(); }
+    function delTreeNode(id) { const h = findNode(treeData, id); if (!h || !h.parent || h.parent.children.length <= 1) return; h.parent.children = h.parent.children.filter(c => c.id !== id); renderTree(); }
+    function walkValidate(n) {
+      let bad = 0;
+      if (n.type === 'cond') { if (!String(n.val || '').trim()) { n.err = '条件值不能为空，请补全后再提交'; bad++; } else n.err = ''; }
+      else n.children.forEach(c => bad += walkValidate(c));
+      return bad;
+    }
+    function validateTree() {
+      const bad = walkValidate(treeData);
+      const msg = document.getElementById('tree-msg');
+      msg.className = 'status-note ' + (bad ? 'err' : 'ok');
+      msg.textContent = bad ? `检测到 ${bad} 条规则值为空` : '嵌套规则校验通过';
+      renderTree();
+    }
+    function injectInvalidDemo() { const h = findNode(treeData, 6); if (h) h.node.val = ''; validateTree(); }
+
+    document.querySelectorAll('.sd-seg-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sd-seg-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const v = btn.dataset.view;
+        document.getElementById('sec-inline').classList.toggle('is-hidden', v === 'nested');
+        document.getElementById('sec-nested').classList.toggle('is-hidden', v === 'inline');
+      });
+    });
+
+    renderInline();
+    renderTree();
+  </script>
+</body>
+</html>

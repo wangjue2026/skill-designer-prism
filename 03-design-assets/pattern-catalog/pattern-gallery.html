@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pattern Catalog · 复合业务模式标杆画廊（SeerDesign 真实组件版）</title>
+  <link rel="stylesheet" href="assets/seer-ui.css" />
+  <style>
+    .gal-main { max-width: 1400px; margin: 16px auto; padding: 0 24px 48px; }
+    .gal-sec { margin-bottom: 24px; }
+    .gal-h2 {
+      margin: 0 0 12px; padding-left: 10px;
+      border-left: 3px solid var(--color-blue);
+      font-size: 14px; line-height: 22px; font-weight: 600; color: var(--color-graphite-d40);
+    }
+    .workbench {
+      background: var(--color-white);
+      border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .wb-bar {
+      padding: 8px 16px;
+      background: var(--color-graphite-l50);
+      border-bottom: 1px solid var(--color-graphite-l30);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .wb-links { display: flex; align-items: center; gap: 8px; }
+    .wb-frame { width: 100%; height: 760px; border: none; display: block; background: var(--color-graphite-l50); }
+
+    .gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 12px; }
+    .pat-card {
+      background: var(--color-white);
+      border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px;
+      padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 150ms, box-shadow 150ms;
+    }
+    .pat-card.is-clickable { cursor: pointer; }
+    .pat-card.is-clickable:hover, .pat-card.is-active {
+      border-color: var(--color-blue);
+      box-shadow: var(--dropshadow-s1);
+    }
+    .pat-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pat-title { font-size: 14px; line-height: 22px; font-weight: 600; color: var(--color-graphite-d40); }
+    .pat-desc { font-size: 12px; line-height: 20px; color: var(--color-graphite-d10); }
+    .pat-meta {
+      margin-top: auto; padding-top: 8px;
+      border-top: 1px solid var(--color-graphite-l40);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--color-graphite-d10);
+    }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head" style="position:sticky;top:0;z-index:20;">
+    <div class="sd-head-main">
+      <h1 class="sd-head-title">Pattern Catalog · 复合业务模式标杆画廊</h1>
+      <div class="sd-head-desc">03-design-assets/pattern-catalog/ ｜ 100% 基于 SeerDesign 组件规范（comp-table / comp-button / comp-modal / comp-select / comp-tag / comp-alert / comp-tabs）绘制</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <span class="sd-tag sd-tag-green">Batch P1：4/4 已入库</span>
+      <span class="sd-id-tag">SeerDesign v2.1</span>
+    </div>
+  </header>
+
+  <main class="gal-main">
+    <section class="gal-sec">
+      <h2 class="gal-h2">Batch P1 · 高保真核心标杆实时预览台（4 项已入库）</h2>
+
+      <div class="workbench">
+        <div class="wb-bar">
+          <div class="sd-seg-group" id="wb-tabs">
+            <button type="button" class="sd-seg-item active heavy" data-key="table">PAT-TABLE-PRO · 现代台账</button>
+            <button type="button" class="sd-seg-item" data-key="cond">PAT-COND-BUILDER · 条件构建器</button>
+            <button type="button" class="sd-seg-item" data-key="confirm">PAT-CONFIRM-TIER · 四档确认</button>
+            <button type="button" class="sd-seg-item" data-key="states">PAT-STATES-6 · 部分失败与六态</button>
+          </div>
+          <div class="wb-links">
+            <a class="sd-btn" id="wb-open-preview" href="01-table-and-list/PAT-TABLE-PRO/preview.html" target="_blank" style="text-decoration:none;">新窗口打开预览</a>
+            <a class="sd-btn" id="wb-open-spec" href="01-table-and-list/PAT-TABLE-PRO/spec.md" target="_blank" style="text-decoration:none;">查看规格 spec.md</a>
+          </div>
+        </div>
+        <iframe class="wb-frame" id="wb-frame" src="01-table-and-list/PAT-TABLE-PRO/preview.html" title="Batch P1 高保真交互标杆预览"></iframe>
+      </div>
+
+      <div class="gal-grid">
+        <div class="pat-card is-clickable is-active" data-card="table" onclick="selectPattern('table')">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-TABLE-PRO</span><span class="sd-tag sd-tag-green">标杆已入库</span></div>
+          <div class="pat-title">现代高密 B 端台账标杆</div>
+          <div class="pat-desc">#MANAGE 管理台账（32px 工具栏、32px 无圆角表头、40px 行高、12px/400 字阶、24px 蓝圆分页、列设置）+ #ANALYZE 研判台账（点状状态、微占比条、冻结操作列）。</div>
+          <div class="pat-meta">
+            <span>D02-EP01 / D03 / D09 / D10</span>
+            <span>
+              <a class="sd-link" href="01-table-and-list/PAT-TABLE-PRO/preview.html" target="_blank" onclick="event.stopPropagation()">预览</a><span class="sd-link-sep"></span><a class="sd-link" href="01-table-and-list/PAT-TABLE-PRO/spec.md" target="_blank" onclick="event.stopPropagation()">规范</a>
+            </span>
+          </div>
+        </div>
+
+        <div class="pat-card is-clickable" data-card="cond" onclick="selectPattern('cond')">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-COND-BUILDER</span><span class="sd-tag sd-tag-green">标杆已入库</span></div>
+          <div class="pat-title">条件 / 规则组合构建器</div>
+          <div class="pat-desc">#INLINE 扁平横排条件行 + #NESTED 左竖线缩进「且/或」分组树（≤3 层硬控、三级联动、行内报错与无边框信息条回显）。</div>
+          <div class="pat-meta">
+            <span>D02-EP05 / D07-EP03</span>
+            <span>
+              <a class="sd-link" href="03-form-and-selector/PAT-COND-BUILDER/preview.html" target="_blank" onclick="event.stopPropagation()">预览</a><span class="sd-link-sep"></span><a class="sd-link" href="03-form-and-selector/PAT-COND-BUILDER/spec.md" target="_blank" onclick="event.stopPropagation()">规范</a>
+            </span>
+          </div>
+        </div>
+
+        <div class="pat-card is-clickable" data-card="confirm" onclick="selectPattern('confirm')">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-CONFIRM-TIER</span><span class="sd-tag sd-tag-green">标杆已入库</span></div>
+          <div class="pat-title">四档分级破坏性确认与影响面试算</div>
+          <div class="pat-desc">严格对齐 comp-modal 与 comp-alert：48px 无底线标题、32px 内容边距、56px 无顶线底部「主左取消右」14px 按钮、#FFFAF2 无边框告警条。</div>
+          <div class="pat-meta">
+            <span>D05-EP01 / EP03 / EP04</span>
+            <span>
+              <a class="sd-link" href="04-feedback-and-confirm/PAT-CONFIRM-TIER/preview.html" target="_blank" onclick="event.stopPropagation()">预览</a><span class="sd-link-sep"></span><a class="sd-link" href="04-feedback-and-confirm/PAT-CONFIRM-TIER/spec.md" target="_blank" onclick="event.stopPropagation()">规范</a>
+            </span>
+          </div>
+        </div>
+
+        <div class="pat-card is-clickable" data-card="states" onclick="selectPattern('states')">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-STATES-6</span><span class="sd-tag sd-tag-green">标杆已入库</span></div>
+          <div class="pat-title">批量部分失败清单 + 六态标准占位</div>
+          <div class="pat-desc">#PARTIAL-FAIL 720px 标准弹窗（下划线 Tab + 32px 表头清单 + 仅重试可恢复项）+ 五类标准占位（含 AAA 无权限双轨）。</div>
+          <div class="pat-meta">
+            <span>D04-EP01~03 / D05-EP02</span>
+            <span>
+              <a class="sd-link" href="04-feedback-and-confirm/PAT-STATES-6/preview.html" target="_blank" onclick="event.stopPropagation()">预览</a><span class="sd-link-sep"></span><a class="sd-link" href="04-feedback-and-confirm/PAT-STATES-6/spec.md" target="_blank" onclick="event.stopPropagation()">规范</a>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="gal-sec">
+      <h2 class="gal-h2">Batch P2 · 次优重绘核心标杆（4 项 · 过渡期按正式 ID 路由）</h2>
+      <div class="gal-grid">
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-PICKER-MASS</span><span class="sd-tag sd-tag-amber">待重绘 · Batch P2</span></div>
+          <div class="pat-title">海量对象选择器</div>
+          <div class="pat-desc">#MODAL-LIST 带筛选弹窗列表选择器（千级）+ #TRANSFER 现代双/三栏穿梭器（万级）。</div>
+          <div class="pat-meta"><span>上游路由：D02-EP02 / D07-EP02</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FILTER-BAR / TIME</span><span class="sd-tag sd-tag-amber">待重绘 · Batch P2</span></div>
+          <div class="pat-title">列表筛选区组合 + 时间/时刻复合件</div>
+          <div class="pat-desc">常规筛选工具栏、研判级简易/SPL 双态检索栏 + 标准左快捷右区间时间筛选器。</div>
+          <div class="pat-meta"><span>上游路由：D09-EP01/02/04/10 / D12-EP03</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-CARD-TASK</span><span class="sd-tag sd-tag-amber">待重绘 · Batch P2</span></div>
+          <div class="pat-title">单列任务卡片流</div>
+          <div class="pat-desc">字段不对称台账标杆：左属性摘要 + 中成对指标 + 右状态与卡头动作（含折叠态）。</div>
+          <div class="pat-meta"><span>上游路由：D02-EP01 ⑥ / D03-EP08</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-AI-CONFIDENCE / BELL</span><span class="sd-tag sd-tag-amber">待重绘 · Batch P2</span></div>
+          <div class="pat-title">置信度/缺失度块 & 后台任务通知中心</div>
+          <div class="pat-desc">排障可信度降级与证据齐全度提示条 + 异步导出/长耗时任务铃铛气泡面板。</div>
+          <div class="pat-meta"><span>上游路由：D04 / D10-EP03/07</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="gal-sec">
+      <h2 class="gal-h2">06-standard-features · 已入册标准业务能力规范（6 项，原 feature/ 合并迁入）</h2>
+      <div class="gal-grid">
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FEAT-IMPORT</span><span class="sd-tag sd-tag-green">规范已入册</span></div>
+          <div class="pat-title">批量导入流程套件</div>
+          <div class="pat-desc">模板下载、上传、冲突策略、导入进度、异常行在线修正与部分失败结果弹窗。</div>
+          <div class="pat-meta"><span>06-standard-features/import.md</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FEAT-EXPORT</span><span class="sd-tag sd-tag-green">口径已统一</span></div>
+          <div class="pat-title">数据导出套件（三档分流）</div>
+          <div class="pat-desc">中小表气泡直出 / 字段配置+大表后台通知下载 / 超上限提交前拦截。</div>
+          <div class="pat-meta"><span>06-standard-features/export.md</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FEAT-BATCH-EDIT</span><span class="sd-tag sd-tag-green">规范已入册</span></div>
+          <div class="pat-title">批量编辑多属性套件</div>
+          <div class="pat-desc">属性级复选开关（勾选才改、未勾选保留原值），容器与新增态一致。</div>
+          <div class="pat-meta"><span>06-standard-features/batch-edit.md</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FEAT-EXEC-CYCLE</span><span class="sd-tag sd-tag-green">规范已入册</span></div>
+          <div class="pat-title">执行周期配置控件组</div>
+          <div class="pat-desc">每天 / 每周 / 每月三粒度联动规则与执行时刻配置。</div>
+          <div class="pat-meta"><span>06-standard-features/execution-cycle.md</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FEAT-PRIORITY</span><span class="sd-tag sd-tag-green">规范已入册</span></div>
+          <div class="pat-title">策略/规则优先级配置</div>
+          <div class="pat-desc">目标策略 + 之前/之后双选择框横向组合，覆盖新增与批量移动场景。</div>
+          <div class="pat-meta"><span>06-standard-features/priority-configuration.md</span></div>
+        </div>
+        <div class="pat-card">
+          <div class="pat-hd"><span class="sd-id-tag">PAT-FEAT-TAG</span><span class="sd-tag sd-tag-green">规范已入册</span></div>
+          <div class="pat-title">标签配置与标签管理</div>
+          <div class="pat-desc">对象打标新建与标签台账引用维护双入口数据源联动规范。</div>
+          <div class="pat-meta"><span>06-standard-features/tag-management.md</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const PATTERNS = {
+      table:   { preview: '01-table-and-list/PAT-TABLE-PRO/preview.html',          spec: '01-table-and-list/PAT-TABLE-PRO/spec.md' },
+      cond:    { preview: '03-form-and-selector/PAT-COND-BUILDER/preview.html',    spec: '03-form-and-selector/PAT-COND-BUILDER/spec.md' },
+      confirm: { preview: '04-feedback-and-confirm/PAT-CONFIRM-TIER/preview.html', spec: '04-feedback-and-confirm/PAT-CONFIRM-TIER/spec.md' },
+      states:  { preview: '04-feedback-and-confirm/PAT-STATES-6/preview.html',     spec: '04-feedback-and-confirm/PAT-STATES-6/spec.md' },
+    };
+
+    function selectPattern(key) {
+      const p = PATTERNS[key];
+      if (!p) return;
+      document.getElementById('wb-frame').src = p.preview;
+      document.getElementById('wb-open-preview').href = p.preview;
+      document.getElementById('wb-open-spec').href = p.spec;
+      document.querySelectorAll('#wb-tabs .sd-seg-item').forEach(t => {
+        const hit = t.dataset.key === key;
+        t.classList.toggle('active', hit);
+        t.classList.toggle('heavy', hit);
+      });
+      document.querySelectorAll('.pat-card[data-card]').forEach(c => c.classList.toggle('is-active', c.dataset.card === key));
+    }
+
+    document.querySelectorAll('#wb-tabs .sd-seg-item').forEach(t => {
+      t.addEventListener('click', () => selectPattern(t.dataset.key));
+    });
+  </script>
+</body>
+</html>

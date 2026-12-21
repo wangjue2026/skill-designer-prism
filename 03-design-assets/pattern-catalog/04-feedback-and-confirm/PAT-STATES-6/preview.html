@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-STATES-6 · 批量部分成功清单 & 六态标准化占位套件</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .stage-center {
+      background: var(--color-graphite-l40);
+      border-radius: 2px;
+      padding: 24px 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .pf-summary-row {
+      margin-bottom: 12px;
+    }
+    .num-ok { font-weight: 600; color: var(--color-turquoise-d10); font-variant-numeric: tabular-nums; }
+    .num-warn { font-weight: 600; color: var(--color-orange); font-variant-numeric: tabular-nums; }
+
+    /* Five State Placeholders Grid */
+    .states-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 1080px) { .states-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .states-grid { grid-template-columns: 1fr; } }
+
+    .st-box {
+      border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px;
+      background: var(--color-white);
+      display: flex;
+      flex-direction: column;
+    }
+    .st-hd {
+      height: 36px; padding: 0 12px;
+      background: var(--color-graphite-l50);
+      border-bottom: 1px solid var(--color-graphite-l30);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .st-bd {
+      padding: 24px 20px; flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; min-height: 210px;
+    }
+    .st-title {
+      font-size: 14px; line-height: 22px; font-weight: 500;
+      color: var(--color-graphite-d40); margin: 12px 0 4px;
+    }
+    .st-desc {
+      font-size: 12px; line-height: 20px; color: var(--color-graphite-d10);
+      margin: 0 0 14px; max-width: 268px;
+    }
+
+    /* Skeleton */
+    .skel-col { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+    .skel-line {
+      height: 12px; border-radius: 2px;
+      background: linear-gradient(90deg, #EDF1F7 25%, #E1E5EB 50%, #EDF1F7 75%);
+      background-size: 200% 100%;
+      animation: skelMove 1.6s infinite;
+    }
+    @keyframes skelMove { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .is-hidden { display: none !important; }
+
+    /* Action-level no-auth demo */
+    .auth-split {
+      display: flex; align-items: center; justify-content: space-around;
+      gap: 24px; width: 100%; flex-wrap: wrap; text-align: left;
+    }
+    .auth-vsep { width: 1px; height: 140px; background: var(--color-graphite-l30); }
+    .auth-bar-demo {
+      margin-top: 10px; padding: 10px 12px; border-radius: 2px;
+      background: var(--color-graphite-l50);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 12px; color: var(--color-graphite-d10);
+    }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-STATES-6</span>
+        <h1 class="sd-head-title">批量部分成功清单 & 六态标准化占位套件</h1>
+      </div>
+      <div class="sd-head-desc">对齐 comp-modal / comp-tabs / comp-table / comp-alert / 05-state-patterns：逐项失败回执（严禁 Toast 吞明细）+ 骨架/空态/失败重试/无权限双轨</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Section A: #PARTIAL-FAIL -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-STATES-6#PARTIAL-FAIL</span>
+          <h2 class="sd-card-title">批量操作部分成功 / 跳过结果弹窗（720px 标准弹窗）</h2>
+        </div>
+        <span class="sd-card-sub">默认切至「仅看失败 / 跳过」下划线 Tab，区分可重试网络异常与状态机安全跳过</span>
+      </div>
+
+      <div class="stage-center">
+        <div class="sd-modal sd-modal-720">
+          <div class="sd-modal-hd">
+            <h3 class="sd-modal-title">批量执行结果</h3>
+            <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭批量结果弹窗')">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+
+          <div class="sd-modal-bd">
+            <div class="sd-confirm-body" style="margin-bottom:14px;">
+              <span class="sd-confirm-icon" aria-hidden="true">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                  <circle cx="20" cy="20" r="19" fill="#FFFAE8"/>
+                  <circle cx="20" cy="20" r="14" fill="#FDAA1D"/>
+                  <path d="M20 13V22" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+                  <circle cx="20" cy="27" r="1.7" fill="#FFFFFF"/>
+                </svg>
+              </span>
+              <div class="sd-confirm-content">
+                <p class="sd-confirm-lead">批量推进遏制点状态已完成（部分跳过）</p>
+                <p class="sd-confirm-desc" id="pf-banner-txt">共提交 12 项：成功 <span class="num-ok">9</span> 项，失败或跳过 <span class="num-warn">3</span> 项（其中 1 项支持一键重试，2 项因状态机锁态安全跳过）。</p>
+              </div>
+            </div>
+
+            <div class="pf-summary-row">
+              <div class="sd-underline-tabs">
+                <button type="button" class="sd-utab active" id="tab-fail" onclick="setPfFilter('fail')">仅看失败 / 跳过 (3)</button>
+                <button type="button" class="sd-utab" id="tab-all" onclick="setPfFilter('all')">全部回执抽样 (5)</button>
+              </div>
+            </div>
+
+            <div class="sd-table-wrap">
+              <table class="sd-table">
+                <thead>
+                  <tr>
+                    <th style="width:170px;">对象名称</th>
+                    <th style="width:88px;">结果</th>
+                    <th>失败 / 跳过原因</th>
+                    <th style="width:92px;">处理建议</th>
+                  </tr>
+                </thead>
+                <tbody id="pf-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sd-modal-ft">
+            <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" id="btn-retry" onclick="retryFailed()">仅重试可恢复项 (1)</button>
+            <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已导出失败明细 CSV')">导出失败清单</button>
+            <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已关闭结果弹窗')">关闭</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section B: 5 Standardized Visual Placeholders -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-STATES-6#PLACEHOLDERS</span>
+          <h2 class="sd-card-title">标准化五类页面 / 区块占位画廊（严禁错误态伪装为空态）</h2>
+        </div>
+      </div>
+
+      <div class="states-grid">
+        <!-- #SKELETON -->
+        <article class="st-box">
+          <div class="st-hd">
+            <span class="sd-id-tag">#SKELETON</span>
+            <button type="button" class="sd-link" onclick="toggleSlow()">切换 &gt;2s 慢加载提示</button>
+          </div>
+          <div class="st-bd" style="align-items:stretch;">
+            <div class="skel-col">
+              <div class="sd-alert sd-alert-info" id="slow-banner" style="justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.5" stroke="#1C6EFF" stroke-width="1.3" stroke-dasharray="18 10"/></svg>
+                  <span>数据计算耗时较长（&gt;2s），请稍候…</span>
+                </div>
+                <button type="button" class="sd-link" onclick="toast('已取消慢查询')">取消</button>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:4px;">
+                <div class="skel-line" style="width:26%;height:18px;"></div>
+                <div class="skel-line" style="width:46%;height:18px;"></div>
+                <div class="skel-line" style="width:24%;height:18px;"></div>
+              </div>
+              <div class="skel-line" style="width:100%;"></div>
+              <div class="skel-line" style="width:86%;"></div>
+              <div class="skel-line" style="width:92%;"></div>
+              <div class="skel-line" style="width:68%;"></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- #EMPTY-INIT -->
+        <article class="st-box">
+          <div class="st-hd">
+            <span class="sd-id-tag">#EMPTY-INIT</span>
+            <span style="font-size:12px;color:var(--color-graphite-d10);">初始无数据</span>
+          </div>
+          <div class="st-bd">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <rect x="8" y="10" width="32" height="28" rx="2" fill="#F7F9FC" stroke="#D3D7DE" stroke-width="1.3"/>
+              <line x1="14" y1="19" x2="34" y2="19" stroke="#D3D7DE" stroke-width="1.3" stroke-linecap="round"/>
+              <line x1="14" y1="25" x2="27" y2="25" stroke="#D3D7DE" stroke-width="1.3" stroke-linecap="round"/>
+              <circle cx="35" cy="33" r="7" fill="#E8F4FF" stroke="#1C6EFF" stroke-width="1.3"/>
+              <path d="M35 30V36M32 33H38" stroke="#1C6EFF" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+            <div class="st-title">暂未配置访问控制策略</div>
+            <p class="st-desc">新建首条策略后，系统将按优先级自动监测并防护核心域横向访问。</p>
+            <button type="button" class="sd-btn sd-btn-primary" onclick="toast('打开新建策略抽屉')">新建策略</button>
+          </div>
+        </article>
+
+        <!-- #EMPTY-FILTER -->
+        <article class="st-box">
+          <div class="st-hd">
+            <span class="sd-id-tag">#EMPTY-FILTER</span>
+            <span style="font-size:12px;color:var(--color-graphite-d10);">筛选无结果</span>
+          </div>
+          <div class="st-bd">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <circle cx="22" cy="22" r="12" fill="#F7F9FC" stroke="#D3D7DE" stroke-width="1.3"/>
+              <path d="M31 31L39 39" stroke="#A1A7B3" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M17.5 22H26.5" stroke="#1C6EFF" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <div class="st-title">未找到匹配的筛选结果</div>
+            <p class="st-desc">当前已启用 3 项筛选条件，可放宽范围或一键重置全部筛选条件。</p>
+            <button type="button" class="sd-btn" onclick="toast('已清空 3 项筛选并重载列表')">清空筛选</button>
+          </div>
+        </article>
+
+        <!-- #ERROR-RETRY -->
+        <article class="st-box">
+          <div class="st-hd">
+            <span class="sd-id-tag">#ERROR-RETRY</span>
+            <span class="sd-tag sd-tag-red">严禁伪装空态</span>
+          </div>
+          <div class="st-bd">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="24" r="16" fill="#FFF7F5" stroke="#FFACA3" stroke-width="1.3"/>
+              <path d="M24 16V26" stroke="#CF171D" stroke-width="1.6" stroke-linecap="round"/>
+              <circle cx="24" cy="31" r="1.3" fill="#CF171D"/>
+            </svg>
+            <div class="st-title">攻防图谱数据加载失败</div>
+            <p class="st-desc">服务响应超时（504 · ReqID: 9f2a1c），仅影响当前模块，点击下方独立重试。</p>
+            <button type="button" class="sd-btn sd-btn-primary" onclick="toast('正在独立重试当前区块接口')">重新加载</button>
+          </div>
+        </article>
+
+        <!-- #NO-AUTH -->
+        <article class="st-box" style="grid-column: span 2;">
+          <div class="st-hd">
+            <span class="sd-id-tag">#NO-AUTH</span>
+            <span style="font-size:12px;color:var(--color-graphite-d10);">AAA 双轨：默认隐藏；需感知时置灰 + Tooltip 解释</span>
+          </div>
+          <div class="st-bd">
+            <div class="auth-split">
+              <div style="display:flex;flex-direction:column;align-items:center;text-align:center;max-width:250px;">
+                <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                  <rect x="12" y="21" width="24" height="17" rx="2" fill="#F7F9FC" stroke="#D3D7DE" stroke-width="1.3"/>
+                  <path d="M18 21V17C18 13.7 20.7 11 24 11C27.3 11 30 13.7 30 17V21" stroke="#A1A7B3" stroke-width="1.3"/>
+                  <circle cx="24" cy="29.5" r="2" fill="#6F7785"/>
+                </svg>
+                <div class="st-title">暂无页面访问权限</div>
+                <p class="st-desc" style="margin-bottom:10px;">当前账号为「只读审计员」，需申请「安全策略管理员」角色后访问。</p>
+                <button type="button" class="sd-btn" onclick="toast('已复制权限申请指引')">申请权限</button>
+              </div>
+              <div class="auth-vsep"></div>
+              <div style="max-width:300px;">
+                <div style="font-size:12px;font-weight:500;color:var(--color-graphite-d40);margin-bottom:6px;">操作级无权限感知形态（置灰 + Hover 说明）</div>
+                <div style="font-size:12px;color:var(--color-graphite-d10);">无权限动作默认隐藏不渲染；仅当业务需让用户感知能力存在时，展示禁用态并在悬停时说明所需权限：</div>
+                <div class="auth-bar-demo">
+                  <span>策略工具栏操作：</span>
+                  <button type="button" class="sd-btn" disabled title="当前角色「只读审计员」无操作权限，需申请「安全策略管理员」角色">
+                    <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><rect x="2.5" y="5.5" width="7" height="5" rx="1" stroke="currentColor" stroke-width="1.1"/><path d="M4.2 5.5V4C4.2 3 5 2.2 6 2.2C7 2.2 7.8 3 7.8 4V5.5" stroke="currentColor" stroke-width="1.1"/></svg>
+                    批量下发策略
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const pfItems = [
+      { name: 'SMB 信任边 (EDGE-445)', status: 'skip', reason: '目标已处于「已治理」终态，不可回退至「治理中」（BR-09）', action: '无需处理', retryable: false },
+      { name: 'DMZ-Web-04 弱口令', status: 'skip', reason: '沙盘正在执行全量重算，临时锁定写入，请稍后操作', action: '稍后重试', retryable: false },
+      { name: 'Bastion-DMZ-01', status: 'fail', reason: '下游工单同步接口超时（504 Gateway Timeout）', action: '可一键重试', retryable: true },
+      { name: 'GitLab-CI-Runner-03', status: 'ok', reason: '已成功推进至「已确认」并记录留痕', action: '已完成', retryable: false },
+      { name: 'AD-Core-DC02', status: 'ok', reason: '已成功推进至「已确认」并记录留痕', action: '已完成', retryable: false },
+    ];
+    let pfFilter = 'fail';
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function setPfFilter(f) {
+      pfFilter = f;
+      document.getElementById('tab-fail').classList.toggle('active', f === 'fail');
+      document.getElementById('tab-all').classList.toggle('active', f === 'all');
+      renderPf();
+    }
+
+    function renderPf() {
+      const list = pfFilter === 'fail' ? pfItems.filter(x => x.status !== 'ok') : pfItems;
+      document.getElementById('pf-tbody').innerHTML = list.map(x => `
+        <tr>
+          <td>${x.name}</td>
+          <td>${x.status === 'ok' ? '<span class="sd-tag sd-tag-green">成功</span>' : (x.status === 'fail' ? '<span class="sd-tag sd-tag-red">执行失败</span>' : '<span class="sd-tag sd-tag-amber">已跳过</span>')}</td>
+          <td style="color:var(--color-graphite-d30);white-space:normal;">${x.reason}</td>
+          <td style="color:${x.retryable ? 'var(--color-blue)' : 'var(--color-graphite-d10)'};">${x.action}</td>
+        </tr>
+      `).join('');
+    }
+
+    function retryFailed() {
+      const target = pfItems.find(x => x.retryable);
+      if (!target) { toast('当前无需要重试的可恢复项'); return; }
+      target.status = 'ok';
+      target.reason = '重试成功：已推进至「已确认」并同步工单';
+      target.action = '已完成';
+      target.retryable = false;
+      document.getElementById('tab-fail').textContent = '仅看失败 / 跳过 (2)';
+      document.getElementById('pf-banner-txt').innerHTML = '共提交 12 项：成功 <span class="num-ok">10</span> 项（含重试成功 1 项），安全跳过 <span class="num-warn">2</span> 项。';
+      const btn = document.getElementById('btn-retry');
+      btn.disabled = true;
+      btn.textContent = '可恢复项已全部重试';
+      toast('已成功重试 Bastion-DMZ-01');
+      renderPf();
+    }
+
+    function toggleSlow() { document.getElementById('slow-banner').classList.toggle('is-hidden'); }
+    renderPf();
+  </script>
+</body>
+</html>
