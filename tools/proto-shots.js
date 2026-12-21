@@ -106,7 +106,13 @@ async function main() {
   }
 
   const slug = path.basename(absHtml, path.extname(absHtml)).replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
-  const outDir = path.resolve(opts.outDir || path.join(os.tmpdir(), `prism-shots-${slug}`));
+  let defaultTmpRoot = os.tmpdir();
+  try {
+    fs.accessSync(defaultTmpRoot, fs.constants.W_OK);
+  } catch {
+    defaultTmpRoot = path.join(process.cwd(), 'browser-tmp', 'shots');
+  }
+  const outDir = path.resolve(opts.outDir || path.join(defaultTmpRoot, `prism-shots-${slug}`));
   fs.mkdirSync(outDir, { recursive: true });
 
   const targetUrl = 'file://' + encodeURI(absHtml);
@@ -229,6 +235,78 @@ async function main() {
           file: planFile,
           bytes: planSize,
         });
+      }
+    } else {
+      // Part2 设计说明书（design-spec-*.html）：按每个 Page-0x（.wf-container）逐页 1:1 切片截图，并遍历页内子 Tab
+      const specPages = await evalJson(cdp, `(() => {
+        const list = [];
+        const containers = Array.from(document.querySelectorAll('.wf-container'));
+        containers.forEach((box, idx) => {
+          let pid = '';
+          let prev = box.previousElementSibling;
+          let steps = 0;
+          while (prev && steps < 8) {
+            if (prev.id && /^page-/i.test(prev.id)) { pid = prev.id; break; }
+            const m = (prev.textContent || '').match(/Page-\\d+/i);
+            if (m) { pid = m[0].toLowerCase(); break; }
+            prev = prev.previousElementSibling;
+            steps++;
+          }
+          const lbl = box.querySelector('.wf-label');
+          const label = (lbl && lbl.textContent || '').trim() || pid || ('page-' + String(idx + 1).padStart(2, '0'));
+          const tabs = Array.from(box.querySelectorAll('.wf-tabs [data-wf-tab], .wf-tabs button'));
+          list.push({
+            index: idx,
+            pid: pid || ('page-' + String(idx + 1).padStart(2, '0')),
+            label,
+            tabCount: tabs.length,
+          });
+        });
+        return list;
+      })()`);
+
+      if (Array.isArray(specPages) && specPages.length > 0) {
+        let seq = 2;
+        for (const sp of specPages) {
+          const tabTotal = Math.max(1, Math.min(sp.tabCount || 1, 4));
+          for (let ti = 0; ti < tabTotal; ti += 1) {
+            const pageClip = await evalJson(cdp, `(() => {
+              const box = document.querySelectorAll('.wf-container')[${sp.index}];
+              if (!box) return null;
+              const tabs = Array.from(box.querySelectorAll('.wf-tabs [data-wf-tab], .wf-tabs button'));
+              let tabLabel = '';
+              if (tabs.length > 0 && tabs[${ti}]) {
+                tabs[${ti}].click();
+                tabLabel = (tabs[${ti}].textContent || '').trim();
+              }
+              box.scrollIntoView({ behavior: 'instant', block: 'start' });
+              const r = box.getBoundingClientRect();
+              const yOff = window.scrollY || window.pageYOffset || 0;
+              const xOff = window.scrollX || window.pageXOffset || 0;
+              return {
+                x: Math.max(0, r.left + xOff - 8),
+                y: Math.max(0, r.top + yOff - 8),
+                width: Math.min(${opts.width}, Math.max(400, Math.ceil(r.width) + 16)),
+                height: Math.min(Math.max(240, Math.ceil(r.height) + 16), 3200),
+                tabLabel,
+              };
+            })()`);
+            if (!pageClip) continue;
+            await sleep(220);
+            const tabSuffix = tabTotal > 1 ? `-tab${ti + 1}` : '';
+            const safePid = sp.pid.replace(/[^\w-]+/g, '_');
+            const fname = `${String(seq).padStart(2, '0')}-${safePid}${tabSuffix}.png`;
+            seq += 1;
+            const pFile = path.join(outDir, fname);
+            const pSize = await captureToFile(cdp, pFile, pageClip);
+            shots.push({
+              name: `${safePid}${tabSuffix}`,
+              label: pageClip.tabLabel ? `${sp.label} · ${pageClip.tabLabel}` : sp.label,
+              file: pFile,
+              bytes: pSize,
+            });
+          }
+        }
       }
     }
 

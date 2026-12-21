@@ -51,7 +51,9 @@ const SPEC_CSS = `    :root {
     table:not(.wf-table):not(.wf-shell table):not(.wf-drawer-overlay table):not(.wf-modal-overlay table):not(.viz-embed table) { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12px; }
     table:not(.wf-table):not(.wf-shell table):not(.wf-drawer-overlay table):not(.wf-modal-overlay table):not(.viz-embed table) th { background: #EDF1F7; color: #454C59; font-weight: 500; text-align: left; height: 32px; padding: 0 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     table:not(.wf-table):not(.wf-shell table):not(.wf-drawer-overlay table):not(.wf-modal-overlay table):not(.viz-embed table) td { height: 38px; padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .num { font-variant-numeric: tabular-nums; }
+    table:not(.wf-table):not(.wf-shell table):not(.wf-drawer-overlay table):not(.wf-modal-overlay table):not(.viz-embed table) td.num,
+    table:not(.wf-table):not(.wf-shell table):not(.wf-drawer-overlay table):not(.wf-modal-overlay table):not(.viz-embed table) th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
     /* 标签双轨制：标杆复用实线绿 vs 业务独立推导虚线灰 */
     .tag { display: inline-block; padding: 1px 8px; border-radius: 2px; font-size: 11px; background: var(--blue-l); color: var(--blue); border: 1px solid var(--blue-border); }
@@ -108,9 +110,34 @@ const SPEC_CSS = `    :root {
     .wf-table { width: 100%; border-collapse: collapse; font-size: 12px; background: #FFFFFF; border-radius: 0; }
     .wf-table th { background: #EDF1F7; color: #454C59; font-weight: 500; height: 32px; padding: 0 12px; border-bottom: 1px solid #E1E5EB; text-align: left; white-space: nowrap; }
     .wf-table td { height: 40px; padding: 0 12px; border-bottom: 1px solid #E1E5EB; color: #2F3540; vertical-align: middle; white-space: nowrap; }
-    .wf-table td.wrap { white-space: normal; }
+    .wf-table td.wrap { white-space: normal; line-height: 1.5; padding-top: 8px; padding-bottom: 8px; }
+    /* 辅助/说明/窄栏小表变体：默认允许说明列自然换行，杜绝窄栏静默溢出与横向滚动条 */
+    .wf-table--wrap th { white-space: nowrap; }
+    .wf-table--wrap td { height: auto; min-height: 40px; padding: 8px 12px; white-space: normal; line-height: 1.5; word-break: break-word; }
+    .wf-table--wrap td.nowrap { white-space: nowrap; }
     .wf-ellipsis { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wf-table td.num, .wf-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* ========== Part1/Part2 同源高保真富信息原语（V-03/V-05 合法放行，杜绝“删样式撞车”与“万物皆表格”） ========== */
+    /* 1. 行内展开多栏承载槽（自带 grid 间距与换行护栏，杜绝两列长文本撞车串行） */
+    .wf-expand-panel { background: #F7F9FC; border-radius: 4px; padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; white-space: normal; }
+    .wf-expand-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; white-space: normal; word-break: break-word; line-height: 1.6; color: #2F3540; }
+    .wf-expand-title { font-size: 12px; font-weight: 600; color: #1E293B; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid #E5E9F0; }
+    /* 2. 卡内无框微底色功能槽 & 脱敏代码条（无硬边框，不触发 V-03 套娃） */
+    .wf-sub-surface { background: #F7F9FC; border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .wf-code-strip { background: #F3F6FA; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: #454C59; flex-wrap: wrap; }
+    /* 3. 结构化时间轴 / 会话流（天然左对齐，V-05 语义放行，严禁降级成普通表格） */
+    .wf-timeline { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+    .wf-timeline-item { display: flex; align-items: baseline; gap: 12px; line-height: 1.6; font-size: 12px; color: #2F3540; }
+    .wf-timeline-time { flex-shrink: 0; width: 64px; color: #6F7785; font-variant-numeric: tabular-nums; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+    .wf-timeline-label { flex-shrink: 0; font-weight: 600; color: #1E293B; }
+    .wf-timeline-body { flex: 1; min-width: 0; color: #454C59; word-break: break-word; }
+    /* 4. 键值信息行 / 风险权限说明条（V-05 语义放行） */
+    .wf-kv { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; padding: 6px 0; font-size: 12px; line-height: 1.6; }
+    .wf-kv-item { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+    .wf-kv-label { color: #6F7785; flex-shrink: 0; }
+    .wf-kv-val { color: #1E293B; font-weight: 500; }
+    .wf-callout { background: #F7F9FC; border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.6; color: #454C59; }
     .wf-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 0 0; font-size: 12px; line-height: 20px; color: #454C59; font-variant-numeric: tabular-nums; }
     .wf-pg-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px; border: 1px solid #D3D7DE; border-radius: 2px; background: #FFFFFF; color: #2F3540; }
     .wf-pg-num.on { border-color: var(--blue); color: #1458CC; font-weight: 600; background: #E8F4FF; }

@@ -739,17 +739,22 @@ function renderKpiStripHTML(spec) {
 
   if (variant === 'D') {
     const items = spec.items || [];
+    // 同组色点语法一致性防护：若 ≥3 项中仅孤立 1 项带 dotColor，自动忽略孤立圆点（避免同组视觉语法分裂；≥2 项风险分档如高/中/低危则正常保留）
+    const dotCount = items.filter((x) => x && x.dotColor).length;
+    const allowDot = !(items.length >= 3 && dotCount === 1);
     const html = items.map((it, idx) => {
       const lead = idx === 0 ? ' is-lead' : '';
-      const dot = it.dotColor ? `<span class="kpi-dot" style="background:${esc(it.dotColor)};"></span>` : '';
-      const valStyle = it.tone ? ` style="color:${toneColor(it.tone)};"` : '';
+      const dot = (allowDot && it.dotColor) ? `<span class="kpi-dot" style="background:${esc(it.dotColor)};"></span>` : '';
+      const colorDecl = it.tone ? `color:${toneColor(it.tone)};` : '';
+      const valStyle = colorDecl ? ` style="${colorDecl}"` : '';
+      const valBoxStyle = ` style="text-align:left;${it.denominator == null ? colorDecl : ''}"`;
       const valHtml = it.denominator != null
         ? `<span${valStyle}>${esc(it.value)}</span><span style="font-size:15px;font-weight:500;color:var(--text-weak);"> / ${esc(it.denominator)}</span>`
         : esc(it.value);
       const sep = idx > 0 ? '<div class="kpi-ws-sep" aria-hidden="true"></div>' : '';
       return `${sep}<div class="kpi-ws-item${lead}" data-kpi-filter="${esc(it.label)} (${esc(it.value)})">
   <div class="kpi-ws-label">${dot}${esc(it.label)}</div>
-  <div class="kpi-ws-val num"${it.denominator == null ? valStyle : ''}>${valHtml}</div>
+  <div class="kpi-ws-val num"${valBoxStyle}>${valHtml}</div>
   ${it.sub ? `<div class="kpi-ws-sub">${esc(it.sub)}</div>` : ''}
 </div>`;
     }).join('\n');

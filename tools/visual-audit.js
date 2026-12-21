@@ -491,7 +491,11 @@ const STRUCT_CLS = ['form-group', 'list-item', 'tab-pane', 'collapse', 'tree-nod
   'tag', 'wf-tag-ok', 'wf-tag-warn', 'wf-tag-danger', 'wf-tag-info', 'wf-tag-muted', 'badge', 'icon', 'dot', 'avatar',
   'kpi-item', 'wf-kpi-item', 'input', 'wf-input', 'select', 'wf-select', 'textarea', 'wf-textarea',
   'wf-datefilter', 'wf-datefilter-quick', 'wf-datefilter-range', 'wf-prosearch', 'wf-prosearch-body', 'wf-prosearch-tag', 'wf-prosearch-btn',
-  'wf-basic-search', 'wf-basic-search-ic', 'wf-pg-num', 'wf-alert-info', 'wf-alert-warn'];
+  'wf-basic-search', 'wf-basic-search-ic', 'wf-pg-num', 'wf-alert-info', 'wf-alert-warn',
+  // Part1/Part2 同源无框微底色功能槽、展开行承载槽与高保真富信息原语（非套娃边框卡片，不计层）
+  'wf-expand-panel', 'wf-expand-col', 'wf-expand-title', 'wf-sub-surface', 'wf-code-strip',
+  'wf-timeline', 'wf-timeline-item', 'wf-kv', 'wf-kv-item', 'wf-callout',
+  'wf-state-specimen', 'wf-specimen-card', 'wf-specimen-stage'];
 function isStruct(el) {
   if (STRUCT_TAGS.indexOf(el.tag) >= 0) return true;
   return el.cls.some((c) => STRUCT_CLS.indexOf(c) >= 0);
@@ -504,6 +508,15 @@ function isVisibleBox(el) {
   const sh = cs['box-shadow'];
   const hasShadow = sh && sh.trim() !== 'none';
   return bw > 0 || !!hasBg || !!hasShadow;
+}
+function isBorderlessTintSlot(el) {
+  const cs = styleOf(el);
+  const bw = borderWidth(cs);
+  const sh = cs['box-shadow'];
+  const hasShadow = sh && sh.trim() !== 'none';
+  const bgv = cs['background-color'] || cs.background;
+  const hasBg = bgv && !/^transparent$/i.test(bgv.trim());
+  return bw === 0 && !hasShadow && !!hasBg;
 }
 
 const BLOCK_CHILD_TAGS = new Set(['div', 'section', 'article', 'main', 'aside', 'header', 'footer', 'table', 'form', 'ul', 'ol', 'nav']);
@@ -534,7 +547,9 @@ function checkV03(root) {
       if (p.tag !== 'body' && p.tag !== 'html' && !p.cls.includes('wf-container') && !isStruct(p) && !isInlineAtom(p) && isVisibleBox(p)) d++;
       p = p.parent;
     }
-    if (d + 1 > 2) out.push({ id: 'V-03', ok: false, msg: `${describe(el)} 可见容器深度 ${d + 1}（≤2）` });
+    // 区分“实线边框/阴影套娃”与“卡内单层无框微底色功能槽”：仅当深度 === 3 且最内层为无边框无阴影纯微底色槽时合法放行
+    if (d + 1 === 3 && isBorderlessTintSlot(el)) return;
+    if (d + 1 > 2) out.push({ id: 'V-03', ok: false, msg: `${describe(el)} 可见容器深度 ${d + 1}（≤2；若为展开行/卡内微底色子区请使用 .wf-expand-panel / .wf-sub-surface / .wf-code-strip，严禁删光内边距与底色导致文字撞车）` });
   });
   return out.length ? out : [{ id: 'V-03', ok: true, msg: '可见容器深度 ≤2' }];
 }
@@ -1726,13 +1741,18 @@ function checkV05(ctx) {
       return;
     }
 
+    if (b.isFlowBlock) {
+      // 时间轴/KV/说明/展开槽等天然左对齐富信息块：豁免 fillW ≥ 80% 满宽墨水要求，防逼迫降级成表格或强行并栏
+      return;
+    }
+
     if (b.h <= 72) {
       if (gap > 0.20) rawIssues.push(`宽扁块单侧空白 ${Math.round(gap * 100)}% > 20%（${name}）`);
       return;
     }
-    if (fillW < 0.8) rawIssues.push(`内容宽仅占 ${Math.round(fillW * 100)}% < 80%（${name}）`);
+    if (fillW < 0.8) rawIssues.push(`内容宽仅占 ${Math.round(fillW * 100)}% < 80%（${name}；若为时间轴/KV/说明块请用 .wf-timeline/.wf-kv/.wf-callout，严禁为过检强改满宽表格或违背 Part1 顺序硬拼双栏）`);
     else if (fillH < 0.6) rawIssues.push(`内容高仅占 ${Math.round(fillH * 100)}% < 60%（${name}）`);
-    if (gap > 0.25) rawIssues.push(`单侧连续空白 ${Math.round(gap * 100)}% > 25%（${name}）`);
+    if (gap > 0.25) rawIssues.push(`单侧连续空白 ${Math.round(gap * 100)}% > 25%（${name}；若为左对齐叙事/时间轴区请挂 .wf-timeline/.wf-kv，严禁降级改表格）`);
   });
 
   if (rawIssues.length) {
@@ -2176,7 +2196,22 @@ function checkV21(root, rules, ctx) {
     const badHeights = rowHeightIssue(t.heights || [], t.types || []);
     if (badHeights) out.push({ id: 'V-21', ok: false, msg: `${where} 行高 ${badHeights}（同列文本类型一致却不齐；单行 40 / 双行 60，不得混用）` });
     if (t.zebra && t.lines) out.push({ id: 'V-21', ok: false, msg: `${where} 斑马线与分割线并存` });
-    if (t.overflow && !t.sticky) out.push({ id: 'V-21', ok: false, msg: `${where} 横向溢出但操作列不 sticky` });
+    if (t.overflow) {
+      const isNarrowOrSmallAux = (t.containerW > 0 && t.containerW < 700)
+        || (t.colCount > 0 && t.colCount <= 4 && t.isActionLastCol === false);
+      if (isNarrowOrSmallAux) {
+        out.push({
+          id: 'V-21', ok: false,
+          msg: `${where} 位于窄栏/半宽或为 ≤4 列辅助小表（容器宽 ${t.containerW || '?'}px / ${t.colCount || '?'} 列）仍横向溢出 ${t.overflowPx || ''}px（严禁贴 sticky 糊弄，请改用 .wf-table--wrap 换行、精简列宽或改 .wf-kv 列表）`
+        });
+      } else if (!t.sticky) {
+        out.push({ id: 'V-21', ok: false, msg: `${where} 横向溢出但操作列不 sticky（优先精简列/用 .wf-table--wrap 消除溢出；仅宽台账主表允许横滚并固定操作列）` });
+      } else if (t.lastThText && t.isActionLastCol === false) {
+        out.push({ id: 'V-21', ok: false, msg: `${where} 横向溢出且将 sticky 误贴在非操作列「${t.lastThText}」（禁止全局给所有表末列贴 sticky 掩盖溢出，请消除溢出或改用 .wf-table--wrap）` });
+      } else if (t.stickyTransparent) {
+        out.push({ id: 'V-21', ok: false, msg: `${where} sticky 操作列背景透明导致底层相邻列文字穿透遮挡（须设不透明白底与左侧分隔）` });
+      }
+    }
   });
   if (!out.length) out.push({ id: 'V-21', ok: true, msg: `表格视觉合规（${tables.length} 张${metrics ? '，bbox 实测' : '，静态近似'}）` });
   return out;

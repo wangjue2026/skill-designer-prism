@@ -19,25 +19,28 @@
 
 | 阶段 | 在 Frieren 平台上的交付形态 | 浏览器量测与自审要求 |
 | :--- | :--- | :--- |
-| **Part 1（1.4 概念原型稿）** | 输出单文件 HTML（`_output/<业务名>/草图-<业务名>.html`），可选调用 `workspace_register_artifact` 注册 | **必跑**：自举 `@sparticuz/chromium` → `gate-ex.sh 1.4` 全绿（含 `V-05 / V-06 / V-MEASURE`）→ 同浏览器截 **默认态 + 两套主战场图** 视觉自审 → 清理 `browser-tmp/` |
-| **Part 2（5.0 设计说明书）** | 输出单文件 HTML（`_output/<业务名>/design-spec-<业务名>.html`），**必含 §3.5 真实 IDUX 组件引用映射明细**，可选调用 `workspace_register_artifact` 注册 | **必跑**：复用已解压浏览器 → `gate-sp.sh` 全绿（含 `V-MEASURE`）→ 同浏览器 `screenshot.sh` 逐页视觉自审 → 清理 `browser-tmp/` |
-| **Part 3（6.0 Demo 开发）** | **不输出单文件 HTML Demo**：直接在 Frieren 平台 workspace 内按 **Vue 2 + 企业内部 IDUX 组件库** 底座开发并走平台实时预览 | **必跑 §4 三条铁律 + 平台内置编码工作流 `.frieren-design/workflows.json`**（全量承接说明书零遗漏 + 从本技能设计资产取参考经验与可视化样式 + 跑通 IDUX 机械审计、组件用法检视、视觉检视） |
+| **Part 1（1.4 概念原型稿）** | 输出单文件 HTML（`_output/<业务名>/草图-<业务名>.html`），可选调用 `workspace_register_artifact` 注册 | **必跑**：先 `status` 探测（未就绪才 `prepare` 自举 `@sparticuz/chromium`）→ `gate-ex.sh 1.4` 全绿（含 `V-05 / V-06 / V-MEASURE`）→ 同浏览器 `node tools/proto-shots.js` 截 **默认态 + 两套主战场图** 视觉自审 → **保留浏览器缓存供 Part 2 / Part 3 零开销复用（不在 Part 1 过早 cleanup）** |
+| **Part 2（5.0 设计说明书）** | 输出单文件 HTML（`_output/<业务名>/design-spec-<业务名>.html`），**必含 §3.5 真实 IDUX 组件引用映射明细**，可选调用 `workspace_register_artifact` 注册 | **必跑**：先 `status` 探测直接复用 Part 1 已就绪浏览器（仅当 `tmp_chromium_ready: false` 时补跑 `prepare`）→ `gate-sp.sh` 全绿（含 `V-MEASURE`）→ 统一用 **`node tools/proto-shots.js` 按每个 `Page-0x`（含子 Tab）1:1 逐页切片截图**（默认显示真实滚动条）完成视觉自审 → 保留浏览器供 Part 3 复用 |
+| **Part 3（6.0 Demo 开发）** | **不输出单文件 HTML Demo**：直接在 Frieren 平台 workspace 内按 **Vue 2 + 企业内部 IDUX 组件库** 底座开发并走平台实时预览 | **必跑 §4 三条铁律 + 平台内置编码工作流 `.frieren-design/workflows.json`**（全量承接说明书零遗漏 + 从本技能设计资产取参考经验与可视化样式 + 跑通 IDUX 机械审计、组件用法检视、视觉检视）；若需无头浏览器辅助自检，同样先走 `status → 复用 / prepare`；**全流程最终交付收尾时统一执行一次 `cleanup` 清理 `browser-tmp/`** |
 
 ---
 
-## 3. Frieren 无头浏览器自举、门禁与视觉自审四步闭环
+## 3. Frieren 跨阶段（Part 1 → Part 2 → Part 3）浏览器复用、门禁与逐页视觉自审闭环
 
 > 🔒 **铁律**：严禁修改项目根 `package.json`，严禁全局安装（`npm install -g`），严禁将临时目录或截图写入 `_output/<业务名>/`（防触犯 `EX-1.4-42`），严禁使用 `--no-measure` / `--no-visual` 绕过量测。
 
-### Step 1：临时目录自举 `@sparticuz/chromium`（幂等，会话内只需跑一次）
+### Step 1：探测并零开销复用浏览器（Part 1 / Part 2 / Part 3 统一入口）
 
 ```bash
-node tools/frieren-bootstrap.js prepare --workspace "$(pwd)"
+node tools/frieren-bootstrap.js status --workspace "$(pwd)"
 ```
 
-- 自动在 workspace 下建隔离目录 `browser-tmp/`（仅写 `{"name":"browser-tmp","private":true}`），优先读取 workspace 内网镜像源（未配置时兜底 `http://npm.uedc.sangfor.com.cn/`）安装 `@sparticuz/chromium`；
-- 自动解压 `executablePath()`，若遇沙箱常见的 `chown EINVAL` 自动补齐 `$TMPDIR/fonts`、`$TMPDIR/libGLESv2.so`、`FONTCONFIG_PATH=/etc/fonts` 并清理 0 字节 `$TMPDIR/chromium` 后重试；
-- 从输出的 JSON 中拿到 `executablePath`（通常为 `/tmp/chromium`）。
+- 若返回 JSON 中 `tmp_chromium_ready: true`，**直接复用 `tmp_chromium_path` 作为 `CHROME_PATH`，禁止重复安装**；
+- 仅当 `tmp_chromium_ready: false`（如首次运行 Part 1，或容器重启后 `$TMPDIR` 被清空）时，执行幂等自举：
+  ```bash
+  node tools/frieren-bootstrap.js prepare --workspace "$(pwd)"
+  ```
+- `prepare` 会自动在 workspace 下建隔离目录 `browser-tmp/`（仅写 `{"name":"browser-tmp","private":true}`），优先读取 workspace 内网镜像源（未配置时兜底 `http://npm.uedc.sangfor.com.cn/`）安装 `@sparticuz/chromium`，自动处理沙箱 `chown EINVAL` 并返回 `executablePath`（通常为 `$TMPDIR/chromium`）。
 
 ### Step 2：以 `CHROME_PATH` 跑满真实无头浏览器门禁（Fail-Closed）
 
@@ -53,29 +56,30 @@ node tools/frieren-bootstrap.js prepare --workspace "$(pwd)"
   ```
   必须确保 **SP + V(wireframe) + `V-MEASURE` 全绿**。
 
-### Step 3：复用同一浏览器截图并做视觉自审
+### Step 3：统一使用 Node CDP 引擎 `proto-shots.js` 逐页真视口截图自审
+
+> 🛑 **不要在 Frieren 沙箱中把 Part 2 退回单张巨幅长图缩略图**：`proto-shots.js` 底层走统一 `headless-chrome.js` + `$TMPDIR`（不可写时自动回退 `browser-tmp/shots`），且**默认不隐藏滚动条**，可清晰暴露局部文字重叠与横向滚动条。
 
 - **Part 1（1.4 概念原型稿 — 必截默认态 + 两套主战场图）**：
   ```bash
   CHROME_PATH="<executablePath>" node tools/proto-shots.js _output/<业务名>/草图-<业务名>.html
   ```
-  脚本自动把 3 张图落盘到 `/tmp/prism-shots-<业务名>/`（`01-default.png`、`02-plan1-main.png`、`03-plan2-main.png`），**必须读取这 3 张图完成肉眼视觉自审**（核对留白、版式层级、主战场图表与对比度），发现问题就地修改并重跑 Step 2 + Step 3。
+  脚本输出 JSON 列出生成的 `01-default.png`、`02-plan1-main.png`、`03-plan2-main.png` 路径，**必须逐张读取完成肉眼视觉自审**，发现问题就地修改并重跑 Step 2 + Step 3。
 
-- **Part 2（5.0 设计说明书 — 逐页看图自审）**：
+- **Part 2（5.0 设计说明书 — 逐页 1:1 切片 + 页内子 Tab 全量看图自审）**：
   ```bash
-  CHROME_PATH="<executablePath>" bash tools/screenshot.sh _output/<业务名>/design-spec-<业务名>.html /tmp/spec-review.png --width=1440 --height=2600
+  CHROME_PATH="<executablePath>" node tools/proto-shots.js _output/<业务名>/design-spec-<业务名>.html
   ```
-  读取 `/tmp/spec-review.png` 完成 Part 2 视觉自审七项核对。
+  脚本自动识别所有 `Page-0x`（`.wf-container`）及页内多 Tab 面板，逐页输出 `02-page-01.png`、`03-page-02.png`、`04-page-03-tab1.png`、`05-page-03-tab2.png` 等 1:1 高清切片图，**必须逐页读取完成 Part 2 视觉自审七项核对**（重点核对：KPI 对齐基线、窄表有无横向滚动条、展开行有无文字撞车、与 Part 1 布局顺序/高保真度是否一致）。
 
-### Step 4：收尾清理与可选产物注册
+### Step 4：最终交付收尾清理与产物注册
 
-```bash
-node tools/frieren-bootstrap.js cleanup --workspace "$(pwd)"
-```
-
-- 安全删除 `browser-tmp/` 临时目录，确保不污染工程目录；
-- 核对 `_output/<业务名>/` 仅含正式产物（无脚本/截图残留）；
-- 若当前环境挂载了 `workspace_register_artifact`，可将最终的 `草图-<业务名>.html`（Part 1）或 `design-spec-<业务名>.html`（Part 2）注册为平台产物，便于评审者直接打开查看。
+- **Part 1 / Part 2 阶段结束时**：仅核对 `_output/<业务名>/` 无临时文件残留，按需调用 `workspace_register_artifact` 注册正式 HTML，**保留 `browser-tmp/` 与 `$TMPDIR/chromium` 供下一阶段零开销复用**；
+- **整套流程（Part 3 完成或用户明确结束本次交付）收尾时**，执行一次统一清理：
+  ```bash
+  node tools/frieren-bootstrap.js cleanup --workspace "$(pwd)"
+  ```
+  安全删除 `browser-tmp/` 临时目录，确保不污染工程目录。
 
 ---
 
@@ -100,6 +104,7 @@ node tools/frieren-bootstrap.js cleanup --workspace "$(pwd)"
    - 全量解析 Part 2 `design-spec-<业务名>.html`（含所有 `Page-0x`、所有页内子 Tab、折叠映射清单、六节编码契约 `SP-D` 与 `#spec-contract` 冻结表头/文案/状态/资产键），在 Frieren Vue 2 + IDUX 工程中完整落地，严禁静默删减页面、缩水非默认 Tab 或篡改规格。
 2. **参考经验与可视化样式从本技能设计资产获取**：
    - 说明书中引用的设计经验（`D0x-EPxx`）与可视化样式参考（`VIZ2-*` / `03-design-assets/visual-styles/`、`03-design-assets/components/`、`tokens-cheatsheet.md`、`design-motion.md` 等），**必须直接回查本技能的设计资产库真源**（必要时运行 `node tools/viz-ref.js` / `tools/viz-engine.js` 取码）并封装为独立组件迁入工程，严禁凭记忆手搓降级或退化成粗糙卡片。
-3. **强制走平台编码工作流 `.frieren-design/workflows.json` 与全量规范检视**：
+3. **强制走平台编码工作流 `.frieren-design/workflows.json` 与全量规范检视（复用浏览器能力 + 最终清理）**：
    - 整体项目编码必须读取并严格按 workspace 内的 **`.frieren-design/workflows.json`** 编码工作流推进；
-   - 确保最终完整执行平台自带的 **IDUX 机械审计、组件用法检视、视觉检视（还原度与公司规范检视）** 等全部检视节点，逐项修复检视发现的问题直至通过，并在平台预览验证无误后再交付。
+   - 确保最终完整执行平台自带的 **IDUX 机械审计、组件用法检视、视觉检视（还原度与公司规范检视）** 等全部检视节点，逐项修复检视发现的问题直至通过；
+   - 若 Part 3 过程中需要用脚本做无头浏览器渲染自检，先跑 `node tools/frieren-bootstrap.js status --workspace "$(pwd)"` 直接复用 Part 1/2 已就绪的 `tmp_chromium_path`（仅当 `tmp_chromium_ready: false` 时补跑 `prepare`）；全部验收通过交付前执行一次 `node tools/frieren-bootstrap.js cleanup --workspace "$(pwd)"` 清理临时目录。

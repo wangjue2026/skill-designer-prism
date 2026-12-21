@@ -18,6 +18,7 @@ set -euo pipefail
 WIDTH=1440
 HEIGHT=1800
 CHECK_ONLY=0
+HIDE_SCROLLBARS=0
 POS=()
 
 for arg in "$@"; do
@@ -25,8 +26,9 @@ for arg in "$@"; do
     --width=*)  WIDTH="${arg#*=}" ;;
     --height=*) HEIGHT="${arg#*=}" ;;
     --check)    CHECK_ONLY=1 ;;
+    --hide-scrollbars) HIDE_SCROLLBARS=1 ;;
     -h|--help)
-      echo "用法: bash tools/screenshot.sh <产物.html> [输出.png] [--width=1440] [--height=1800]"
+      echo "用法: bash tools/screenshot.sh <产物.html> [输出.png] [--width=1440] [--height=1800] [--hide-scrollbars]"
       echo "      bash tools/screenshot.sh --check"
       exit 0
       ;;
@@ -134,11 +136,18 @@ fi
 
 ABS_HTML="$(cd "$(dirname "$HTML_IN")" && pwd)/$(basename "$HTML_IN")"
 BASE_NAME="$(basename "$ABS_HTML" .html)"
-OUT_PNG="${POS[1]:-/tmp/prism-shot-${BASE_NAME}.png}"
 
+# 沙箱安全临时目录探测：优先 ${TMPDIR:-/tmp}，不可写时自动回退至 workspace 下 browser-tmp/shots
+TMP_BASE="${TMPDIR:-/tmp}"
+if [ ! -d "$TMP_BASE" ] || [ ! -w "$TMP_BASE" ]; then
+  TMP_BASE="${PWD}/browser-tmp/shots"
+  mkdir -p "$TMP_BASE"
+fi
+
+OUT_PNG="${POS[1]:-${TMP_BASE}/prism-shot-${BASE_NAME}.png}"
 mkdir -p "$(dirname "$OUT_PNG")"
 
-TMP_PROFILE="$(mktemp -d /tmp/prism-chrome-profile.XXXXXX)"
+TMP_PROFILE="$(mktemp -d "${TMP_BASE%/}/prism-chrome-profile.XXXXXX")"
 trap 'rm -rf "$TMP_PROFILE"' EXIT
 
 FILE_URL="file://${ABS_HTML}"
@@ -152,11 +161,13 @@ COMMON_FLAGS=(
   "--password-store=basic"
   "--disable-sync"
   "--disable-extensions"
-  "--hide-scrollbars"
   "--user-data-dir=${TMP_PROFILE}"
   "--window-size=${WIDTH},${HEIGHT}"
   "--screenshot=${OUT_PNG}"
 )
+if [ "$HIDE_SCROLLBARS" -eq 1 ]; then
+  COMMON_FLAGS+=("--hide-scrollbars")
+fi
 
 if [ "$(uname -s)" = "Linux" ]; then
   COMMON_FLAGS+=(

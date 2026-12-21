@@ -352,6 +352,8 @@ function parseBlockLedger(sketchHtml, selectedPlan) {
     const joinedRest = [shapeRaw, slotRaw, desc].filter(Boolean).join(' ');
     const shapeM = (shapeRaw || joinedRest).match(VALID_SHAPE_RE);
     const slotM = (slotRaw || joinedRest).match(VALID_SLOT_RE);
+    const rowOrderM = [slotRaw, desc].filter(Boolean).join(' ').match(/(?:row\s*[:=]\s*)?\b(R(\d+)[a-z]?)\b/i);
+    const fidelityPreserve = /\b(?:preserve|fidelity\s*[:=]\s*preserve)\b|保真锁定/i.test(joinedRest);
     rows.push({
       plan,
       page,
@@ -359,6 +361,9 @@ function parseBlockLedger(sketchHtml, selectedPlan) {
       carrier,
       shape: shapeM ? shapeM[1].toLowerCase() : '',
       slot: slotM ? slotM[1].toLowerCase() : '',
+      rowOrder: rowOrderM ? rowOrderM[1].toUpperCase() : '',
+      rowNum: rowOrderM ? Number(rowOrderM[2]) : 0,
+      fidelity: fidelityPreserve ? 'preserve' : 'standard',
       desc: desc || '',
     });
   }

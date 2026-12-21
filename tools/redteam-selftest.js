@@ -706,6 +706,169 @@ const cases = [
       return rAudit.errors.length === 0 && rV.ok && /V-04/.test(rV.out) && /V-05/.test(rV.out);
     },
   },
+  {
+    id: 'RT-32',
+    name: 'Batch H F-1 根除全局 .num 污染 KPI#D 右对齐 + 单项孤立 dotColor 防护 → 必左对齐且无孤立圆点',
+    run() {
+      const specShell = require('./spec-shell');
+      const vizEngine = require('./viz-engine');
+      const kpiHtml = vizEngine.renderKpiStripHTML({
+        variant: 'D',
+        items: [
+          { label: 'Agent 实例总数', value: '1,286', tone: 'blue', sub: '已合并去重' },
+          { label: '涉及用户数', value: '842', sub: '按身份主键去重' },
+          { label: '未纳管实例', value: '312', tone: 'warn', dotColor: '#FA721B', sub: '可靠证据证明绕过网关' },
+          { label: '当前活跃实例', value: '512', sub: '有会话或模型调用' },
+        ],
+      });
+      const noGlobalRightNum = !/^\s*\.num\s*\{[^}]*text-align\s*:\s*right/m.test(specShell.SPEC_CSS);
+      const hasLeftAlign = /class="kpi-ws-val num"[^>]*text-align:left/.test(kpiHtml);
+      const noLoneDot = !/class="kpi-dot"/.test(kpiHtml);
+      // 同时验证 ≥2 项并列风险分档圆点正常保留
+      const multiDotHtml = vizEngine.renderKpiStripHTML({
+        variant: 'D',
+        items: [
+          { label: '高危', value: '12', dotColor: '#D9363E', tone: 'err' },
+          { label: '中危', value: '34', dotColor: '#FA721B', tone: 'warn' },
+          { label: '低危', value: '56', dotColor: '#64748B' },
+        ],
+      });
+      const keepsMultiDot = (multiDotHtml.match(/class="kpi-dot"/g) || []).length === 3;
+      return noGlobalRightNum && hasLeftAlign && noLoneDot && keepsMultiDot;
+    },
+  },
+  {
+    id: 'RT-33',
+    name: 'Batch H F-6 窄栏(<700px)3列小表横滚 + 给「状态」非操作列贴 sticky 骗 V-21 → V-21 必拦',
+    run() {
+      const specShell = require('./spec-shell');
+      const f = path.join(TMP, 'rt33-narrow-sticky.html');
+      const html = specShell.buildSpecScaffoldHtml({
+        title: '窄表横滚反例',
+        vizStyles: `<style>.fake-sticky th:last-child, .fake-sticky td:last-child { position: sticky; right: 0; background: #fff; }</style>`,
+        part2Body: `<h5 id="page-01">Page-01：概览</h5>
+        <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>资产概览</span></div><div class="wf-body">
+          <div style="width:420px"><div class="wf-card"><div class="wf-table-wrap"><table class="wf-table fake-sticky">
+            <thead><tr><th>来源</th><th>覆盖说明 · 最近同步</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td>终端客户端</td><td>2,905 终端 · 覆盖 1,107 使用终端 · 10:41:55</td><td><span class="wf-tag-ok">正常</span></td></tr>
+              <tr><td>AI 安全网关</td><td>聚合延迟 12 分钟 · 缺失最近调用 · 10:38:20</td><td><span class="wf-tag-warn">延迟</span></td></tr>
+            </tbody>
+          </table></div></div></div>
+        </div></div></div>`,
+      });
+      fs.writeFileSync(f, html, 'utf8');
+      const r = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-21`);
+      return !r.ok && /❌ V-21/.test(r.out) && /窄栏|辅助小表/.test(r.out);
+    },
+  },
+  {
+    id: 'RT-34',
+    name: 'Batch H F-7 事实驱动 SP-W-10：工具栏含日期+2下拉+搜索(4控件)却嘴硬声明 D09-EP02 ② → 必拦',
+    run() {
+      const specShell = require('./spec-shell');
+      const f = path.join(TMP, 'rt34-filter-tier.html');
+      const html = specShell.buildSpecScaffoldHtml({
+        title: '资产清单筛选反例',
+        part2Body: `<h3>6. 设计经验匹配</h3><h4>6.1 需求类型分析</h4><p class="note">🛑 方案来源：用户选定 方案一</p>
+        <h4>6.2 业务场景</h4><table><thead><tr><th>场景</th><th>页面</th></tr></thead><tbody><tr><td>S1</td><td>Page-01</td></tr></tbody></table>
+        <h3>7. 分页面设计</h3><h4 class="domain">7.1 资产清单</h4><h5 id="page-01">Page-01：资产清单</h5>
+        <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>资产清单</span></div><div class="wf-body">
+          <div class="wf-toolbar">
+            <div class="wf-toolbar-left"><span class="wf-btn-primary">查看画像</span></div>
+            <div class="wf-toolbar-right">
+              <div class="wf-datefilter"><span class="wf-datefilter-quick">近 30 天</span><span class="wf-datefilter-range">2026-11-19 ~ 2026-12-18</span></div>
+              <span class="wf-select">风险：全部 ▾</span>
+              <span class="wf-select">证据：全部 ▾</span>
+              <div class="wf-basic-search"><span>搜索名称/IP</span></div>
+            </div>
+          </div>
+          <div class="wf-table-wrap"><table class="wf-table"><thead><tr><th>实例</th><th>状态</th></tr></thead><tbody><tr><td>AGT-1</td><td>正常</td></tr></tbody></table></div>
+        </div></div><div class="wf-annotation">进入：导航 ｜ 去向：无</div></div>
+        <details class="sec-fold"><summary>Page-01 映射清单</summary><div class="sec-fold-body"><table><tbody>
+          <tr><td>筛选条</td><td>D09-EP02 ② 行内平铺 / D09-EP05 / D02-EP01 ② / D04-EP01</td></tr>
+        </tbody></table></div></details>`,
+      });
+      fs.writeFileSync(f, html, 'utf8');
+      const r = runCmd(`node tools/gate.js sp "${f}"`);
+      return !r.ok && /SP-W-10/.test(r.out) && /wf-prosearch/.test(r.out);
+    },
+  },
+  {
+    id: 'RT-35',
+    name: 'Batch H F-2/4/5 正向同源原语：.wf-timeline + .wf-code-strip + .wf-kv + .wf-expand-panel → V-03 & V-05 0 误杀全绿',
+    run() {
+      const specShell = require('./spec-shell');
+      const f = path.join(TMP, 'rt35-hifi-primitives.html');
+      const html = specShell.buildSpecScaffoldHtml({
+        title: '同源高保真原语正向验证',
+        part2Body: `<h5 id="page-01">Page-01：实例详情</h5>
+        <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>会话与工具调用记录</span></div><div class="wf-body" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="wf-card">
+            <div class="wf-sub-surface">
+              <div style="display:flex;justify-content:space-between;align-items:center"><b>SES-8841 · 清洗 Q3 渠道数据</b><span class="wf-tag-warn">有风险</span></div>
+              <div class="wf-timeline">
+                <div class="wf-timeline-item"><span class="wf-timeline-time">10:38:47</span><span class="wf-timeline-label">用户输入：</span><span class="wf-timeline-body">把 Q3 渠道表按手机号去重后按区域汇总</span></div>
+                <div class="wf-timeline-item"><span class="wf-timeline-time">10:38:49</span><span class="wf-timeline-label">模型调用：</span><span class="wf-timeline-body">gpt-5.2 · 个人出口 api.openai.com</span></div>
+                <div class="wf-timeline-item"><span class="wf-timeline-time">10:38:51</span><span class="wf-timeline-label">Tool 调用：</span><span class="wf-timeline-body">Terminal x3、Read x5 · 读取文件 4 个</span></div>
+                <div class="wf-timeline-item"><span class="wf-timeline-time">10:38:52</span><span class="wf-timeline-label">敏感数据：</span><span class="wf-timeline-body">手机号 128 条（默认脱敏展示）</span></div>
+              </div>
+              <div class="wf-code-strip"><span>138****0042 · 139****7718 · 186****3095 · 其余 125 条已脱敏</span><span class="wf-btn">申请查看原文</span></div>
+            </div>
+          </div>
+          <div class="wf-card">
+            <div class="wf-expand-panel">
+              <div class="wf-expand-col"><div class="wf-expand-title"><span>证据来源汇总</span><span>五类来源</span></div><div>终端客户端：Cursor 0.44.2 · 首次 12-16 14:05:41</div><div>AI 安全网关：模型 gpt-5.2 · 出口 api.openai.com</div></div>
+              <div class="wf-expand-col"><div class="wf-expand-title"><span>来源冲突判定</span><span class="wf-tag-warn">待确认</span></div><div>冲突字段：应用类型、责任人；两侧均保留，未自动覆盖。</div></div>
+            </div>
+          </div>
+          <div class="wf-card">
+            <div class="wf-kv">
+              <div class="wf-kv-item"><span class="wf-kv-label">完整模型 Key</span><span class="wf-kv-val">无权限查看 · 当前角色 安全管理员</span></div>
+              <div class="wf-kv-item"><span class="wf-kv-label">敏感会话原文</span><span class="wf-kv-val">需二次确认后查看并记审计</span></div>
+            </div>
+          </div>
+        </div></div></div>`,
+      });
+      fs.writeFileSync(f, html, 'utf8');
+      const r = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-03,V-05`);
+      return r.ok && /✅\s+V-03/.test(r.out) && /✅\s+V-05/.test(r.out);
+    },
+  },
+  {
+    id: 'RT-36',
+    name: 'Batch H F-8 SP-W-13 拦截 Part2 私自将 Part1 上下堆叠(R3/R4)合并双栏 + 保真时间轴退化为普通表 → 必双拦',
+    run() {
+      const specShell = require('./spec-shell');
+      const skFile = path.join(TMP, 'rt36-sketch.html');
+      const spFile = path.join(TMP, 'rt36-spec.html');
+      fs.writeFileSync(skFile, `<!doctype html><html><body><details class="handoff"><table class="block-ledger">
+        <thead><tr><th>页面</th><th>区块名称</th><th>承载大类</th><th>几何形态</th><th>槽位与联动</th><th>权重与呈现定义</th></tr></thead>
+        <tbody>
+          <tr><td>P1</td><td>会话与工具调用记录</td><td>timeline</td><td>custom-shape</td><td>main-full R1</td><td>preserve 保真锁定 · 会话时间轴卡</td></tr>
+          <tr><td>P1</td><td>风险与权限说明</td><td>custom-viz</td><td>custom-shape</td><td>main-full R3</td><td>上下堆叠第三行</td></tr>
+          <tr><td>P1</td><td>审计与导出设置</td><td>form</td><td>custom-shape</td><td>main-full R4</td><td>上下堆叠第四行</td></tr>
+        </tbody>
+      </table></details></body></html>`, 'utf8');
+      const html = specShell.buildSpecScaffoldHtml({
+        title: '跨阶段继承偏离反例',
+        part2Body: `<h3>6. 设计经验匹配</h3><h4>6.1 需求类型分析</h4><p class="note">🛑 方案来源：用户选定 方案一</p>
+        <h4>6.2 业务场景</h4><table><thead><tr><th>场景</th><th>页面</th></tr></thead><tbody><tr><td>S1</td><td>Page-01</td></tr></tbody></table>
+        <h3>7. 分页面设计</h3><h4 class="domain">7.1 详情</h4><h5 id="page-01">Page-01：实例详情</h5>
+        <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>实例详情</span></div><div class="wf-body">
+          <div class="wf-card"><div><b>会话与工具调用记录</b></div><table class="wf-table"><thead><tr><th>时间</th><th>内容</th></tr></thead><tbody><tr><td>10:38</td><td>降级表格</td></tr></tbody></table></div>
+          <div class="wf-row">
+            <div class="wf-col"><div class="wf-card"><b>风险与权限说明</b><p>并入左栏</p></div></div>
+            <div class="wf-col"><div class="wf-card"><b>审计与导出设置</b><p>并入右栏</p></div></div>
+          </div>
+        </div></div><div class="wf-annotation">进入：导航 ｜ 去向：无</div></div>
+        <details class="sec-fold"><summary>Page-01 映射清单</summary><div class="sec-fold-body"><table><tbody><tr><td>布局</td><td>D12-EP02</td></tr></tbody></table></div></details>`,
+      });
+      fs.writeFileSync(spFile, html, 'utf8');
+      const r = runCmd(`node tools/gate.js sp "${spFile}" "${skFile}"`);
+      return !r.ok && /SP-W-13/.test(r.out) && /私自合并进同一 \.wf-row/.test(r.out) && /降级为普通表格/.test(r.out);
+    },
+  },
 ];
 
 let passed = 0;

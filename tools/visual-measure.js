@@ -503,6 +503,16 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
         return /^\\d{4}-\\d/.test(t) ? 'd' : /^[¥$]?\\d/.test(t) ? 'n' : 't';
       }));
       const lastTh = ths[ths.length - 1];
+      const lastThText = lastTh ? (lastTh.textContent || '').trim() : '';
+      const lastColTds = rows.map((r) => r.children[r.children.length - 1]).filter(Boolean);
+      const lastColHasAction = /操作|动作|处置|管理/.test(lastThText)
+        || lastColTds.some((td) => td.querySelector('button, a, .wf-btn, .wf-btn-primary, [data-act], [data-go]'));
+      const lastSticky = (!!lastTh && getComputedStyle(lastTh).position === 'sticky')
+        || lastColTds.some((td) => getComputedStyle(td).position === 'sticky');
+      const stickyTransparent = lastSticky && lastColTds.some((td) => {
+        const bgc = getComputedStyle(td).backgroundColor;
+        return !bgc || bgc === 'transparent' || bgc === 'rgba(0, 0, 0, 0)';
+      });
       out.tables.push({
         label: scopeTag + String(tb.className || '').slice(0, 40),
         headerDistinct: !!(bg(ths[0]) !== bg(firstTd) || fw(ths[0]) !== fw(firstTd)),
@@ -510,8 +520,14 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
         types,
         zebra: rows.length > 1 && bg(rows[1]) !== bg(rows[0]) && bg(rows[1]) !== 'rgba(0, 0, 0, 0)',
         lines: Array.from(tb.querySelectorAll('tbody td')).some((td) => parseFloat(getComputedStyle(td).borderBottomWidth) > 0),
-        sticky: !!lastTh && getComputedStyle(lastTh).position === 'sticky',
-        overflow: sw > cw
+        sticky: lastSticky,
+        overflow: sw > cw + 2,
+        overflowPx: Math.max(0, Math.round(sw - cw)),
+        colCount: ths.length || (rows[0] ? rows[0].children.length : 0),
+        containerW: Math.round(cw || 0),
+        lastThText,
+        isActionLastCol: lastColHasAction,
+        stickyTransparent
       });
     });
 
@@ -637,6 +653,15 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
       const padT = parseFloat(s.paddingTop) || 0, padB = parseFloat(s.paddingBottom) || 0;
       const isKpiItem = el.classList.contains('wf-kpi-item') || !!(el.closest && el.closest('.wf-kpi--strip, [data-kpi-strip]'));
       const isVizBlock = el.hasAttribute('data-hero') || el.hasAttribute('data-viz') || el.classList.contains('hero') || el.classList.contains('viz-card');
+      const layoutAttr = String(el.getAttribute('data-layout') || '').toLowerCase();
+      const isFlowBlock = /^(timeline|kv|flow|prose|callout|expand)$/.test(layoutAttr)
+        || el.classList.contains('wf-timeline')
+        || el.classList.contains('wf-kv')
+        || el.classList.contains('wf-callout')
+        || el.classList.contains('wf-expand-panel')
+        || el.classList.contains('wf-sub-surface')
+        || el.classList.contains('wf-code-strip')
+        || !!(el.querySelector && el.querySelector(':scope > .wf-timeline, :scope > .wf-kv, :scope > .wf-callout, :scope > .wf-sub-surface, :scope > .wf-expand-panel, :scope > [data-layout="timeline"], :scope > [data-layout="kv"], :scope > [data-layout="flow"]'));
 
       out.blocks.push({
         slice: sliceLabel || '',
@@ -649,6 +674,7 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
         nKids: Math.max(el.children.length, ink.count >= 2 ? 2 : 1),
         isKpiItem,
         isVizBlock,
+        isFlowBlock,
         text: (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 24)
       });
     });

@@ -321,7 +321,14 @@ async function launchHeadless(opts = {}) {
   const width = o.width || 1440;
   const height = o.height || 900;
   const timeoutMs = o.timeoutMs || 8000;
-  const tmpDir = path.join(os.tmpdir(), `prism-headless-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
+  let tmpBase = os.tmpdir();
+  try {
+    fs.accessSync(tmpBase, fs.constants.W_OK);
+  } catch {
+    tmpBase = path.join(process.cwd(), 'browser-tmp', 'runtime');
+    fs.mkdirSync(tmpBase, { recursive: true });
+  }
+  const tmpDir = path.join(tmpBase, `prism-headless-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1000)}`);
   const usePort = o.transport === 'port';
   const isLinux = process.platform === 'linux';
 

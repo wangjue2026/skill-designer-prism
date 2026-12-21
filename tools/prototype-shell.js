@@ -377,6 +377,25 @@ const PROTOTYPE_CSS = `
   .state-preview-btn:hover { color: var(--brand); }
   .state-preview-btn.on { background: var(--bg-surface); color: var(--brand-deep); font-weight: 600; box-shadow: var(--shadow-card); }
 
+  /* Part1/Part2 同源高保真富信息原语（与 spec-shell.js 保持同名同构，消除跨阶段推倒重译） */
+  .wf-table--wrap th { white-space: nowrap; }
+  .wf-table--wrap td { height: auto; min-height: 40px; padding: 8px 12px; white-space: normal; line-height: 1.5; word-break: break-word; }
+  .wf-expand-panel { background: var(--bg-subtle); border-radius: 6px; padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; white-space: normal; }
+  .wf-expand-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; white-space: normal; word-break: break-word; line-height: 1.6; color: var(--text-primary); }
+  .wf-expand-title { font-size: 12px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-hairline); }
+  .wf-sub-surface { background: var(--bg-subtle); border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .wf-code-strip { background: #F3F6FA; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+  .wf-timeline { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+  .wf-timeline-item { display: flex; align-items: baseline; gap: 12px; line-height: 1.6; font-size: 12px; color: var(--text-primary); }
+  .wf-timeline-time { flex-shrink: 0; width: 64px; color: var(--text-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  .wf-timeline-label { flex-shrink: 0; font-weight: 600; color: var(--text-primary); }
+  .wf-timeline-body { flex: 1; min-width: 0; color: var(--text-secondary); word-break: break-word; }
+  .wf-kv { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; padding: 6px 0; font-size: 12px; line-height: 1.6; }
+  .wf-kv-item { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .wf-kv-label { color: var(--text-muted); flex-shrink: 0; }
+  .wf-kv-val { color: var(--text-primary); font-weight: 500; }
+  .wf-callout { background: var(--bg-subtle); border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); }
+
   /* 文末折叠交接区 */
   details.handoff { margin-top: 32px; background: var(--bg-surface); border-radius: var(--radius-md); padding: 12px 18px; box-shadow: var(--shadow-card); }
   details.handoff summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); font-size: 12px; }

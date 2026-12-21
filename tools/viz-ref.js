@@ -516,7 +516,7 @@ const DATA_SCHEMAS = {
     variant: 'D',
     items: [
       { label: '有效路径', value: '247', sub: '置信度 ≥80%' },
-      { label: '高危路径', value: '86', tone: 'err', dotColor: '#D9363E', sub: '占比 34.8%' },
+      { label: '高危路径', value: '86', tone: 'err', sub: '占比 34.8%' },
       { label: '受影响核心资产', value: '9', denominator: '24', tone: 'err', sub: '影响率 37.5%' },
       { label: '关键遏制点', value: '35', tone: 'blue', sub: '含 6 个 P0' }
     ]
@@ -858,6 +858,9 @@ async function main() {
     if (!ex) {
       console.error(`${item.key}#${variant.id} 暂无参数化 JSON Schema（可直接用 --embed 取样板结构后按业务文案替换）`);
       process.exit(1);
+    }
+    if (item.key === 'VIZ2-KPI-STRIP' && variant.id === 'D') {
+      console.error('💡 视觉语法约定（VIZ2-KPI-STRIP#D）：标题/主数值/副文案统一左对齐；dotColor 仅用于 ≥2 项并列风险分档（如高/中/低危），禁止同组内仅单项孤立加圆点；高亮单指标请仅使用 tone 字段。');
     }
     console.log(JSON.stringify(ex, null, 2));
     return;

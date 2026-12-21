@@ -2144,8 +2144,36 @@ function runSP() {
       const hasOverride = validOverrideDomains.has('D09');
       if (n.size < 2 && !hasOverride) need.push('有筛选控件但本页只有 ' + n.size + ' 条 D09-EPxx（至少 2 条：壳 + 触发/回显/排序，或附 ≥15 字理由标注 D09-OVERRIDE）');
     }
-    // ①b 高频结构类 EP 档位 ↔ 线框 DOM 硬校验（治「表里写一套、图里画一套」）
-    // D09-EP02：多条件筛选壳选型
+    // ①b 高频结构类 EP 档位 ↔ 线框 DOM 硬校验（治「表里写一套、图里画一套」+ 事实驱动容量反查）
+    // D09-EP02：多条件筛选壳选型（先查真实工具栏筛选控件规模，再核声明档位与线框一致）
+    const wfToolbarBlocks = [];
+    const tbRe = /<div[^>]*class="[^"]*wf-toolbar[^"]*"[^>]*>/g;
+    let tbMatch;
+    while ((tbMatch = tbRe.exec(wf)) !== null) {
+      // 向后扫描同级 toolbar 片段（至下一个闭合容器/表格/卡片边界，最多 4000 字符）
+      const tail = wf.slice(tbMatch.index, tbMatch.index + 4000);
+      const cutAt = tail.search(/<div[^>]*class="[^"]*(?:wf-table-wrap|wf-card|wf-tabs|wf-row)[^"]*"|<table/);
+      wfToolbarBlocks.push(cutAt > 0 ? tail.slice(0, cutAt) : tail);
+    }
+    const toolbarSamples = wfToolbarBlocks.length ? wfToolbarBlocks : [wf];
+    const hasD09Override = validOverrideDomains.has('D09');
+    if (!hasD09Override) {
+      const overCapBar = toolbarSamples.find((tbHtml) => {
+        if (/wf-prosearch/.test(tbHtml)) return false;
+        const nDate = (tbHtml.match(/class="[^"]*\bwf-datefilter\b/g) || []).length;
+        const nSelect = (tbHtml.match(/class="[^"]*\bwf-select\b/g) || []).length;
+        const nSearch = (tbHtml.match(/class="[^"]*\bwf-basic-search\b/g) || []).length;
+        const totalFilters = nDate + nSelect + nSearch;
+        // 事实判据：含 428px 复合时间筛选器 + ≥2 下拉 + 搜索（或任意单行 ≥4 个独立筛选控件）已超行内平铺容量，须走 D09-EP02 ④ IxProSearch
+        return (nDate >= 1 && nSelect >= 2 && nSearch >= 1) || totalFilters >= 4;
+      });
+      if (overCapBar) {
+        const nDate = (overCapBar.match(/class="[^"]*\bwf-datefilter\b/g) || []).length;
+        const nSelect = (overCapBar.match(/class="[^"]*\bwf-select\b/g) || []).length;
+        const nSearch = (overCapBar.match(/class="[^"]*\bwf-basic-search\b/g) || []).length;
+        need.push('工具栏实际含 ' + (nDate + nSelect + nSearch) + ' 个独立筛选控件（日期' + nDate + '+下拉' + nSelect + '+搜索' + nSearch + '），已超单行平铺容量，须按 D09-EP02 ④ 改用复合搜索框 wf-prosearch（不得声明 ②/③ 强行平铺；确需平铺请写 ≥15 字 D09-OVERRIDE 理由）');
+      }
+    }
     const m0902 = scope.match(/D09-EP02[^<]{0,48}/);
     if (m0902 && !/经验已审视放弃|OVERRIDE/.test(m0902[0])) {
       const tier = (m0902[0].match(/[①②③④⑤⑥⑦]/) || [''])[0];
@@ -2244,6 +2272,88 @@ function runSP() {
   if (vres.errors.length) bad('SP-W-12', '件型落地对账失败：' + [...new Set(vres.errors)].join('；'));
   else if (vres.skipped) ok('SP-W-12', '本说明书未出现可视化件，跳过件型对账');
   else ok('SP-W-12', '件型对账通过（前定后锁）：' + vres.pages.length + ' 页可视化件均在册或合规走 REF 分流、件数与声明一致');
+
+  /* SP-W-13 Part1 → Part2 布局纵向位次（rowOrder）与高保真区块（fidelity: preserve）防畸变继承对账 */
+  if (skForViz) {
+    const blForInherit = vizAudit.parseBlockLedger(skForViz, selectedPlan);
+    const lockedRows = (blForInherit.rows || []).filter((r) => r.rowNum > 0 || r.fidelity === 'preserve');
+    if (lockedRows.length) {
+      const inheritErrs = [];
+      noStyle.split(/<h5[^>]*id="page-/).slice(1).forEach((s) => {
+        const body = s.split(/<h5[^>]*id="page-/)[0];
+        const idM = body.match(/(Page-\d+)/i);
+        const pid = idM ? idM[1] : '';
+        if (!pid) return;
+        const pageNum = Number((pid.match(/\d+/) || ['0'])[0]);
+        const i = body.indexOf('<div class="wf-container"');
+        const j = body.indexOf('<div class="wf-annotation"', i);
+        const wf = i >= 0 ? body.slice(i, j > i ? j : undefined) : '';
+        if (!wf) return;
+        let scope = body;
+        const tStart = body.search(/映射清单/);
+        if (tStart >= 0) {
+          const tbl = body.slice(tStart).match(/<table[\s\S]*?<\/table>/);
+          if (tbl) scope = tbl[0];
+        }
+        const hasValidOverride = (domCode) => {
+          const trs = (scope.match(/<tr>[\s\S]*?<\/tr>/g) || []).filter((tr) =>
+            new RegExp(domCode + '-OVERRIDE|经验已审视放弃[^<]*' + domCode).test(tr)
+          );
+          return trs.some((tr) => {
+            const plain = strip(tr);
+            const rm = plain.match(/(?:OVERRIDE|经验已审视放弃)[^：:（(]*[：:（(]([^）)]+)[）)]?/);
+            const reason = rm ? rm[1].replace(/D\d\d-EP\d+/g, '').trim() : '';
+            return reason.length >= 15;
+          });
+        };
+        const pageRows = lockedRows.filter((r) => {
+          const pm = String(r.page || '').match(/(?:Page[-_]?|P)(\d+)/i);
+          return pm && Number(pm[1]) === pageNum;
+        });
+        if (!pageRows.length) return;
+
+        // 1) 纵向行序检查：不同 rowNum（明确上下堆叠）的两个区块不得在无 D12-OVERRIDE 时私自合并进同一 .wf-row 左右两栏
+        const rowOrdered = pageRows.filter((r) => r.rowNum > 0 && r.blockName && r.blockName.length >= 2);
+        if (rowOrdered.length >= 2 && !hasValidOverride('D12')) {
+          const wfRowSegs = wf.split(/<div[^>]*class="[^"]*\bwf-row\b[^"]*"[^>]*>/i).slice(1);
+          wfRowSegs.forEach((seg) => {
+            // 截断至下一个顶层非列闭合处（取当前行容器内前 4500 字符作为两栏范围，排除下一张独立顶层块）
+            const rowChunk = seg.split(/<div[^>]*class="[^"]*\bwf-annotation\b/i)[0].slice(0, 4500);
+            const rowText = strip(rowChunk);
+            const colsInRow = (rowChunk.match(/class="[^"]*\bwf-col\b/g) || []).length;
+            if (colsInRow < 2) return;
+            const hits = rowOrdered.filter((r) => rowText.includes(r.blockName));
+            const uniqueRowNums = [...new Set(hits.map((r) => r.rowNum))];
+            if (uniqueRowNums.length >= 2) {
+              const a = hits.find((r) => r.rowNum === uniqueRowNums[0]);
+              const b = hits.find((r) => r.rowNum === uniqueRowNums[1]);
+              inheritErrs.push(`${pid}：Part1 明确上下堆叠的「${a.blockName}(${a.rowOrder})」与「${b.blockName}(${b.rowOrder})」被私自合并进同一 .wf-row 左右两栏（破坏阅读顺序；确需并栏请在映射表写 ≥15 字 D12-OVERRIDE 理由）`);
+            }
+          });
+        }
+
+        // 2) 高保真锁定检查：fidelity=preserve 的非表格区块不得退化为仅剩普通 .wf-table 的降级形态
+        const preserved = pageRows.filter((r) => r.fidelity === 'preserve' && r.carrier !== 'table' && r.blockName && r.blockName.length >= 2);
+        if (preserved.length && !hasValidOverride('D11') && !hasValidOverride('D12')) {
+          const cardSegs = wf.split(/<div[^>]*class="[^"]*\bwf-card\b[^"]*"[^>]*>/i).slice(1);
+          preserved.forEach((r) => {
+            const hostCard = cardSegs.find((c) => strip(c).includes(r.blockName));
+            if (!hostCard) return;
+            const hasHiFi = /class="[^"]*\b(?:wf-timeline|wf-sub-surface|wf-code-strip|wf-kv|wf-callout|wf-expand-panel)\b|data-dx=|data-viz=|<svg\b/i.test(hostCard);
+            const downgradedToPlainTable = /class="[^"]*\bwf-table\b|<table\b/i.test(hostCard) && !hasHiFi;
+            if (downgradedToPlainTable) {
+              inheritErrs.push(`${pid}：Part1 标为保真锁定（preserve）的「${r.blockName}」在 Part2 被降级为普通表格（请使用 .wf-timeline/.wf-sub-surface/.wf-code-strip/.wf-kv 或 Clone & Polish 保留 Part1 高保真骨架）`);
+            }
+          });
+        }
+      });
+      if (inheritErrs.length) {
+        bad('SP-W-13', 'Part1→Part2 布局位次/保真继承偏离：' + [...new Set(inheritErrs)].join('；'));
+      } else {
+        ok('SP-W-13', 'Part1→Part2 布局纵向位次与保真锁定继承对账通过（' + lockedRows.length + ' 块锁定区块无擅自合栏或表格降级）');
+      }
+    }
+  }
 
   /* SP-S-08 强闭环 B 前置《Part2 装配台账》内容与变体分流对账（堵死照抄 Part1 后事后补账） */
   const ledgerEnv = process.env.SP_LEDGER || '';
