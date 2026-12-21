@@ -495,7 +495,8 @@ const STRUCT_CLS = ['form-group', 'list-item', 'tab-pane', 'collapse', 'tree-nod
   // Part1/Part2 同源无框微底色功能槽、展开行承载槽与高保真富信息原语（非套娃边框卡片，不计层）
   'wf-expand-panel', 'wf-expand-col', 'wf-expand-title', 'wf-sub-surface', 'wf-code-strip',
   'wf-timeline', 'wf-timeline-item', 'wf-kv', 'wf-kv-item', 'wf-callout',
-  'wf-state-specimen', 'wf-specimen-card', 'wf-specimen-stage'];
+  'wf-state-specimen', 'wf-specimen-card', 'wf-specimen-stage',
+  'wf-ix-cases', 'wf-ix-page', 'wf-ix-obj', 'wf-ix-spec', 'wf-case-slice', 'wf-case-slice-body'];
 function isStruct(el) {
   if (STRUCT_TAGS.indexOf(el.tag) >= 0) return true;
   return el.cls.some((c) => STRUCT_CLS.indexOf(c) >= 0);

@@ -100,8 +100,9 @@ node tools/frieren-bootstrap.js status --workspace "$(pwd)"
 
 当用户在 Frieren 平台确认 Part 2《设计说明书》（例如只回复「确认」或「继续输出 Demo」）时，**无需用户再次手贴额外约束**，Agent 自动按以下三条硬要求 + 平台内置工作流执行：
 
-1. **全量实现说明书内容，零遗漏**：
-   - 全量解析 Part 2 `design-spec-<业务名>.html`（含所有 `Page-0x`、所有页内子 Tab、折叠映射清单、六节编码契约 `SP-D` 与 `#spec-contract` 冻结表头/文案/状态/资产键），在 Frieren Vue 2 + IDUX 工程中完整落地，严禁静默删减页面、缩水非默认 Tab 或篡改规格。
+1. **全量实现说明书内容，零遗漏（含逐页交互 Case 与局部细节效果图）**：
+   - 全量解析 Part 2 `design-spec-<业务名>.html`（含所有 `Page-0x`、所有页内子 Tab、折叠映射清单、六节编码契约 `SP-D`、**`7.3.1 ①` `.wf-ix-cases` 逐页交互 Case 详述清单中的每一条 Case 逻辑/样式值与 `.wf-case-slice` 局部细节效果图**，以及 `#spec-contract` 冻结表头/文案/状态/资产/交互键），在 Frieren Vue 2 + IDUX 工程中完整落地，严禁静默删减页面、缩水非默认 Tab、忽略禁用/异常/二次编辑分支或篡改规格；
+   - **交付前须逐条核验 `#spec-contract.interactions` 与 `.wf-ix-cases` 的真实事件绑定与联动反馈**（并在交付汇报中逐条勾选已落地的 `IX-xx` / Case 清单，防止只还原静态界面而遗漏局部交互）。
 2. **参考经验与可视化样式从本技能设计资产获取**：
    - 说明书中引用的设计经验（`D0x-EPxx`）与可视化样式参考（`VIZ2-*` / `03-design-assets/visual-styles/`、`03-design-assets/components/`、`tokens-cheatsheet.md`、`design-motion.md` 等），**必须直接回查本技能的设计资产库真源**（必要时运行 `node tools/viz-ref.js` / `tools/viz-engine.js` 取码）并封装为独立组件迁入工程，严禁凭记忆手搓降级或退化成粗糙卡片。
 3. **强制走平台编码工作流 `.frieren-design/workflows.json` 与全量规范检视（复用浏览器能力 + 最终清理）**：

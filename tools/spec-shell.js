@@ -183,6 +183,22 @@ const SPEC_CSS = `    :root {
     .wf-specimen-stage { background: #F7F9FC; border-radius: 3px; padding: 8px; min-height: 52px; display: flex; align-items: center; justify-content: center; }
     .wf-specimen-diff { font-size: 11px; line-height: 1.5; color: #6F7785; }
 
+    /* 面向 AI 还原的逐页交互 Case 详述清单 + 局部细节效果图微切片（主图零标记，交接清单全穷举） */
+    .wf-ix-cases { display: flex; flex-direction: column; gap: 14px; margin: 14px 0 18px; }
+    .wf-ix-page { background: #FFFFFF; border: 1px solid #E1E5EB; border-radius: 6px; padding: 14px 18px; }
+    .wf-ix-page-hd { font-size: 14px; font-weight: 600; color: #1E293B; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid #EEF1F6; }
+    .wf-ix-obj { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px dashed #E5E8EF; }
+    .wf-ix-obj:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+    .wf-ix-obj-hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #2F3540; margin-bottom: 8px; }
+    .wf-ix-num { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--blue); color: #FFFFFF; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+    .wf-ix-meta { font-size: 12px; color: #6F7785; }
+    .wf-ix-case-list { margin: 0 0 8px; padding-left: 28px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.65; color: #2F3540; }
+    .wf-ix-spec { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.55; color: #454C59; background: #F7F9FC; border-radius: 4px; padding: 4px 8px; }
+    .wf-ix-tbd { display: inline-block; margin-top: 3px; font-size: 11.5px; color: #A35F40; background: #FFFAE8; border: 1px solid #FFE396; border-radius: 3px; padding: 2px 8px; }
+    .wf-case-slice { margin: 8px 0 0 28px; background: #F7F9FC; border: 1px solid #E5E8EF; border-radius: 6px; overflow: hidden; }
+    .wf-case-slice-hd { padding: 6px 12px; font-size: 11.5px; font-weight: 600; color: #454C59; background: #EEF2F7; border-bottom: 1px solid #E5E8EF; }
+    .wf-case-slice-body { padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; font-size: 12px; line-height: 1.5; color: #2F3540; }
+
     /* 标准表单原语（design-form §5.4 蓝竖条标题 + 左右结构 + 32px 输入框） */
     .wf-form-title { height: 32px; display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 22px; font-weight: 600; color: #2F3540; margin: 16px 0 8px; }
     .wf-form-title::before { content: ""; display: inline-block; width: 2px; height: 12px; background: var(--blue); flex-shrink: 0; }

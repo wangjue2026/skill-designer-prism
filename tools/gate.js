@@ -2614,7 +2614,13 @@ function runSP() {
   } else {
     const epNote = interactEpsReferenced.size ? `，已承接全部 ${interactEpsReferenced.size} 条动态交互经验（D04~D07）` : '';
     const ixNote = sketchIxIds.length ? `，并完整承接 Part1 ${sketchIxIds.length} 条 ix-ledger 交互意图` : '';
-    ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面${epNote}${ixNote}`);
+    const ixCaseObjs = (interactSec.match(/class="[^"]*wf-ix-obj[^"]*"/gi) || []).length;
+    const ixCaseSlices = (interactSec.match(/class="[^"]*wf-case-slice[^"]*"/gi) || []).length;
+    const caseNote = ixCaseObjs ? `，附 ${ixCaseObjs} 组逐页交互 Case 详述${ixCaseSlices ? `（含 ${ixCaseSlices} 处局部细节效果图）` : ''}` : '';
+    ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面${epNote}${ixNote}${caseNote}`);
+    if (!ixCaseObjs) {
+      wr('SP-D-02', '[P2·WARN] ① 交互逻辑与状态机建议补充 .wf-ix-cases 逐页交互 Case 详述清单（按【Page-0x】→ 编号圆点①②对象 → Case 1/2/3 + 样式值 + 局部细节效果图 .wf-case-slice，主图不打标记，供 Part3 AI 精准还原）');
+    }
     // 主动软提醒：含抽屉/弹窗或表单却未在交互表显式承接关键动态契约时提示补全
     if (/wf-drawer|wf-modal/.test(noStyle) && !/D06-EP0[56]|C-03|C-05|保留.*上下文/.test(interactSec)) {
       wr('SP-D-02', '[P2·WARN] 说明书含抽屉/弹窗但交互表未显式声明 D06-EP05/06（关闭保列表上下文 / 提交成功退层刷新）');

@@ -661,7 +661,11 @@ const MEASURE_JS = (blockSel, cardSel) => `(() => {
         || el.classList.contains('wf-expand-panel')
         || el.classList.contains('wf-sub-surface')
         || el.classList.contains('wf-code-strip')
-        || !!(el.querySelector && el.querySelector(':scope > .wf-timeline, :scope > .wf-kv, :scope > .wf-callout, :scope > .wf-sub-surface, :scope > .wf-expand-panel, :scope > [data-layout="timeline"], :scope > [data-layout="kv"], :scope > [data-layout="flow"]'));
+        || el.classList.contains('wf-ix-cases')
+        || el.classList.contains('wf-ix-page')
+        || el.classList.contains('wf-ix-obj')
+        || el.classList.contains('wf-case-slice')
+        || !!(el.querySelector && el.querySelector(':scope > .wf-timeline, :scope > .wf-kv, :scope > .wf-callout, :scope > .wf-sub-surface, :scope > .wf-expand-panel, :scope > .wf-ix-cases, :scope > [data-layout="timeline"], :scope > [data-layout="kv"], :scope > [data-layout="flow"]'));
 
       out.blocks.push({
         slice: sliceLabel || '',
