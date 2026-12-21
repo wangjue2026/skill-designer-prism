@@ -814,6 +814,10 @@ function runEX() {
         wr('EX-1.4-43', '[P2·WARN] block-ledger 漏记部分草图页面：' + missingBLPages.join('、') + '（建议每页至少登记 1 块核心承载，防 Part2 漏装）');
       } else {
         ok('EX-1.4-43', '区块构成与呈现承载账本（block-ledger）就绪：已定性 ' + parsedBL.rows.length + ' 块内容且覆盖全部页面（收于文末折叠区，供 Part2 必读承接）');
+        var hasAnyRowOrder = parsedBL.rows.some(function (r) { return r.rowNum > 0; });
+        if (parsedBL.rows.length >= 3 && !hasAnyRowOrder) {
+          wr('EX-1.4-43', '[P2·WARN] block-ledger 建议补充纵向行序（R1/R2/R3a·R3b）与高保真锁定（preserve），以便 Part2 SP-W-13 自动锁死上下阅读顺序与富信息骨架');
+        }
       }
     }
 
@@ -2157,20 +2161,22 @@ function runSP() {
     }
     const toolbarSamples = wfToolbarBlocks.length ? wfToolbarBlocks : [wf];
     const hasD09Override = validOverrideDomains.has('D09');
+    // 严格按完整类名边界计数（禁止把 wf-datefilter-quick/range、wf-basic-search-ic 子元素重复计入）
+    const countExactCls = (h, cls) => (h.match(new RegExp('class="(?:[^"]*\\s)?' + cls + '(?=[\\s"])', 'g')) || []).length;
     if (!hasD09Override) {
       const overCapBar = toolbarSamples.find((tbHtml) => {
-        if (/wf-prosearch/.test(tbHtml)) return false;
-        const nDate = (tbHtml.match(/class="[^"]*\bwf-datefilter\b/g) || []).length;
-        const nSelect = (tbHtml.match(/class="[^"]*\bwf-select\b/g) || []).length;
-        const nSearch = (tbHtml.match(/class="[^"]*\bwf-basic-search\b/g) || []).length;
+        if (/class="(?:[^"]*\s)?wf-prosearch(?=[\s"])/.test(tbHtml)) return false;
+        const nDate = countExactCls(tbHtml, 'wf-datefilter');
+        const nSelect = countExactCls(tbHtml, 'wf-select');
+        const nSearch = countExactCls(tbHtml, 'wf-basic-search');
         const totalFilters = nDate + nSelect + nSearch;
         // 事实判据：含 428px 复合时间筛选器 + ≥2 下拉 + 搜索（或任意单行 ≥4 个独立筛选控件）已超行内平铺容量，须走 D09-EP02 ④ IxProSearch
         return (nDate >= 1 && nSelect >= 2 && nSearch >= 1) || totalFilters >= 4;
       });
       if (overCapBar) {
-        const nDate = (overCapBar.match(/class="[^"]*\bwf-datefilter\b/g) || []).length;
-        const nSelect = (overCapBar.match(/class="[^"]*\bwf-select\b/g) || []).length;
-        const nSearch = (overCapBar.match(/class="[^"]*\bwf-basic-search\b/g) || []).length;
+        const nDate = countExactCls(overCapBar, 'wf-datefilter');
+        const nSelect = countExactCls(overCapBar, 'wf-select');
+        const nSearch = countExactCls(overCapBar, 'wf-basic-search');
         need.push('工具栏实际含 ' + (nDate + nSelect + nSearch) + ' 个独立筛选控件（日期' + nDate + '+下拉' + nSelect + '+搜索' + nSearch + '），已超单行平铺容量，须按 D09-EP02 ④ 改用复合搜索框 wf-prosearch（不得声明 ②/③ 强行平铺；确需平铺请写 ≥15 字 D09-OVERRIDE 理由）');
       }
     }

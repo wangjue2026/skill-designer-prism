@@ -764,24 +764,20 @@ const cases = [
   },
   {
     id: 'RT-34',
-    name: 'Batch H F-7 事实驱动 SP-W-10：工具栏含日期+2下拉+搜索(4控件)却嘴硬声明 D09-EP02 ② → 必拦',
+    name: 'Batch H F-7 事实驱动 SP-W-10：4控件(日期+2下拉+搜索)嘴硬声明 ② 必拦，且 3控件(含-quick/-range/-ic子元素)不误报',
     run() {
       const specShell = require('./spec-shell');
-      const f = path.join(TMP, 'rt34-filter-tier.html');
-      const html = specShell.buildSpecScaffoldHtml({
-        title: '资产清单筛选反例',
+      const fBad = path.join(TMP, 'rt34-filter-tier-bad.html');
+      const fGood = path.join(TMP, 'rt34-filter-tier-good.html');
+      const build = (rightControls) => specShell.buildSpecScaffoldHtml({
+        title: '资产清单筛选校验',
         part2Body: `<h3>6. 设计经验匹配</h3><h4>6.1 需求类型分析</h4><p class="note">🛑 方案来源：用户选定 方案一</p>
         <h4>6.2 业务场景</h4><table><thead><tr><th>场景</th><th>页面</th></tr></thead><tbody><tr><td>S1</td><td>Page-01</td></tr></tbody></table>
         <h3>7. 分页面设计</h3><h4 class="domain">7.1 资产清单</h4><h5 id="page-01">Page-01：资产清单</h5>
         <div class="wf-container"><div class="wf-shell"><div class="wf-header"><span>资产清单</span></div><div class="wf-body">
           <div class="wf-toolbar">
             <div class="wf-toolbar-left"><span class="wf-btn-primary">查看画像</span></div>
-            <div class="wf-toolbar-right">
-              <div class="wf-datefilter"><span class="wf-datefilter-quick">近 30 天</span><span class="wf-datefilter-range">2026-11-19 ~ 2026-12-18</span></div>
-              <span class="wf-select">风险：全部 ▾</span>
-              <span class="wf-select">证据：全部 ▾</span>
-              <div class="wf-basic-search"><span>搜索名称/IP</span></div>
-            </div>
+            <div class="wf-toolbar-right">${rightControls}</div>
           </div>
           <div class="wf-table-wrap"><table class="wf-table"><thead><tr><th>实例</th><th>状态</th></tr></thead><tbody><tr><td>AGT-1</td><td>正常</td></tr></tbody></table></div>
         </div></div><div class="wf-annotation">进入：导航 ｜ 去向：无</div></div>
@@ -789,9 +785,21 @@ const cases = [
           <tr><td>筛选条</td><td>D09-EP02 ② 行内平铺 / D09-EP05 / D02-EP01 ② / D04-EP01</td></tr>
         </tbody></table></div></details>`,
       });
-      fs.writeFileSync(f, html, 'utf8');
-      const r = runCmd(`node tools/gate.js sp "${f}"`);
-      return !r.ok && /SP-W-10/.test(r.out) && /wf-prosearch/.test(r.out);
+      fs.writeFileSync(fBad, build(`
+        <div class="wf-datefilter"><span class="wf-datefilter-quick">近 30 天</span><span class="wf-datefilter-range">2026-11-19 ~ 2026-12-18</span></div>
+        <span class="wf-select">风险：全部 ▾</span>
+        <span class="wf-select">证据：全部 ▾</span>
+        <div class="wf-basic-search"><span>搜索名称/IP</span><span class="wf-basic-search-ic"></span></div>`), 'utf8');
+      // 仅 3 个控件（1 日期 + 1 下拉 + 1 搜索），含 -quick / -range / -ic 子元素，绝不能重复计数误报
+      fs.writeFileSync(fGood, build(`
+        <div class="wf-datefilter"><span class="wf-datefilter-quick">近 30 天</span><span class="wf-datefilter-range">2026-11-19 ~ 2026-12-18</span></div>
+        <span class="wf-select">部门：全部 ▾</span>
+        <span class="wf-select">状态：全部 ▾</span>`), 'utf8');
+      const rBad = runCmd(`node tools/gate.js sp "${fBad}"`);
+      const rGood = runCmd(`node tools/gate.js sp "${fGood}"`);
+      const badCaught = !rBad.ok && /SP-W-10/.test(rBad.out) && /实际含 4 个独立筛选控件/.test(rBad.out) && /wf-prosearch/.test(rBad.out);
+      const goodNotFalsePos = !/已超单行平铺容量/.test(rGood.out);
+      return badCaught && goodNotFalsePos;
     },
   },
   {
@@ -831,8 +839,9 @@ const cases = [
         </div></div></div>`,
       });
       fs.writeFileSync(f, html, 'utf8');
-      const r = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-03,V-05`);
-      return r.ok && /✅\s+V-03/.test(r.out) && /✅\s+V-05/.test(r.out);
+      const r = runCmd(`node tools/visual-audit.js "${f}" --profile=wireframe --only=V-03,V-05,V-14`);
+      const noUnlistedHex = !/#F3F6FA/i.test(specShell.SPEC_CSS) && !/\.wf-(?:expand-title|timeline-label|kv-val)[^}]*#1E293B/i.test(specShell.SPEC_CSS);
+      return r.ok && /✅\s+V-03/.test(r.out) && /✅\s+V-05/.test(r.out) && /✅\s+V-14/.test(r.out) && noUnlistedHex;
     },
   },
   {

@@ -384,7 +384,7 @@ const PROTOTYPE_CSS = `
   .wf-expand-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; white-space: normal; word-break: break-word; line-height: 1.6; color: var(--text-primary); }
   .wf-expand-title { font-size: 12px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-hairline); }
   .wf-sub-surface { background: var(--bg-subtle); border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-  .wf-code-strip { background: #F3F6FA; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+  .wf-code-strip { background: #F1F5F9; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
   .wf-timeline { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
   .wf-timeline-item { display: flex; align-items: baseline; gap: 12px; line-height: 1.6; font-size: 12px; color: var(--text-primary); }
   .wf-timeline-time { flex-shrink: 0; width: 64px; color: var(--text-muted); font-variant-numeric: tabular-nums; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }

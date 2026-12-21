@@ -122,21 +122,21 @@ const SPEC_CSS = `    :root {
     /* 1. 行内展开多栏承载槽（自带 grid 间距与换行护栏，杜绝两列长文本撞车串行） */
     .wf-expand-panel { background: #F7F9FC; border-radius: 4px; padding: 14px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; white-space: normal; }
     .wf-expand-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; white-space: normal; word-break: break-word; line-height: 1.6; color: #2F3540; }
-    .wf-expand-title { font-size: 12px; font-weight: 600; color: #1E293B; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid #E5E9F0; }
-    /* 2. 卡内无框微底色功能槽 & 脱敏代码条（无硬边框，不触发 V-03 套娃） */
+    .wf-expand-title { font-size: 12px; font-weight: 600; color: #2F3540; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid #E1E5EB; }
+    /* 2. 卡内无框微底色功能槽 & 脱敏代码条（无硬边框，不触发 V-03 套娃；色值 100% 落在企业资产白名单） */
     .wf-sub-surface { background: #F7F9FC; border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
-    .wf-code-strip { background: #F3F6FA; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: #454C59; flex-wrap: wrap; }
+    .wf-code-strip { background: #F1F5F9; border-radius: 4px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; color: #454C59; flex-wrap: wrap; }
     /* 3. 结构化时间轴 / 会话流（天然左对齐，V-05 语义放行，严禁降级成普通表格） */
     .wf-timeline { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
     .wf-timeline-item { display: flex; align-items: baseline; gap: 12px; line-height: 1.6; font-size: 12px; color: #2F3540; }
     .wf-timeline-time { flex-shrink: 0; width: 64px; color: #6F7785; font-variant-numeric: tabular-nums; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
-    .wf-timeline-label { flex-shrink: 0; font-weight: 600; color: #1E293B; }
+    .wf-timeline-label { flex-shrink: 0; font-weight: 600; color: #2F3540; }
     .wf-timeline-body { flex: 1; min-width: 0; color: #454C59; word-break: break-word; }
     /* 4. 键值信息行 / 风险权限说明条（V-05 语义放行） */
     .wf-kv { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; padding: 6px 0; font-size: 12px; line-height: 1.6; }
     .wf-kv-item { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; }
     .wf-kv-label { color: #6F7785; flex-shrink: 0; }
-    .wf-kv-val { color: #1E293B; font-weight: 500; }
+    .wf-kv-val { color: #2F3540; font-weight: 500; }
     .wf-callout { background: #F7F9FC; border-radius: 6px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.6; color: #454C59; }
     .wf-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 0 0; font-size: 12px; line-height: 20px; color: #454C59; font-variant-numeric: tabular-nums; }
     .wf-pg-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 8px; border: 1px solid #D3D7DE; border-radius: 2px; background: #FFFFFF; color: #2F3540; }
