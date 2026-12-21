@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-TASK-BELL · 后台异步任务回看与通知中心标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .bell-grid { display: grid; grid-template-columns: 440px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 1080px) { .bell-grid { grid-template-columns: 1fr; } }
+
+    .stage-box {
+      background: var(--color-graphite-l40); border-radius: 2px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+
+    /* Mock top nav bar with Bell anchor */
+    .mock-topbar {
+      height: 44px; background: var(--color-graphite-d50); border-radius: 2px;
+      padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
+      color: var(--color-white); font-size: 12px;
+    }
+    .bell-trigger {
+      position: relative; width: 32px; height: 32px; border-radius: 2px;
+      border: none; background: rgba(255, 255, 255, 0.10); color: var(--color-white);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .bell-trigger:hover { background: rgba(255, 255, 255, 0.18); }
+    .bell-badge {
+      position: absolute; top: 3px; right: 3px; min-width: 14px; height: 14px;
+      padding: 0 3px; border-radius: 999px; background: var(--color-blue);
+      color: var(--color-white); font-size: 10px; line-height: 14px; text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bell Popover */
+    .bell-pop {
+      width: 368px; align-self: flex-end;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2); overflow: hidden;
+    }
+    .bell-pop-hd {
+      height: 40px; padding: 0 14px; border-bottom: 1px solid var(--color-graphite-l30);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 600; color: var(--color-graphite-d40);
+    }
+    .bell-item {
+      padding: 12px 14px; border-bottom: 1px solid var(--color-graphite-l40);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .bell-item:hover { background: var(--color-graphite-l50); }
+    .bell-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .bell-name { font-size: 12px; font-weight: 500; color: var(--color-graphite-d40); }
+    .bell-sub { font-size: 11px; color: var(--color-graphite-d10); }
+    .bell-prog { height: 4px; border-radius: 2px; background: var(--color-graphite-l40); overflow: hidden; }
+    .bell-prog-fill { height: 100%; background: var(--color-blue); transition: width 260ms; }
+    .bell-pop-ft {
+      height: 36px; padding: 0 14px; display: flex; align-items: center; justify-content: center;
+      background: var(--color-white);
+    }
+
+    /* Drawer (comp-drawer.md: 48px hd no-line, 32px lr body, 56px left-aligned ft no-line) */
+    .sd-drawer {
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s3);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .sd-drawer-hd {
+      height: 48px; padding: 0 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .sd-drawer-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--color-graphite-d40); }
+    .sd-drawer-bd { padding: 0 32px 12px; flex: 1; }
+    .sd-drawer-ft {
+      height: 56px; padding: 0 16px;
+      display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+      background: var(--color-white);
+    }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-TASK-BELL</span>
+        <h1 class="sd-head-title">后台异步任务回看与通知中心标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 PAT-FEAT-EXPORT#ASYNC 与 comp-drawer：异步任务不锁主界面，支持顶栏铃铛轻回看下载 (#BELL-POPOVER) 与标准左对齐按钮抽屉 (#TASK-DRAWER)</div>
+    </div>
+    <button type="button" class="sd-btn sd-btn-primary" onclick="simulateExport()">模拟发起大表异步导出</button>
+  </header>
+
+  <main class="sd-wrap">
+    <div class="bell-grid">
+      <!-- Variant 1: #BELL-POPOVER -->
+      <section class="sd-card">
+        <div class="sd-card-hd">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-TASK-BELL#BELL-POPOVER</span>
+            <h2 class="sd-card-title">顶栏铃铛异步任务气泡</h2>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="mock-topbar">
+            <span>安全运营工作台 · 顶部导航</span>
+            <button type="button" class="bell-trigger" title="后台任务中心" onclick="toast('切换展开/收起异步任务气泡')">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2.2C5.7 2.2 4 4 4 6.4V9.4L2.8 11.2H13.2L12 9.4V6.4C12 4 10.3 2.2 8 2.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.6 12.6C6.9 13.3 7.4 13.8 8 13.8C8.6 13.8 9.1 13.3 9.4 12.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <span class="bell-badge" id="bell-cnt">3</span>
+            </button>
+          </div>
+
+          <div class="bell-pop">
+            <div class="bell-pop-hd">
+              <span>异步任务中心</span>
+              <span style="font-size:12px;font-weight:400;color:var(--color-graphite-d10);" id="bell-sub-hd">1 项进行中</span>
+            </div>
+            <div id="bell-list"></div>
+            <div class="bell-pop-ft">
+              <button type="button" class="sd-link" onclick="toast('已打开右侧全部任务抽屉')">查看全部历史任务</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Variant 2: #TASK-DRAWER -->
+      <section class="sd-card">
+        <div class="sd-card-hd">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-TASK-BELL#TASK-DRAWER</span>
+            <h2 class="sd-card-title">任务中心右侧抽屉（comp-drawer：48px 无底线标题 + 56px 左对齐底部）</h2>
+          </div>
+        </div>
+        <div class="stage-box">
+          <div class="sd-drawer">
+            <div class="sd-drawer-hd">
+              <h3 class="sd-drawer-title">后台异步任务中心</h3>
+              <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭任务抽屉')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="sd-drawer-bd">
+              <div class="sd-underline-tabs" style="margin-bottom:12px;">
+                <button type="button" class="sd-utab active" data-tf="all" onclick="setDrawerTab('all')">全部 (4)</button>
+                <button type="button" class="sd-utab" data-tf="running" onclick="setDrawerTab('running')">进行中 (1)</button>
+                <button type="button" class="sd-utab" data-tf="done" onclick="setDrawerTab('done')">已完成 (2)</button>
+                <button type="button" class="sd-utab" data-tf="fail" onclick="setDrawerTab('fail')">失败 (1)</button>
+              </div>
+
+              <div class="sd-table-wrap">
+                <table class="sd-table">
+                  <thead>
+                    <tr>
+                      <th>任务名称</th>
+                      <th style="width:92px;">状态</th>
+                      <th style="width:128px;">提交时间</th>
+                      <th style="width:92px;">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="drawer-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="sd-drawer-ft">
+              <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" onclick="toast('已刷新全部异步任务进度')">刷新状态</button>
+              <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已清空 24 小时前的已完成记录')">清理已读</button>
+              <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已关闭任务中心抽屉')">关闭</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const tasks = [
+      { id: 1, name: '攻击路径全量明细导出（42,800 条）', state: 'running', pct: 64, time: '10:02:18', meta: '正在生成 CSV · 约剩 12 秒' },
+      { id: 2, name: '核心资产暴露基线报表.xlsx', state: 'done', pct: 100, time: '09:45:10', meta: '3.2 MB · 文件保留 24 小时' },
+      { id: 3, name: 'DMZ 域策略批量下发回执', state: 'fail', pct: 100, time: '09:12:04', meta: '节点 10.24.8.12 连接超时 (504)' },
+      { id: 4, name: '上月高危遏制点治理审计日志.csv', state: 'done', pct: 100, time: '昨天 18:20', meta: '1.8 MB · 剩余有效期 8 小时' },
+    ];
+    let drawerFilter = 'all';
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    function stateDot(s) {
+      if (s === 'running') return '<span class="sd-dot-tag"><span class="sd-dot sd-dot-blue"></span>进行中</span>';
+      if (s === 'done') return '<span class="sd-dot-tag"><span class="sd-dot sd-dot-green"></span>已完成</span>';
+      return '<span class="sd-dot-tag"><span class="sd-dot sd-dot-red"></span>失败</span>';
+    }
+
+    function renderAll() {
+      const runningCnt = tasks.filter(t => t.state === 'running').length;
+      document.getElementById('bell-cnt').textContent = tasks.length;
+      document.getElementById('bell-sub-hd').textContent = runningCnt ? `${runningCnt} 项进行中` : '全部已就绪';
+
+      document.getElementById('bell-list').innerHTML = tasks.slice(0, 3).map(t => `
+        <div class="bell-item">
+          <div class="bell-row">
+            <span class="bell-name">${t.name}</span>
+            ${t.state === 'running' ? `<span style="color:var(--color-blue);font-variant-numeric:tabular-nums;">${t.pct}%</span>` : (t.state === 'done' ? `<button type="button" class="sd-link" onclick="toast('开始下载「${t.name}」')">下载</button>` : `<button type="button" class="sd-link" onclick="retryTask(${t.id})">重试</button>`)}
+          </div>
+          ${t.state === 'running' ? `<div class="bell-prog"><div class="bell-prog-fill" style="width:${t.pct}%;"></div></div>` : ''}
+          <div class="bell-row">
+            <span class="bell-sub">${t.meta}</span>
+            <span class="bell-sub mono">${t.time}</span>
+          </div>
+        </div>
+      `).join('');
+
+      const list = drawerFilter === 'all' ? tasks : tasks.filter(t => t.state === drawerFilter);
+      document.getElementById('drawer-tbody').innerHTML = list.map(t => `
+        <tr>
+          <td><div>${t.name}</div><div style="font-size:11px;color:var(--color-graphite-d10);line-height:16px;">${t.meta}</div></td>
+          <td>${stateDot(t.state)}</td>
+          <td class="mono" style="color:var(--color-graphite-d10);">${t.time}</td>
+          <td>
+            ${t.state === 'done' ? `<button type="button" class="sd-link" onclick="toast('开始下载「${t.name}」')">下载</button>` : (t.state === 'fail' ? `<button type="button" class="sd-link" onclick="retryTask(${t.id})">重试</button>` : `<button type="button" class="sd-link" onclick="toast('已取消后台任务')">取消</button>`)}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function setDrawerTab(f) {
+      drawerFilter = f;
+      document.querySelectorAll('.sd-utab').forEach(b => b.classList.toggle('active', b.dataset.tf === f));
+      renderAll();
+    }
+    function retryTask(id) {
+      const t = tasks.find(x => x.id === id);
+      if (!t) return;
+      t.state = 'done'; t.meta = '重试成功 · 已生成完整回执报告';
+      toast(`已重试并完成「${t.name}」`);
+      renderAll();
+    }
+    function simulateExport() {
+      tasks.unshift({ id: Date.now(), name: '全量安全告警明细导出（86,400 条）', state: 'running', pct: 28, time: '刚刚', meta: '后台异步打包中 · 可继续操作当前页' });
+      toast('导出任务已转入后台，可在右上角任务中心查看进度并下载');
+      renderAll();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

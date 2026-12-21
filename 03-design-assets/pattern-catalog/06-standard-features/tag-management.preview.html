@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-FEAT-TAG · 标签配置与标签管理双入口联动标杆</title>
+  <link rel="stylesheet" href="../assets/seer-ui.css" />
+  <style>
+    .tag-grid { display: grid; grid-template-columns: 420px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 1100px) { .tag-grid { grid-template-columns: 1fr; } }
+
+    .stage-box {
+      background: var(--color-graphite-l40); border-radius: 2px;
+      padding: 20px; display: flex; justify-content: center;
+    }
+
+    /* Left: Assign tags to object */
+    .assign-box {
+      min-height: 32px; padding: 4px 8px; border: 1px solid var(--color-graphite-l20);
+      border-radius: 2px; background: var(--color-white);
+      display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+    }
+    .assign-box:focus-within { border-color: var(--color-blue); }
+    .a-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 22px; padding: 0 8px; border-radius: 2px;
+      background: var(--color-graphite-l40); color: var(--color-graphite-d40); font-size: 12px;
+    }
+    .a-chip button { border: none; background: transparent; color: var(--color-graphite-d10); cursor: pointer; padding: 0; font-size: 12px; }
+    .a-chip button:hover { color: var(--color-graphite-d40); }
+    .a-input { flex: 1; min-width: 110px; height: 22px; border: none; outline: none; font-size: 12px; font-family: inherit; }
+    .cand-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .cand-btn {
+      height: 24px; padding: 0 8px; border-radius: 2px;
+      border: 1px dashed var(--color-graphite-l20); background: var(--color-white);
+      font-size: 12px; color: var(--color-graphite-d30); cursor: pointer;
+    }
+    .cand-btn:hover { border-color: var(--color-blue); color: var(--color-blue); }
+    .cand-btn.is-bound { background: var(--color-blue-l50); border-style: solid; border-color: var(--color-blue-l10); color: var(--color-blue); }
+
+    /* Add tag popover inside Tag Management modal */
+    .add-pop-wrap { position: relative; display: inline-block; }
+    .add-pop {
+      position: absolute; top: calc(100% + 6px); left: 0; width: 260px;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2); padding: 12px;
+      z-index: 30; display: none;
+    }
+    .add-pop.open { display: block; }
+    .add-pop-ft { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-FEAT-TAG</span>
+        <h1 class="sd-head-title">标签配置与标签管理双入口联动标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 06-standard-features/tag-management.md：左右共享同一数据源，左侧打标/新建即时同步右侧 640px 管理弹窗与被引用次数（底部仅保留右对齐「关闭」按钮）</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <div class="tag-grid">
+      <!-- Left: #ASSIGN -->
+      <section class="sd-card">
+        <div class="sd-card-hd">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-FEAT-TAG#ASSIGN</span>
+            <h2 class="sd-card-title">业务对象表单 · 标签配置</h2>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--color-graphite-d10);margin-bottom:10px;">
+          当前对象：<strong style="color:var(--color-graphite-d40);">Bastion-DMZ-01</strong>（输入新标签按回车将直接创建并同步至右侧台账）
+        </div>
+
+        <div class="assign-box" id="assign-box"></div>
+
+        <div style="font-size:12px;color:var(--color-graphite-d10);margin-top:12px;">已有候选标签（点击绑定 / 解绑，观察右侧引用数实时变化）：</div>
+        <div class="cand-chips" id="cand-chips"></div>
+      </section>
+
+      <!-- Right: #MANAGE (640px Modal) -->
+      <section class="sd-card">
+        <div class="sd-card-hd">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-FEAT-TAG#MANAGE</span>
+            <h2 class="sd-card-title">标签管理弹窗（640px · 底部仅普通「关闭」按钮）</h2>
+          </div>
+        </div>
+
+        <div class="stage-box">
+          <div class="sd-modal sd-modal-640">
+            <div class="sd-modal-hd">
+              <h3 class="sd-modal-title">标签管理</h3>
+              <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭标签管理弹窗')">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+
+            <div class="sd-modal-bd">
+              <div class="sd-toolbar" style="margin-bottom:10px;">
+                <div class="sd-tb-left">
+                  <div class="add-pop-wrap">
+                    <button type="button" class="sd-btn sd-btn-primary" onclick="toggleAddPop()">新增</button>
+                    <div class="add-pop" id="add-pop">
+                      <input type="text" class="sd-input" id="new-tag-in" style="width:100%;" placeholder="请输入标签名称" onkeydown="if(event.key==='Enter') confirmAddTag()" />
+                      <div class="add-pop-ft">
+                        <button type="button" class="sd-btn sd-btn-sm" onclick="toggleAddPop(false)">取消</button>
+                        <button type="button" class="sd-btn sd-btn-primary sd-btn-sm" onclick="confirmAddTag()">确定</button>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" class="sd-btn" id="tag-batch-del" disabled title="请先勾选标签再删除" onclick="batchDelTags()">删除</button>
+                </div>
+              </div>
+
+              <div class="sd-table-wrap">
+                <table class="sd-table">
+                  <thead>
+                    <tr>
+                      <th class="col-center"><input type="checkbox" class="sd-checkbox" id="tag-all" onchange="toggleTagAll(this.checked)" /></th>
+                      <th>标签名称</th>
+                      <th class="col-num" style="width:110px;">被引用次数</th>
+                      <th style="width:72px;">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tag-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="sd-modal-ft">
+              <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已关闭标签管理弹窗')">关闭</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const tags = [
+      { id: 1, name: '核心交易库', refs: 14, bound: true, checked: false },
+      { id: 2, name: 'DMZ 跳板机', refs: 6, bound: true, checked: false },
+      { id: 3, name: '互联网暴露面', refs: 12, bound: false, checked: false },
+      { id: 4, name: '待下线临时测试资产', refs: 0, bound: false, checked: false },
+    ];
+    let nextTagId = 10;
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function renderAll() {
+      // Left assign box
+      const bound = tags.filter(t => t.bound);
+      document.getElementById('assign-box').innerHTML =
+        bound.map(t => `<span class="a-chip"><span>${t.name}</span><button type="button" onclick="toggleBind(${t.id})">×</button></span>`).join('') +
+        '<input type="text" class="a-input" id="quick-tag-in" placeholder="输入标签名回车新建…" onkeydown="if(event.key===\'Enter\') createFromAssign(this.value)" />';
+
+      document.getElementById('cand-chips').innerHTML = tags.map(t => `
+        <button type="button" class="cand-btn ${t.bound ? 'is-bound' : ''}" onclick="toggleBind(${t.id})">${t.bound ? '✓ ' : '+ '}${t.name}</button>
+      `).join('');
+
+      // Right manage table
+      document.getElementById('tag-tbody').innerHTML = tags.map(t => `
+        <tr class="${t.checked ? 'is-selected' : ''}">
+          <td class="col-center"><input type="checkbox" class="sd-checkbox" ${t.checked ? 'checked' : ''} onchange="toggleCheck(${t.id}, this.checked)" /></td>
+          <td>${t.name}</td>
+          <td class="col-num">${t.refs}</td>
+          <td><button type="button" class="sd-link" onclick="delOneTag(${t.id})">删除</button></td>
+        </tr>
+      `).join('');
+
+      const cnt = tags.filter(t => t.checked).length;
+      const allChk = document.getElementById('tag-all');
+      allChk.checked = tags.length > 0 && cnt === tags.length;
+      allChk.indeterminate = cnt > 0 && cnt < tags.length;
+      document.getElementById('tag-batch-del').disabled = cnt === 0;
+    }
+
+    function toggleBind(id) {
+      const t = tags.find(x => x.id === id);
+      if (!t) return;
+      t.bound = !t.bound;
+      t.refs += t.bound ? 1 : -1;
+      toast(t.bound ? `已为对象绑定标签「${t.name}」（引用次数 +1）` : `已移除标签「${t.name}」（引用次数 -1）`);
+      renderAll();
+    }
+    function createFromAssign(raw) {
+      const name = raw.trim();
+      if (!name) return;
+      if (tags.some(t => t.name === name)) { toast('标签已存在，直接为您选中'); toggleBind(tags.find(t => t.name === name).id); return; }
+      tags.unshift({ id: ++nextTagId, name, refs: 1, bound: true, checked: false });
+      toast(`已新建标签「${name}」并同步写入右侧标签管理台账`);
+      renderAll();
+    }
+    function toggleAddPop(force) {
+      const p = document.getElementById('add-pop');
+      const open = force !== undefined ? force : !p.classList.contains('open');
+      p.classList.toggle('open', open);
+      if (open) { const i = document.getElementById('new-tag-in'); i.value = ''; i.focus(); }
+    }
+    function confirmAddTag() {
+      const name = document.getElementById('new-tag-in').value.trim();
+      if (!name) { toast('请输入标签名称'); return; }
+      if (tags.some(t => t.name === name)) { toast('标签名称重复'); return; }
+      tags.unshift({ id: ++nextTagId, name, refs: 0, bound: false, checked: false });
+      toggleAddPop(false);
+      toast(`已新增标签「${name}」（初始引用 0），同步进入左侧候选`);
+      renderAll();
+    }
+    function toggleCheck(id, v) { tags.find(x => x.id === id).checked = v; renderAll(); }
+    function toggleTagAll(v) { tags.forEach(t => t.checked = v); renderAll(); }
+    function delOneTag(id) {
+      const idx = tags.findIndex(x => x.id === id);
+      if (idx < 0) return;
+      const t = tags[idx];
+      tags.splice(idx, 1);
+      toast(t.refs > 0 ? `已删除标签「${t.name}」（原被引用 ${t.refs} 次，已自动解绑）` : `已删除未使用标签「${t.name}」`);
+      renderAll();
+    }
+    function batchDelTags() {
+      const delCnt = tags.filter(t => t.checked).length;
+      for (let i = tags.length - 1; i >= 0; i--) if (tags[i].checked) tags.splice(i, 1);
+      toast(`已批量删除 ${delCnt} 个标签`);
+      renderAll();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

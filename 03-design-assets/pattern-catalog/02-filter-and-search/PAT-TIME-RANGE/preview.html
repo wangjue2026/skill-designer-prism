@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-TIME-RANGE · 时间 / 日期复合筛选控件标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    /* Complex DatePicker (comp-date-picker.md pixel-accurate) */
+    .dp-stage { display: flex; flex-direction: column; gap: 16px; min-height: 360px; }
+    .dp-combo-wrap { position: relative; display: inline-block; width: fit-content; }
+    .dp-combo {
+      display: inline-flex; align-items: stretch;
+      height: 32px; min-width: 428px;
+      border: 1px solid var(--color-graphite-l20);
+      border-radius: 2px; background: var(--color-white);
+      transition: border-color 150ms;
+    }
+    .dp-combo:hover, .dp-combo.is-active { border-color: var(--color-blue); }
+
+    .dp-quick-btn {
+      min-width: 88px; flex-shrink: 0; white-space: nowrap;
+      padding: 0 10px; border: none;
+      border-right: 1px solid var(--color-graphite-l30);
+      background: var(--color-graphite-l50);
+      color: var(--color-graphite-d40);
+      font-family: inherit; font-size: 12px;
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 6px;
+      cursor: pointer; outline: none;
+    }
+    .dp-range-btn {
+      width: 340px; flex-shrink: 0; padding: 0 4px;
+      border: none; background: var(--color-white);
+      color: var(--color-graphite-d40);
+      font-family: var(--font-mono); font-size: 12px;
+      display: inline-flex; align-items: center; justify-content: space-between;
+      cursor: pointer; outline: none;
+    }
+    .dp-range-txt {
+      flex: 1; display: flex; align-items: center; justify-content: space-around;
+      padding: 0 4px; font-variant-numeric: tabular-nums;
+    }
+    .dp-sep { color: var(--color-graphite); font-family: var(--font-sans); }
+    .dp-cal-ic {
+      width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+      color: var(--color-graphite); flex-shrink: 0;
+    }
+
+    /* Quick dropdown (32px item, full-bleed blue-l50 active, NO checkmark) */
+    .dp-quick-pop {
+      position: absolute; top: calc(100% + 4px); left: 0; width: 120px;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2);
+      padding: 4px 0; z-index: 40; display: none;
+    }
+    .dp-quick-pop.open { display: block; }
+    .dp-quick-opt {
+      height: 32px; padding: 0 12px;
+      display: flex; align-items: center; font-size: 12px;
+      color: var(--color-graphite-d40); cursor: pointer;
+    }
+    .dp-quick-opt:hover { background: var(--color-graphite-l50); }
+    .dp-quick-opt.selected { background: var(--color-blue-l50); color: var(--color-blue); }
+
+    /* Right custom range calendar panel */
+    .dp-cal-pop {
+      position: absolute; top: calc(100% + 4px); left: 88px; width: 492px;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2);
+      z-index: 40; display: none;
+    }
+    .dp-cal-pop.open { display: block; }
+    .dp-cal-grid { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--color-graphite-l30); }
+    .dp-cal-pane { padding: 12px; }
+    .dp-cal-pane:first-child { border-right: 1px solid var(--color-graphite-l30); }
+    .dp-cal-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px; font-size: 12px; font-weight: 500; color: var(--color-graphite-d40);
+    }
+    .dp-wk {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 11px; color: var(--color-graphite-d10); margin-bottom: 4px;
+    }
+    .dp-days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; text-align: center; }
+    .dp-d {
+      height: 24px; line-height: 24px; font-size: 12px; cursor: pointer;
+      color: var(--color-graphite-d40); font-variant-numeric: tabular-nums;
+    }
+    .dp-d.muted { color: var(--color-graphite-l10); }
+    .dp-d.in-range { background: var(--color-blue-l50); }
+    .dp-d.edge { background: var(--color-blue); color: var(--color-white); border-radius: 2px; }
+    .dp-cal-ft {
+      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .dp-time-inputs { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-graphite-d10); }
+    .dp-time-inputs input { width: 156px; height: 26px; padding: 2px 8px; font-family: var(--font-mono); font-size: 11px; }
+
+    /* Single Datetime Picker */
+    .dt-box {
+      display: inline-flex; align-items: center; height: 32px; width: 224px;
+      border: 1px solid var(--color-graphite-l20); border-radius: 2px;
+      background: var(--color-white); padding: 0 6px 0 12px; gap: 6px;
+    }
+    .dt-box:hover, .dt-box:focus-within { border-color: var(--color-blue); }
+    .dt-box input {
+      flex: 1; min-width: 0; border: none; outline: none;
+      font-family: var(--font-mono); font-size: 12px; color: var(--color-graphite-d40);
+      background: transparent; font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-TIME-RANGE</span>
+        <h1 class="sd-head-title">时间 / 日期 / 时刻复合筛选控件标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 comp-date-picker：统一单外框（左快捷 ≥88px #F7F9FC + 1px 竖线 + 右 340px 精确到秒区间），选「自定义」自动联动弹出右侧面板并点击「确定」关闭</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Variant 1: #RANGE-COMBO -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-TIME-RANGE#RANGE-COMBO</span>
+          <h2 class="sd-card-title">复合日期快捷范围筛选器（428px 最小宽 · 精确到秒）</h2>
+        </div>
+        <span class="sd-card-sub">试玩：点击左侧「近 30 天」切换快捷区间，点击「自定义」观察右侧日期时间面板自动展开</span>
+      </div>
+
+      <div class="dp-stage">
+        <div class="dp-combo-wrap" id="dp-wrap">
+          <div class="dp-combo is-active" id="dp-combo">
+            <button type="button" class="dp-quick-btn" id="dp-quick-btn" onclick="toggleQuick()">
+              <span id="dp-quick-lbl">近 30 天</span>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="#6F7785" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" class="dp-range-btn" id="dp-range-btn" onclick="toggleCal()">
+              <span class="dp-range-txt">
+                <span id="dp-start">2026-11-22 00:00:00</span>
+                <span class="dp-sep">至</span>
+                <span id="dp-end">2026-12-21 23:59:59</span>
+              </span>
+              <span class="dp-cal-ic">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1.8" y="2.8" width="10.4" height="9.4" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M4.5 1.5V3.5M9.5 1.5V3.5M1.8 5.6H12.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </span>
+            </button>
+          </div>
+
+          <!-- Left quick menu -->
+          <div class="dp-quick-pop open" id="dp-quick-pop">
+            <div class="dp-quick-opt" data-k="today" onclick="pickQuick('today','今天','2026-12-21 00:00:00','2026-12-21 23:59:59')">今天</div>
+            <div class="dp-quick-opt" data-k="24h" onclick="pickQuick('24h','近 24 小时','2026-12-20 10:00:00','2026-12-21 10:00:00')">近 24 小时</div>
+            <div class="dp-quick-opt" data-k="3d" onclick="pickQuick('3d','近 3 天','2026-12-19 00:00:00','2026-12-21 23:59:59')">近 3 天</div>
+            <div class="dp-quick-opt" data-k="7d" onclick="pickQuick('7d','近 7 天','2026-12-15 00:00:00','2026-12-21 23:59:59')">近 7 天</div>
+            <div class="dp-quick-opt selected" data-k="30d" onclick="pickQuick('30d','近 30 天','2026-11-22 00:00:00','2026-12-21 23:59:59')">近 30 天</div>
+            <div class="dp-quick-opt" data-k="3m" onclick="pickQuick('3m','近 3 个月','2026-09-21 00:00:00','2026-12-21 23:59:59')">近 3 个月</div>
+            <div class="dp-quick-opt" data-k="custom" onclick="pickCustom()">自定义</div>
+          </div>
+
+          <!-- Right range calendar -->
+          <div class="dp-cal-pop open" id="dp-cal-pop" style="left:132px;">
+            <div class="dp-cal-grid">
+              <div class="dp-cal-pane">
+                <div class="dp-cal-hd"><span>2026 年 11 月</span></div>
+                <div class="dp-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+                <div class="dp-days" id="cal-nov"></div>
+              </div>
+              <div class="dp-cal-pane">
+                <div class="dp-cal-hd"><span>2026 年 12 月</span></div>
+                <div class="dp-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+                <div class="dp-days" id="cal-dec"></div>
+              </div>
+            </div>
+            <div class="dp-cal-ft">
+              <div class="dp-time-inputs">
+                <input class="sd-input" id="cal-s-in" value="2026-11-22 00:00:00" />
+                <span>至</span>
+                <input class="sd-input" id="cal-e-in" value="2026-12-21 23:59:59" />
+              </div>
+              <button type="button" class="sd-btn sd-btn-primary sd-btn-sm" onclick="confirmCal()">确定</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Variant 2: #DATETIME -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-TIME-RANGE#DATETIME</span>
+          <h2 class="sd-card-title">单点时刻选择器（精确到秒 · 含「此刻」快捷填充）</h2>
+        </div>
+        <span class="sd-card-sub">适用定时任务生效时间、规则过期时间、快照回滚时刻等单点时间录入</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span style="color:var(--color-graphite-d30);">策略自动生效时刻：</span>
+        <div class="dt-box">
+          <input type="text" id="dt-single" value="2026-12-21 18:00:00" />
+          <span class="dp-cal-ic">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="5.4" stroke="currentColor" stroke-width="1.2"/><path d="M7 4V7.2L9.2 8.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </span>
+        </div>
+        <button type="button" class="sd-btn" onclick="setNow()">填入此刻</button>
+        <span style="color:var(--color-graphite-d10);">格式锁定：YYYY-MM-DD HH:mm:ss（32px 高，2px 圆角）</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function renderMiniCal(elId, totalDays, offset, startDay, endDay) {
+      let html = '';
+      for (let i = 0; i < offset; i++) html += '<span class="dp-d muted"></span>';
+      for (let d = 1; d <= totalDays; d++) {
+        let cls = 'dp-d';
+        if (d === startDay || d === endDay) cls += ' edge';
+        else if (startDay !== null && endDay !== null && d > startDay && d < endDay) cls += ' in-range';
+        html += `<span class="${cls}">${d}</span>`;
+      }
+      document.getElementById(elId).innerHTML = html;
+    }
+
+    function toggleQuick() {
+      const q = document.getElementById('dp-quick-pop');
+      const open = !q.classList.contains('open');
+      q.classList.toggle('open', open);
+      document.getElementById('dp-cal-pop').classList.remove('open');
+      document.getElementById('dp-combo').classList.toggle('is-active', open);
+    }
+    function toggleCal() {
+      const c = document.getElementById('dp-cal-pop');
+      c.style.left = '88px';
+      const open = !c.classList.contains('open');
+      c.classList.toggle('open', open);
+      document.getElementById('dp-quick-pop').classList.remove('open');
+      document.getElementById('dp-combo').classList.toggle('is-active', open);
+    }
+    function markQuick(k) {
+      document.querySelectorAll('.dp-quick-opt').forEach(o => o.classList.toggle('selected', o.dataset.k === k));
+    }
+    function pickQuick(k, lbl, s, e) {
+      markQuick(k);
+      document.getElementById('dp-quick-lbl').textContent = lbl;
+      document.getElementById('dp-start').textContent = s;
+      document.getElementById('dp-end').textContent = e;
+      document.getElementById('cal-s-in').value = s;
+      document.getElementById('cal-e-in').value = e;
+      document.getElementById('dp-quick-pop').classList.remove('open');
+      document.getElementById('dp-cal-pop').classList.remove('open');
+      document.getElementById('dp-combo').classList.remove('is-active');
+      toast(`时间范围已联动切换：${lbl}（${s} 至 ${e}）`);
+    }
+    function pickCustom() {
+      markQuick('custom');
+      document.getElementById('dp-quick-lbl').textContent = '自定义';
+      document.getElementById('dp-quick-pop').classList.remove('open');
+      const c = document.getElementById('dp-cal-pop');
+      c.style.left = '88px';
+      c.classList.add('open');
+      document.getElementById('dp-combo').classList.add('is-active');
+    }
+    function confirmCal() {
+      const s = document.getElementById('cal-s-in').value.trim();
+      const e = document.getElementById('cal-e-in').value.trim();
+      document.getElementById('dp-start').textContent = s;
+      document.getElementById('dp-end').textContent = e;
+      markQuick('custom');
+      document.getElementById('dp-quick-lbl').textContent = '自定义';
+      document.getElementById('dp-cal-pop').classList.remove('open');
+      document.getElementById('dp-combo').classList.remove('is-active');
+      toast('已确认自定义时间区间');
+    }
+    function setNow() {
+      document.getElementById('dt-single').value = '2026-12-21 10:05:00';
+      toast('已填入当前精确时刻');
+    }
+
+    renderMiniCal('cal-nov', 30, 6, 22, 31);
+    renderMiniCal('cal-dec', 31, 1, 0, 21);
+  </script>
+</body>
+</html>

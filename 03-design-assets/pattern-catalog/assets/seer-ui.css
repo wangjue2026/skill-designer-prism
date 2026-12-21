@@ -392,6 +392,12 @@ body {
 }
 .sd-select:hover:not(:disabled) { border-color: var(--color-blue); }
 .sd-select:focus { border-color: var(--color-blue); }
+.sd-select:disabled {
+  background-color: var(--color-graphite-l30);
+  border-color: var(--color-graphite-l20);
+  color: var(--color-graphite);
+  cursor: not-allowed;
+}
 .sd-select.is-error { border-color: var(--color-red-d10); }
 .sd-select.is-placeholder { color: var(--color-graphite); }
 

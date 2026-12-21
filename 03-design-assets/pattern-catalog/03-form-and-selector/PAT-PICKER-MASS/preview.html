@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-PICKER-MASS · 海量对象选择器标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .stage-center {
+      background: var(--color-graphite-l40); border-radius: 2px;
+      padding: 24px 20px; display: flex; justify-content: center;
+    }
+    .sel-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 12px; margin-bottom: 10px;
+      background: var(--color-blue-l50); border-radius: 2px;
+      font-size: 12px; color: var(--color-graphite-d40);
+    }
+
+    /* Transfer 3-pane (Tree + Candidate + Selected) */
+    .tr-shell {
+      display: grid; grid-template-columns: 210px 1fr 280px;
+      border: 1px solid var(--color-graphite-l30); border-radius: 2px;
+      background: var(--color-white); height: 344px; overflow: hidden;
+    }
+    @media (max-width: 960px) { .tr-shell { grid-template-columns: 1fr; height: auto; } }
+
+    .tr-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .tr-pane:not(:last-child) { border-right: 1px solid var(--color-graphite-l30); }
+    .tr-pane-hd {
+      height: 36px; padding: 0 12px; flex-shrink: 0;
+      background: var(--color-graphite-l50);
+      border-bottom: 1px solid var(--color-graphite-l30);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--color-graphite-d40);
+    }
+    .tr-pane-search { padding: 8px 12px; border-bottom: 1px solid var(--color-graphite-l40); flex-shrink: 0; }
+    .tr-pane-search .sd-search { width: 100%; }
+    .tr-list { flex: 1; overflow-y: auto; padding: 4px 0; }
+
+    /* comp-tree.md: 32px node, 16px indent, count immediately right of text */
+    .tree-node {
+      height: 32px; padding: 0 12px;
+      display: flex; align-items: center; gap: 4px;
+      font-size: 12px; color: var(--color-graphite-d40);
+      cursor: pointer; user-select: none;
+    }
+    .tree-node.lv2 { padding-left: 28px; }
+    .tree-node:hover { background: var(--color-graphite-l50); }
+    .tree-node.selected { background: var(--color-blue-l50); color: var(--color-blue); }
+    .tree-cnt { color: var(--color-graphite); margin-left: 2px; font-variant-numeric: tabular-nums; }
+    .tree-node.selected .tree-cnt { color: var(--color-blue-l10); }
+
+    /* Candidate & Selected rows */
+    .cand-row, .picked-row {
+      height: 36px; padding: 0 12px;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--color-graphite-d40);
+    }
+    .cand-row { cursor: pointer; }
+    .cand-row:hover { background: var(--color-graphite-l50); }
+    .cand-meta { color: var(--color-graphite-d10); font-family: var(--font-mono); font-size: 11px; margin-left: auto; }
+    .picked-row { justify-content: space-between; }
+    .picked-row:hover { background: var(--color-graphite-l50); }
+    .picked-rm {
+      border: none; background: transparent; color: var(--color-graphite-d10);
+      width: 20px; height: 20px; padding: 0; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; border-radius: 2px;
+    }
+    .picked-rm:hover { color: var(--color-red-d10); background: rgba(207, 23, 29, 0.08); }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-PICKER-MASS</span>
+        <h1 class="sd-head-title">海量对象选择器标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 comp-modal / comp-table / comp-tree：千级对象走「带筛选弹窗列表选择器」(#MODAL-LIST)，万级层级对象走「树表联动三栏穿梭器」(#TRANSFER)</div>
+    </div>
+    <div class="sd-seg-group" role="tablist">
+      <button type="button" class="sd-seg-item active" data-view="all">双变体总览</button>
+      <button type="button" class="sd-seg-item" data-view="modal">#MODAL-LIST 弹窗列表</button>
+      <button type="button" class="sd-seg-item" data-view="transfer">#TRANSFER 树表穿梭器</button>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Variant 1: #MODAL-LIST -->
+    <section class="sd-card" id="sec-modal">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-PICKER-MASS#MODAL-LIST</span>
+          <h2 class="sd-card-title">带筛选弹窗列表选择器（千级对象 · 720px 标准弹窗）</h2>
+        </div>
+        <span class="sd-card-sub">试玩：按区域/关键字筛选并勾选资产，底部「确定 (N)」实时回显跨页已选总数</span>
+      </div>
+
+      <div class="stage-center">
+        <div class="sd-modal sd-modal-720">
+          <div class="sd-modal-hd">
+            <h3 class="sd-modal-title">选择防护目标资产</h3>
+            <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭资产选择弹窗')">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+
+          <div class="sd-modal-bd">
+            <div class="sd-toolbar" style="margin-bottom:10px;">
+              <div class="sd-tb-left">
+                <select class="sd-select" id="ml-zone" style="width:132px;" onchange="renderModalList()">
+                  <option value="all">区域：全部</option>
+                  <option value="核心生产域">区域：核心生产域</option>
+                  <option value="DMZ 区">区域：DMZ 区</option>
+                  <option value="研发区">区域：研发区</option>
+                </select>
+                <select class="sd-select" id="ml-os" style="width:120px;" onchange="renderModalList()">
+                  <option value="all">系统：全部</option>
+                  <option value="Linux">Linux</option>
+                  <option value="Windows">Windows</option>
+                </select>
+              </div>
+              <div class="sd-tb-right">
+                <div class="sd-search" style="width:220px;">
+                  <input type="text" id="ml-q" placeholder="搜索主机名 / IP" oninput="renderModalList()" />
+                  <span class="sd-search-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6.2" cy="6.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="M9.5 9.5L12.3 12.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="sel-bar" id="ml-sel-bar">
+              <span>已选择 <strong style="color:var(--color-blue);font-weight:600;" id="ml-cnt">2</strong> 台目标资产（支持跨页保留勾选）</span>
+              <button type="button" class="sd-link" onclick="clearModalSel()">清空已选</button>
+            </div>
+
+            <div class="sd-table-wrap">
+              <table class="sd-table">
+                <thead>
+                  <tr>
+                    <th class="col-center"><input type="checkbox" class="sd-checkbox" id="ml-all" onchange="toggleModalAll(this.checked)" /></th>
+                    <th>主机名称</th>
+                    <th>IP 地址</th>
+                    <th>所属区域</th>
+                    <th>操作系统</th>
+                    <th>风险态</th>
+                  </tr>
+                </thead>
+                <tbody id="ml-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="sd-pagination" style="height:36px;">
+              <span class="sd-pg-total">共 <strong>842</strong> 项</span>
+              <button type="button" class="sd-pg-arrow" disabled><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7.5 2.5L4 6L7.5 9.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="sd-pg-num active">1</button>
+              <button type="button" class="sd-pg-num" onclick="toast('翻至第 2 页（已勾选资产跨页保留）')">2</button>
+              <button type="button" class="sd-pg-num" onclick="toast('翻至第 3 页')">3</button>
+              <span>···</span>
+              <button type="button" class="sd-pg-num" onclick="toast('翻至第 43 页')">43</button>
+              <button type="button" class="sd-pg-arrow" onclick="toast('下一页')"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M4.5 2.5L8 6L4.5 9.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </div>
+
+          <div class="sd-modal-ft">
+            <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" id="ml-confirm" onclick="toast('已确认绑定 ' + mlPicked.size + ' 台资产')">确定 (2)</button>
+            <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已取消选择')">取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Variant 2: #TRANSFER -->
+    <section class="sd-card" id="sec-transfer">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-PICKER-MASS#TRANSFER</span>
+          <h2 class="sd-card-title">现代树表联动穿梭器（万级分层对象跨组混选）</h2>
+        </div>
+        <span class="sd-card-sub">试玩：左侧切换资产分组树（计数紧跟文字右侧），中间勾选即实时穿梭至右侧已选清单</span>
+      </div>
+
+      <div class="tr-shell">
+        <!-- Pane 1: Group Tree -->
+        <div class="tr-pane">
+          <div class="tr-pane-hd"><span>资产分组树</span><span style="color:var(--color-graphite-d10);">共 3,420</span></div>
+          <div class="tr-list" id="tr-tree"></div>
+        </div>
+
+        <!-- Pane 2: Candidate List -->
+        <div class="tr-pane">
+          <div class="tr-pane-hd">
+            <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+              <input type="checkbox" class="sd-checkbox" id="tr-cand-all" onchange="toggleTrAll(this.checked)" />
+              <span id="tr-cand-title">候选资产</span>
+            </label>
+            <span style="color:var(--color-graphite-d10);" id="tr-cand-cnt">0 项</span>
+          </div>
+          <div class="tr-pane-search">
+            <div class="sd-search">
+              <input type="text" id="tr-q" placeholder="搜索当前分组资产 / IP" oninput="renderTransfer()" />
+              <span class="sd-search-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6.2" cy="6.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="M9.5 9.5L12.3 12.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+            </div>
+          </div>
+          <div class="tr-list" id="tr-cand-list"></div>
+        </div>
+
+        <!-- Pane 3: Selected List -->
+        <div class="tr-pane">
+          <div class="tr-pane-hd">
+            <span>已选清单 (<strong style="font-weight:500;color:var(--color-blue);" id="tr-picked-cnt">0</strong>)</span>
+            <button type="button" class="sd-link" onclick="clearTrPicked()">清空</button>
+          </div>
+          <div class="tr-list" id="tr-picked-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // ── #MODAL-LIST ──
+    const ASSETS = [
+      { id: 'a1', name: 'DB-Core-01', ip: '10.24.1.10', zone: '核心生产域', os: 'Linux', risk: '高危' },
+      { id: 'a2', name: 'DB-Core-02', ip: '10.24.1.11', zone: '核心生产域', os: 'Linux', risk: '中危' },
+      { id: 'a3', name: 'Bastion-DMZ-01', ip: '10.24.8.12', zone: 'DMZ 区', os: 'Linux', risk: '高危' },
+      { id: 'a4', name: 'AD-Domain-DC01', ip: '10.24.2.5', zone: '核心生产域', os: 'Windows', risk: '高危' },
+      { id: 'a5', name: 'GitLab-Runner-03', ip: '10.30.4.88', zone: '研发区', os: 'Linux', risk: '低危' },
+    ];
+    const mlPicked = new Set(['a1', 'a3']);
+
+    function riskDot(r) {
+      const cls = r === '高危' ? 'sd-dot-red' : (r === '中危' ? 'sd-dot-orange' : 'sd-dot-green');
+      return `<span class="sd-dot-tag"><span class="sd-dot ${cls}"></span>${r}</span>`;
+    }
+
+    function renderModalList() {
+      const z = document.getElementById('ml-zone').value;
+      const os = document.getElementById('ml-os').value;
+      const q = document.getElementById('ml-q').value.trim().toLowerCase();
+      const list = ASSETS.filter(a => (z === 'all' || a.zone === z) && (os === 'all' || a.os === os) && (!q || a.name.toLowerCase().includes(q) || a.ip.includes(q)));
+
+      document.getElementById('ml-tbody').innerHTML = list.map(a => `
+        <tr class="${mlPicked.has(a.id) ? 'is-selected' : ''}">
+          <td class="col-center"><input type="checkbox" class="sd-checkbox" ${mlPicked.has(a.id) ? 'checked' : ''} onchange="toggleMl('${a.id}', this.checked)" /></td>
+          <td>${a.name}</td>
+          <td class="mono">${a.ip}</td>
+          <td>${a.zone}</td>
+          <td>${a.os}</td>
+          <td>${riskDot(a.risk)}</td>
+        </tr>
+      `).join('');
+
+      const allChk = document.getElementById('ml-all');
+      const hit = list.filter(a => mlPicked.has(a.id)).length;
+      allChk.checked = list.length > 0 && hit === list.length;
+      allChk.indeterminate = hit > 0 && hit < list.length;
+      document.getElementById('ml-cnt').textContent = mlPicked.size;
+      const btn = document.getElementById('ml-confirm');
+      btn.textContent = mlPicked.size ? `确定 (${mlPicked.size})` : '确定';
+      btn.disabled = mlPicked.size === 0;
+    }
+    function toggleMl(id, v) { if (v) mlPicked.add(id); else mlPicked.delete(id); renderModalList(); }
+    function toggleModalAll(v) { ASSETS.forEach(a => v ? mlPicked.add(a.id) : mlPicked.delete(a.id)); renderModalList(); }
+    function clearModalSel() { mlPicked.clear(); renderModalList(); }
+
+    // ── #TRANSFER ──
+    const GROUPS = [
+      { id: 'all', name: '全部资产', lv: 1, count: 3420 },
+      { id: 'core', name: '核心生产域', lv: 2, count: 486 },
+      { id: 'dmz', name: 'DMZ 边界区', lv: 2, count: 192 },
+      { id: 'dev', name: '研发测试区', lv: 2, count: 1640 },
+      { id: 'office', name: '办公终端网段', lv: 2, count: 1102 },
+    ];
+    const TR_ITEMS = [
+      { id: 't1', group: 'core', name: 'DB-Core-Master-01', ip: '10.24.1.10' },
+      { id: 't2', group: 'core', name: 'DB-Core-Replica-02', ip: '10.24.1.11' },
+      { id: 't3', group: 'core', name: 'Pay-Gateway-01', ip: '10.24.1.28' },
+      { id: 't4', group: 'dmz', name: 'Bastion-DMZ-01', ip: '10.24.8.12' },
+      { id: 't5', group: 'dmz', name: 'WAF-Edge-Node-02', ip: '10.24.8.20' },
+      { id: 't6', group: 'dev', name: 'GitLab-CI-Runner-03', ip: '10.30.4.88' },
+      { id: 't7', group: 'dev', name: 'Harbor-Registry-01', ip: '10.30.4.95' },
+      { id: 't8', group: 'office', name: 'VPN-Concentrator-01', ip: '172.16.0.4' },
+    ];
+    let curGroup = 'core';
+    const trPicked = new Set(['t1', 't4', 't6']);
+
+    function renderTransfer() {
+      document.getElementById('tr-tree').innerHTML = GROUPS.map(g => `
+        <div class="tree-node ${g.lv === 2 ? 'lv2' : ''} ${curGroup === g.id ? 'selected' : ''}" onclick="setGroup('${g.id}')">
+          ${g.lv === 1 ? '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>' : ''}
+          <span>${g.name}</span><span class="tree-cnt">(${g.count})</span>
+        </div>
+      `).join('');
+
+      const q = document.getElementById('tr-q').value.trim().toLowerCase();
+      const cands = TR_ITEMS.filter(it => (curGroup === 'all' || it.group === curGroup) && (!q || it.name.toLowerCase().includes(q) || it.ip.includes(q)));
+      const gMeta = GROUPS.find(g => g.id === curGroup);
+      document.getElementById('tr-cand-title').textContent = gMeta ? gMeta.name : '候选资产';
+      document.getElementById('tr-cand-cnt').textContent = cands.length + ' 项';
+
+      const allChk = document.getElementById('tr-cand-all');
+      const hit = cands.filter(c => trPicked.has(c.id)).length;
+      allChk.checked = cands.length > 0 && hit === cands.length;
+      allChk.indeterminate = hit > 0 && hit < cands.length;
+
+      document.getElementById('tr-cand-list').innerHTML = cands.map(c => `
+        <label class="cand-row">
+          <input type="checkbox" class="sd-checkbox" ${trPicked.has(c.id) ? 'checked' : ''} onchange="toggleTr('${c.id}', this.checked)" />
+          <span>${c.name}</span>
+          <span class="cand-meta">${c.ip}</span>
+        </label>
+      `).join('') || '<div style="padding:24px;text-align:center;color:var(--color-graphite-d10);">当前分组无匹配资产</div>';
+
+      const pickedArr = TR_ITEMS.filter(it => trPicked.has(it.id));
+      document.getElementById('tr-picked-cnt').textContent = pickedArr.length;
+      document.getElementById('tr-picked-list').innerHTML = pickedArr.map(p => `
+        <div class="picked-row">
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <span>${p.name}</span>
+            <span class="mono" style="color:var(--color-graphite-d10);margin-left:6px;">${p.ip}</span>
+          </div>
+          <button type="button" class="picked-rm" title="移除" onclick="toggleTr('${p.id}', false)">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 3L9 9M9 3L3 9" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      `).join('') || '<div style="padding:24px;text-align:center;color:var(--color-graphite-d10);">请从左侧勾选对象</div>';
+    }
+    function setGroup(id) { curGroup = id; renderTransfer(); }
+    function toggleTr(id, v) { if (v) trPicked.add(id); else trPicked.delete(id); renderTransfer(); }
+    function toggleTrAll(v) {
+      const q = document.getElementById('tr-q').value.trim().toLowerCase();
+      TR_ITEMS.filter(it => (curGroup === 'all' || it.group === curGroup) && (!q || it.name.toLowerCase().includes(q) || it.ip.includes(q)))
+        .forEach(it => v ? trPicked.add(it.id) : trPicked.delete(it.id));
+      renderTransfer();
+    }
+    function clearTrPicked() { trPicked.clear(); renderTransfer(); toast('已清空已选清单'); }
+
+    document.querySelectorAll('.sd-seg-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sd-seg-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const v = btn.dataset.view;
+        document.getElementById('sec-modal').classList.toggle('is-hidden', v === 'transfer');
+        document.getElementById('sec-transfer').classList.toggle('is-hidden', v === 'modal');
+      });
+    });
+
+    renderModalList();
+    renderTransfer();
+  </script>
+</body>
+</html>

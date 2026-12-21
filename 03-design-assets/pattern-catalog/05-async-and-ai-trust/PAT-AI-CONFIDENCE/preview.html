@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-AI-CONFIDENCE · AI / 排障可信度降级与证据完整度标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .conf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 980px) { .conf-grid { grid-template-columns: 1fr; } }
+
+    .conf-box {
+      border: 1px solid var(--color-graphite-l30); border-radius: 2px;
+      padding: 16px; background: var(--color-white);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .conf-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .conf-score {
+      display: inline-flex; align-items: baseline; gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .conf-score strong { font-size: 20px; line-height: 28px; font-weight: 600; }
+    .conf-score.is-hi strong { color: var(--color-turquoise-d10); }
+    .conf-score.is-lo strong { color: var(--color-orange); }
+
+    .hyp-list { display: flex; flex-direction: column; gap: 8px; }
+    .hyp-item {
+      padding: 10px 12px; border-radius: 2px;
+      border: 1px solid var(--color-graphite-l30); background: var(--color-graphite-l50);
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    }
+    .hyp-item.is-picked { border-color: var(--color-blue); background: var(--color-blue-l50); }
+    .hyp-title { font-size: 12px; font-weight: 500; color: var(--color-graphite-d40); }
+    .hyp-sub { font-size: 12px; color: var(--color-graphite-d10); margin-top: 2px; }
+
+    /* Completeness segments */
+    .seg-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .seg-cell { height: 6px; border-radius: 2px; background: var(--color-graphite-l40); }
+    .seg-cell.hit { background: var(--color-blue); }
+    .seg-cell.excl { background: var(--color-graphite-l10); }
+    .seg-cell.miss { background: var(--color-orange); }
+
+    .ev-list { display: flex; flex-direction: column; gap: 8px; }
+    .ev-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 12px; border: 1px solid var(--color-graphite-l30); border-radius: 2px;
+      background: var(--color-white);
+    }
+    .ev-row.is-miss { background: #FFFAF2; border-color: #FFE396; }
+    .ev-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ev-name { font-size: 12px; font-weight: 500; color: var(--color-graphite-d40); }
+    .ev-detail { font-size: 12px; color: var(--color-graphite-d10); }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-AI-CONFIDENCE</span>
+        <h1 class="sd-head-title">AI / 排障可信度降级与证据完整度表达块标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 D04 可信度规范：低置信度自动降级为「候选假设待核验」（不装确定结论）；证据链严格区分「已命中 / 已排查排除 / 未采集盲区」三态</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Variant 1: #CONFIDENCE -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-AI-CONFIDENCE#CONFIDENCE</span>
+          <h2 class="sd-card-title">把握度分层对比（高置信直出结论 vs 低置信自动降级候选）</h2>
+        </div>
+      </div>
+
+      <div class="conf-grid">
+        <!-- High Confidence -->
+        <article class="conf-box">
+          <div class="conf-top">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="sd-tag sd-tag-green">高置信结论 · 可直接辅助决策</span>
+              <span style="color:var(--color-graphite-d10);">阈值 ≥ 85%</span>
+            </div>
+            <div class="conf-score is-hi">
+              <span style="color:var(--color-graphite-d10);">把握度</span>
+              <strong>94.2%</strong>
+            </div>
+          </div>
+          <div style="font-size:14px;font-weight:600;color:var(--color-graphite-d40);">定位结论：Bastion-DMZ-01 弱口令被撞库后横向访问核心交易库</div>
+          <div style="font-size:12px;color:var(--color-graphite-d30);">已由 SSH 登录爆破日志、内网东西向流量与资产弱口令扫描三源交叉印证，建议优先执行断链隔离与口令重置。</div>
+          <div style="display:flex;gap:8px;margin-top:auto;padding-top:4px;">
+            <button type="button" class="sd-btn sd-btn-primary" onclick="toast('已采纳高置信结论并推进至「已确认」')">采纳结论</button>
+            <button type="button" class="sd-btn" onclick="toast('展开完整白盒证据依据')">查看 5 项依据</button>
+          </div>
+        </article>
+
+        <!-- Low Confidence Degraded -->
+        <article class="conf-box">
+          <div class="conf-top">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="sd-tag sd-tag-orange">低置信降级 · 仅提供候选待核验</span>
+              <span style="color:var(--color-graphite-d10);">阈值 &lt; 70%</span>
+            </div>
+            <div class="conf-score is-lo">
+              <span style="color:var(--color-graphite-d10);">最高把握度</span>
+              <strong>58.0%</strong>
+            </div>
+          </div>
+
+          <div class="sd-alert sd-alert-warn">
+            <span class="sd-alert-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.2"/><path d="M8 4.8V8.8M8 10.8V11.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+            </span>
+            <span>当前缺失终端进程上下文，算法无法给出单一确定结论，已降级为候选假设清单请专家核验</span>
+          </div>
+
+          <div class="hyp-list" id="hyp-list">
+            <div class="hyp-item is-picked" data-h="1">
+              <div>
+                <div class="hyp-title">候选假设 A（58%）：定时备份脚本凭证泄露导致的异常 SMB 读取</div>
+                <div class="hyp-sub">依据：发生于凌晨 02:10 备份窗口，但目标目录超出常规备份清单</div>
+              </div>
+              <button type="button" class="sd-link" onclick="pickHyp(1)">标记核验</button>
+            </div>
+            <div class="hyp-item" data-h="2">
+              <div>
+                <div class="hyp-title">候选假设 B（34%）：办公网终端感染横向蠕虫后的端口探测</div>
+                <div class="hyp-sub">依据：源主机近 1 小时对 12 台内网主机发起 445 端口短连接</div>
+              </div>
+              <button type="button" class="sd-link" onclick="pickHyp(2)">标记核验</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Variant 2: #COMPLETENESS -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-AI-CONFIDENCE#COMPLETENESS</span>
+          <h2 class="sd-card-title">证据齐全度三态表达块（明确区分「已命中 / 已排除 / 未采集盲区」）</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;font-size:12px;">
+          <span class="sd-dot-tag"><span class="sd-dot sd-dot-blue"></span>已采集命中 (3)</span>
+          <span class="sd-dot-tag"><span class="sd-dot sd-dot-gray"></span>已排查排除 (1)</span>
+          <span class="sd-dot-tag"><span class="sd-dot sd-dot-orange"></span>未采集盲区 (1)</span>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:13px;font-weight:500;color:var(--color-graphite-d40);">当前事件证据齐全度：<strong style="color:var(--color-blue);font-variant-numeric:tabular-nums;">4 / 5</strong>（1 项探针缺失，严禁误判为无异常）</span>
+        <button type="button" class="sd-link" onclick="toast('跳转探针接入配置页补齐缺失数据源')">去补齐缺失数据源</button>
+      </div>
+      <div class="seg-bar" style="margin-bottom:14px;">
+        <div class="seg-cell hit" title="边界防火墙流量：已命中"></div>
+        <div class="seg-cell hit" title="身份认证日志：已命中"></div>
+        <div class="seg-cell hit" title="漏洞与配置基线：已命中"></div>
+        <div class="seg-cell excl" title="DNS 外联日志：已排查无异常"></div>
+        <div class="seg-cell miss" title="EDR 终端进程树：未采集（盲区）"></div>
+      </div>
+
+      <div class="ev-list">
+        <div class="ev-row">
+          <div class="ev-left">
+            <span class="sd-tag sd-tag-blue">已命中</span>
+            <div>
+              <div class="ev-name">东西向流量与会话日志（NTA）</div>
+              <div class="ev-detail">捕获 10.24.8.12 → 10.24.1.10 的 3306 异常长连接（48 次会话）</div>
+            </div>
+          </div>
+          <button type="button" class="sd-link" onclick="toast('查看原始流量会话')">查看证据</button>
+        </div>
+        <div class="ev-row">
+          <div class="ev-left">
+            <span class="sd-tag sd-tag-gray">已排除</span>
+            <div>
+              <div class="ev-name">DNS 隧道与外联域名审计</div>
+              <div class="ev-detail">近 24 小时完整采集，未命中已知 C2 域名或高频隧道查询</div>
+            </div>
+          </div>
+          <span style="color:var(--color-graphite-d10);font-size:12px;">已核验无异常</span>
+        </div>
+        <div class="ev-row is-miss">
+          <div class="ev-left">
+            <span class="sd-tag sd-tag-orange">未采集 · 盲区</span>
+            <div>
+              <div class="ev-name">终端进程与命令行日志（EDR Agent）</div>
+              <div class="ev-detail">目标主机 DB-Core-01 未安装终端探针，无法确认库内提权命令，不可视为“安全”</div>
+            </div>
+          </div>
+          <button type="button" class="sd-btn sd-btn-sm" onclick="toast('生成 DB-Core-01 探针补装工单')">补采指引</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2300);
+    }
+    function pickHyp(n) {
+      document.querySelectorAll('.hyp-item').forEach(el => el.classList.toggle('is-picked', Number(el.dataset.h) === n));
+      toast(`已选定候选假设 ${n === 1 ? 'A' : 'B'} 进入人工核验队列`);
+    }
+  </script>
+</body>
+</html>

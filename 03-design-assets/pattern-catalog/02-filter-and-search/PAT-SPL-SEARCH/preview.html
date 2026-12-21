@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-SPL-SEARCH · 专业研判双态检索栏标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    .spl-bar { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+    .spl-input-shell {
+      flex: 1; min-width: 460px; display: flex; align-items: stretch;
+      min-height: 32px; background: var(--color-white);
+      border: 1px solid var(--color-graphite-l20); border-radius: 2px;
+      transition: border-color 150ms;
+    }
+    .spl-input-shell:hover, .spl-input-shell:focus-within { border-color: var(--color-blue); }
+    .spl-input-shell.is-error { border-color: var(--color-red-d10); }
+
+    .spl-mode-tag {
+      padding: 0 10px; background: var(--color-graphite-l50);
+      border-right: 1px solid var(--color-graphite-l30);
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; color: var(--color-graphite-d30); flex-shrink: 0;
+    }
+    .spl-editor {
+      flex: 1; min-width: 0; padding: 5px 10px;
+      font-family: var(--font-mono); font-size: 12px; line-height: 20px;
+      color: var(--color-graphite-d40); border: none; outline: none; background: transparent;
+    }
+    .spl-tags-area {
+      flex: 1; min-width: 0; padding: 4px 8px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .spl-tag {
+      display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px;
+      background: var(--color-graphite-l40); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; font-size: 12px; color: var(--color-graphite-d40);
+    }
+    .spl-tag span.k { color: var(--color-graphite-d10); }
+
+    .spl-meta-row {
+      margin-top: 8px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; flex-wrap: wrap; font-size: 12px;
+    }
+    .spl-syntax-ok { color: var(--color-turquoise-d10); display: inline-flex; align-items: center; gap: 6px; }
+    .spl-syntax-err { color: var(--color-red-d10); display: inline-flex; align-items: center; gap: 6px; }
+
+    /* Saved views bar */
+    .views-wrap { position: relative; }
+    .views-pop {
+      position: absolute; top: calc(100% + 4px); right: 0; width: 260px;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2);
+      padding: 4px 0; z-index: 40; display: none;
+    }
+    .views-pop.open { display: block; }
+    .view-item {
+      padding: 6px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+    }
+    .view-item:hover { background: var(--color-graphite-l50); }
+    .view-item.active { background: var(--color-blue-l50); }
+    .view-name { font-size: 12px; color: var(--color-graphite-d40); font-weight: 500; }
+    .view-item.active .view-name { color: var(--color-blue); }
+    .view-expr { font-family: var(--font-mono); font-size: 11px; color: var(--color-graphite-d10); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .syntax-cheat {
+      margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 12px; background: var(--color-graphite-l50); border-radius: 2px;
+      font-size: 12px; color: var(--color-graphite-d10);
+    }
+    .tok-btn {
+      height: 22px; padding: 0 8px; border-radius: 2px;
+      border: 1px solid var(--color-graphite-l30); background: var(--color-white);
+      font-family: var(--font-mono); font-size: 11px; color: var(--color-graphite-d40); cursor: pointer;
+    }
+    .tok-btn:hover { border-color: var(--color-blue); color: var(--color-blue); }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-SPL-SEARCH</span>
+        <h1 class="sd-head-title">专业研判双态检索栏标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 D09-EP04/05 与 comp-pro-search：支持「简易点选 ↔ SPL 表达式」双向无缝切换、实时括号语法校验与可选收藏视图模板</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-SPL-SEARCH#DUAL</span>
+          <h2 class="sd-card-title">威胁狩猎 / 日志双态检索栏（全控件 32px 齐高）</h2>
+        </div>
+        <div class="sd-seg-group" role="tablist">
+          <button type="button" class="sd-seg-item active" id="mode-spl" onclick="setMode('spl')">SPL 表达式模式</button>
+          <button type="button" class="sd-seg-item" id="mode-simple" onclick="setMode('simple')">简易点选模式</button>
+        </div>
+      </div>
+
+      <div class="spl-bar">
+        <div class="spl-input-shell" id="spl-shell">
+          <span class="spl-mode-tag" id="spl-mode-lbl">SPL</span>
+          <input type="text" class="spl-editor" id="spl-editor" value='severity == "high" AND (dst_port IN (445, 3389) OR src_zone == "internet")' oninput="checkSyntax()" />
+          <div class="spl-tags-area is-hidden" id="spl-tags-area" style="display:none;">
+            <span class="spl-tag"><span class="k">风险等级：</span>高危</span>
+            <span class="spl-tag"><span class="k">目标端口：</span>445, 3389</span>
+            <span class="spl-tag"><span class="k">源区域：</span>互联网入口</span>
+            <span style="color:var(--color-graphite);font-size:12px;">+ 点击继续添加点选条件</span>
+          </div>
+        </div>
+
+        <div class="views-wrap" id="views-wrap">
+          <button type="button" class="sd-btn" onclick="toggleViews()">
+            <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M7 1.8L8.6 5.1L12.2 5.6L9.6 8.2L10.2 11.8L7 10.1L3.8 11.8L4.4 8.2L1.8 5.6L5.4 5.1L7 1.8Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+            收藏视图 (3)
+          </button>
+          <div class="views-pop" id="views-pop">
+            <div class="view-item active" onclick="applyView(0)">
+              <span class="view-name">核心域高危横向通道排查</span>
+              <span class="view-expr">severity == "high" AND (dst_port IN (445, 3389) OR src_zone == "internet")</span>
+            </div>
+            <div class="view-item" onclick="applyView(1)">
+              <span class="view-name">DMZ 跳板机弱口令暴破告警</span>
+              <span class="view-expr">dst_zone == "DMZ" AND proto == "SSH" AND fail_count &gt;= 20</span>
+            </div>
+            <div class="view-item" onclick="applyView(2)">
+              <span class="view-name">外联异常大流量外泄基线</span>
+              <span class="view-expr">direction == "outbound" AND bytes_out &gt; 524288000 AND asset_core == true</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="sd-btn sd-btn-primary" onclick="runSearch()">检索</button>
+      </div>
+
+      <div class="spl-meta-row">
+        <div id="syntax-status" class="spl-syntax-ok">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#12A679"/><path d="M4.4 7.1L6.2 8.9L9.6 5.3" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>语法校验通过 · 预计扫描 142,800 条安全日志（耗时约 0.3s）</span>
+        </div>
+        <div style="display:flex;gap:12px;">
+          <button type="button" class="sd-link" onclick="toast('已保存当前查询为新收藏视图')">存为收藏视图</button>
+          <button type="button" class="sd-link" onclick="injectBadSyntax()">演示语法报错态</button>
+        </div>
+      </div>
+
+      <div class="syntax-cheat" id="syntax-cheat">
+        <span>快捷插入运算片段：</span>
+        <button type="button" class="tok-btn" onclick="appendTok(' AND ')">AND</button>
+        <button type="button" class="tok-btn" onclick="appendTok(' OR ')">OR</button>
+        <button type="button" class="tok-btn" onclick="appendTok(' NOT ')">NOT</button>
+        <button type="button" class="tok-btn" onclick="appendTok(' IN ()')">IN (...)</button>
+        <button type="button" class="tok-btn" onclick="appendTok(' confidence >= 80')">confidence &gt;= 80</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const VIEWS = [
+      'severity == "high" AND (dst_port IN (445, 3389) OR src_zone == "internet")',
+      'dst_zone == "DMZ" AND proto == "SSH" AND fail_count >= 20',
+      'direction == "outbound" AND bytes_out > 524288000 AND asset_core == true',
+    ];
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function setMode(m) {
+      const isSpl = m === 'spl';
+      document.getElementById('mode-spl').classList.toggle('active', isSpl);
+      document.getElementById('mode-simple').classList.toggle('active', !isSpl);
+      document.getElementById('spl-mode-lbl').textContent = isSpl ? 'SPL' : '点选';
+      document.getElementById('spl-editor').style.display = isSpl ? 'block' : 'none';
+      document.getElementById('spl-tags-area').style.display = isSpl ? 'none' : 'flex';
+      document.getElementById('syntax-cheat').style.display = isSpl ? 'flex' : 'none';
+      if (!isSpl) toast('已切换至简易点选态（含嵌套 OR 的复杂子句已提示保留基准字段）');
+    }
+
+    function checkSyntax() {
+      const val = document.getElementById('spl-editor').value;
+      const open = (val.match(/\(/g) || []).length;
+      const close = (val.match(/\)/g) || []).length;
+      const bad = open !== close;
+      document.getElementById('spl-shell').classList.toggle('is-error', bad);
+      const st = document.getElementById('syntax-status');
+      st.className = bad ? 'spl-syntax-err' : 'spl-syntax-ok';
+      st.innerHTML = bad
+        ? '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#CF171D"/><path d="M5 5L9 9M9 5L5 9" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg><span>语法错误：括号未闭合（左括号 ' + open + ' 个，右括号 ' + close + ' 个），请补全后再检索</span>'
+        : '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#12A679"/><path d="M4.4 7.1L6.2 8.9L9.6 5.3" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>语法校验通过 · 预计扫描 142,800 条安全日志（耗时约 0.3s）</span>';
+    }
+    function injectBadSyntax() {
+      setMode('spl');
+      document.getElementById('spl-editor').value = 'severity == "high" AND (dst_port IN (445, 3389';
+      checkSyntax();
+    }
+    function appendTok(tok) {
+      const ed = document.getElementById('spl-editor');
+      ed.value += tok;
+      ed.focus();
+      checkSyntax();
+    }
+    function toggleViews() { document.getElementById('views-pop').classList.toggle('open'); }
+    function applyView(idx) {
+      setMode('spl');
+      document.getElementById('spl-editor').value = VIEWS[idx];
+      document.querySelectorAll('.view-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+      document.getElementById('views-pop').classList.remove('open');
+      checkSyntax();
+      toast('已加载收藏视图表达式');
+    }
+    function runSearch() {
+      checkSyntax();
+      if (document.getElementById('spl-shell').classList.contains('is-error')) {
+        toast('表达式存在语法错误，已阻断提交');
+        return;
+      }
+      toast('检索已执行，命中 38 条高危日志');
+    }
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('views-wrap').contains(e.target)) {
+        document.getElementById('views-pop').classList.remove('open');
+      }
+    });
+  </script>
+</body>
+</html>

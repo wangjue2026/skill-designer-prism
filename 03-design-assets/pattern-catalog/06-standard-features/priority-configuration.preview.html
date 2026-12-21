@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-FEAT-PRIORITY · 策略 / 规则优先级配置标杆</title>
+  <link rel="stylesheet" href="../assets/seer-ui.css" />
+  <style>
+    .pri-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 1020px) { .pri-grid { grid-template-columns: 1fr; } }
+
+    .form-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; margin-bottom: 14px; }
+    .form-row.is-modal { grid-template-columns: 52px minmax(0, 1fr); }
+    .form-lbl { font-size: 12px; color: var(--color-graphite-d30); text-align: right; white-space: nowrap; }
+    .pri-combo { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+    .pri-target { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; }
+    .pri-pos { width: 76px; flex-shrink: 0; }
+
+    .stage-box {
+      background: var(--color-graphite-l40); border-radius: 2px;
+      padding: 20px; display: flex; justify-content: center;
+    }
+    .preview-list { margin-top: 12px; border: 1px solid var(--color-graphite-l30); }
+    .preview-item {
+      height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid var(--color-graphite-l40); font-size: 12px; background: var(--color-white);
+    }
+    .preview-item:last-child { border-bottom: none; }
+    .preview-item.is-new { background: var(--color-blue-l50); color: var(--color-blue); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-FEAT-PRIORITY</span>
+        <h1 class="sd-head-title">策略 / 规则优先级配置标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 06-standard-features/priority-configuration.md：目标规则（自适应宽）+ 8px + 位置「之前/之后」（固定不拉伸）；空表格自动隐藏位置框并默认选中「首行」</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <div class="pri-grid">
+      <!-- Variant 1: #INLINE (Has data + Empty table toggle) -->
+      <section class="sd-card">
+        <div class="sd-card-hd">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-FEAT-PRIORITY#INLINE</span>
+            <h2 class="sd-card-title">新增表单内优先级组合控件</h2>
+          </div>
+          <div class="sd-seg-group">
+            <button type="button" class="sd-seg-item active" id="st-has" onclick="setTableState(true)">表格有数据</button>
+            <button type="button" class="sd-seg-item" id="st-empty" onclick="setTableState(false)">空表格态</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label class="form-lbl">策略名称</label>
+          <input type="text" class="sd-input" value="新建：金融库外联限速策略" />
+        </div>
+        <div class="form-row">
+          <label class="form-lbl">优先级</label>
+          <div class="pri-combo">
+            <select class="sd-select pri-target" id="pri-target" onchange="renderOrder()"></select>
+            <select class="sd-select pri-pos" id="pri-pos" onchange="renderOrder()">
+              <option value="before" selected>之前</option>
+              <option value="after">之后</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:var(--color-graphite-d10);margin-bottom:6px;">插入后实时顺序预览：</div>
+        <div class="preview-list" id="pri-preview"></div>
+      </section>
+
+      <!-- Variant 2: #MOVE-MODAL -->
+      <section class="sd-card">
+        <div class="sd-card-hd">
+          <div class="sd-card-hd-left">
+            <span class="sd-id-tag">PAT-FEAT-PRIORITY#MOVE-MODAL</span>
+            <h2 class="sd-card-title">批量移动优先级弹窗（480px 标准弹窗）</h2>
+          </div>
+        </div>
+
+        <div class="stage-box">
+          <div class="sd-modal sd-modal-480">
+            <div class="sd-modal-hd">
+              <h3 class="sd-modal-title">移动策略位置</h3>
+              <button type="button" class="sd-modal-close" aria-label="关闭"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="sd-modal-bd">
+              <div style="font-size:12px;color:var(--color-graphite-d10);margin-bottom:12px;">将已选的 <strong style="color:var(--color-blue);">2 条策略</strong> 批量调整至指定参照策略之前或之后（系统内置默认兜底策略不可作为移动目标）。</div>
+              <div class="form-row is-modal" style="margin-bottom:4px;">
+                <label class="form-lbl">移动到</label>
+                <div class="pri-combo">
+                  <select class="sd-select pri-target" id="mv-target">
+                    <option>#01 核心交易库外联阻断策略</option>
+                    <option>#02 办公网访问跳板机双因子校验</option>
+                    <option disabled>#99 默认全局兜底策略（系统内置不可选）</option>
+                  </select>
+                  <select class="sd-select pri-pos">
+                    <option selected>之前</option>
+                    <option>之后</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="sd-modal-ft">
+              <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" onclick="toast('已批量移动 2 条策略并重排优先级序号')">确定</button>
+              <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已取消移动')">取消</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const RULES = [
+      '核心交易库外联阻断策略',
+      '办公网访问跳板机双因子校验',
+      '研发测试网段 SMB 445 端口隔离',
+    ];
+    let hasData = true;
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function setTableState(flag) {
+      hasData = flag;
+      document.getElementById('st-has').classList.toggle('active', flag);
+      document.getElementById('st-empty').classList.toggle('active', !flag);
+      const sel = document.getElementById('pri-target');
+      const pos = document.getElementById('pri-pos');
+      if (flag) {
+        sel.innerHTML = RULES.map((r, i) => `<option value="${i}">#0${i + 1} ${r}</option>`).join('');
+        pos.style.display = 'block';
+      } else {
+        sel.innerHTML = '<option value="first">首行</option>';
+        pos.style.display = 'none';
+      }
+      renderOrder();
+    }
+
+    function renderOrder() {
+      const listEl = document.getElementById('pri-preview');
+      if (!hasData) {
+        listEl.innerHTML = '<div class="preview-item is-new"><span class="mono">#01</span><span>新建：金融库外联限速策略（空表默认插入首行）</span></div>';
+        return;
+      }
+      const idx = Number(document.getElementById('pri-target').value);
+      const pos = document.getElementById('pri-pos').value;
+      const out = RULES.map(r => ({ name: r, isNew: false }));
+      const insertAt = pos === 'before' ? idx : idx + 1;
+      out.splice(insertAt, 0, { name: '新建：金融库外联限速策略（将插入此处）', isNew: true });
+      listEl.innerHTML = out.map((r, i) => `
+        <div class="preview-item ${r.isNew ? 'is-new' : ''}">
+          <span class="mono">#0${i + 1}</span>
+          <span>${r.name}</span>
+        </div>
+      `).join('');
+    }
+
+    setTableState(true);
+  </script>
+</body>
+</html>

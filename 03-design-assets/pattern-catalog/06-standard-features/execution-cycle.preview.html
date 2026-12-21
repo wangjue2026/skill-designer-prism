@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-FEAT-EXEC-CYCLE · 执行周期配置控件组标杆</title>
+  <link rel="stylesheet" href="../assets/seer-ui.css" />
+  <style>
+    .form-row { display: grid; grid-template-columns: 96px minmax(0, 560px); align-items: start; gap: 12px; margin-bottom: 16px; }
+    .form-lbl { font-size: 12px; line-height: 32px; color: var(--color-graphite-d30); text-align: right; }
+    .form-lbl .req { color: var(--color-red-d10); margin-right: 4px; }
+
+    /* Cycle combo rows */
+    .cycle-row { display: flex; align-items: center; gap: 8px; width: 100%; position: relative; }
+    .cycle-row.is-daily .c-type, .cycle-row.is-daily .c-time { flex: 1; min-width: 0; }
+    .cycle-row:not(.is-daily) .c-type { width: 92px; flex-shrink: 0; }
+    .cycle-row:not(.is-daily) .c-extra { flex: 1; min-width: 0; position: relative; }
+    .cycle-row:not(.is-daily) .c-time { width: 132px; flex-shrink: 0; }
+
+    .multi-box {
+      height: 32px; padding: 0 28px 0 8px;
+      border: 1px solid var(--color-graphite-l20); border-radius: 2px;
+      background: var(--color-white);
+      display: flex; align-items: center; gap: 4px; overflow: hidden;
+      cursor: pointer; position: relative;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%236F7785' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 10px center;
+    }
+    .multi-box:hover, .multi-box.open { border-color: var(--color-blue); }
+    .m-chip {
+      height: 20px; padding: 0 6px; border-radius: 2px;
+      background: var(--color-graphite-l40); color: var(--color-graphite-d40);
+      font-size: 12px; line-height: 20px; white-space: nowrap;
+    }
+    .m-ph { color: var(--color-graphite); font-size: 12px; padding-left: 4px; }
+
+    /* Popover panels */
+    .day-panel {
+      position: absolute; top: calc(100% + 4px); left: 0; width: 296px;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2); padding: 10px 12px;
+      z-index: 30; display: none;
+    }
+    .day-panel.open { display: block; }
+    .day-grid-7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .day-cell {
+      height: 28px; border-radius: 2px; border: 1px solid transparent;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; color: var(--color-graphite-d40); cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+    .day-cell:hover { background: var(--color-graphite-l50); }
+    .day-cell.picked { background: var(--color-blue-l50); color: var(--color-blue); border-color: var(--color-blue-l10); font-weight: 500; }
+
+    .wk-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .wk-cell {
+      height: 28px; padding: 0 10px; border-radius: 2px; border: 1px solid var(--color-graphite-l30);
+      display: inline-flex; align-items: center; font-size: 12px; color: var(--color-graphite-d40); cursor: pointer;
+    }
+    .wk-cell:hover { border-color: var(--color-blue); color: var(--color-blue); }
+    .wk-cell.picked { background: var(--color-blue-l50); border-color: var(--color-blue); color: var(--color-blue); }
+
+    .time-input {
+      width: 100%; height: 32px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-FEAT-EXEC-CYCLE</span>
+        <h1 class="sd-head-title">执行周期配置控件组标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 06-standard-features/execution-cycle.md：每天（2 框平分宽）/ 每周（3 框 + 星期多选）/ 每月（3 框 + 4×7 的 1~28 数字面板，避免月底缺日），全部 32px 高、8px 间距</div>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Interactive Playground -->
+    <section class="sd-card" style="min-height:310px;">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-FEAT-EXEC-CYCLE#DEFAULT</span>
+          <h2 class="sd-card-title">交互式执行周期联动控件（实时切换每天 / 每周 / 每月）</h2>
+        </div>
+        <span class="sd-card-sub">点击中间多选框可展开每周/每月（1-28）选择面板</span>
+      </div>
+
+      <div class="form-row">
+        <label class="form-lbl"><span class="req">*</span>执行周期</label>
+        <div>
+          <div class="cycle-row" id="live-cycle">
+            <select class="sd-select c-type" id="live-type" onchange="onTypeChange()">
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly" selected>每月</option>
+            </select>
+            <div class="c-extra" id="live-extra-wrap">
+              <div class="multi-box open" id="live-multi" onclick="toggleExtraPanel()"></div>
+              <div class="day-panel open" id="live-panel"></div>
+            </div>
+            <input type="text" class="sd-input c-time time-input" id="live-time" value="02:00:00" oninput="renderSummary()" />
+          </div>
+          <div class="sd-alert sd-alert-info" style="margin-top:224px;">
+            <span class="sd-alert-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.2"/><path d="M8 7.2V11.2M8 4.8V5.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></span>
+            <span id="live-summary"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Static 3-Mode Comparison -->
+    <section class="sd-card">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">三态宽度布局对照</span>
+          <h2 class="sd-card-title">每天（2 框平分）vs 每周（3 框）vs 每月（3 框）</h2>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="form-lbl">每天模式</label>
+        <div class="cycle-row is-daily">
+          <select class="sd-select c-type"><option>每天</option></select>
+          <input type="text" class="sd-input c-time time-input" value="00:00:00" readonly />
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="form-lbl">每周模式</label>
+        <div class="cycle-row">
+          <select class="sd-select c-type"><option>每周</option></select>
+          <div class="c-extra"><div class="multi-box"><span class="m-chip">周一</span><span class="m-chip">周三</span><span class="m-chip">周五</span></div></div>
+          <input type="text" class="sd-input c-time time-input" value="02:30:00" readonly />
+        </div>
+      </div>
+      <div class="form-row" style="margin-bottom:0;">
+        <label class="form-lbl">每月模式</label>
+        <div class="cycle-row">
+          <select class="sd-select c-type"><option>每月</option></select>
+          <div class="c-extra"><div class="multi-box"><span class="m-chip">1 日</span><span class="m-chip">15 日</span><span class="m-chip">28 日</span></div></div>
+          <input type="text" class="sd-input c-time time-input" value="03:00:00" readonly />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const WEEKS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    const pickedWeeks = new Set(['周一', '周四']);
+    const pickedDays = new Set([1, 15, 28]);
+    let panelOpen = true;
+
+    function onTypeChange() {
+      const t = document.getElementById('live-type').value;
+      const row = document.getElementById('live-cycle');
+      row.classList.toggle('is-daily', t === 'daily');
+      document.getElementById('live-extra-wrap').style.display = t === 'daily' ? 'none' : 'block';
+      panelOpen = t !== 'daily';
+      renderExtra();
+      renderSummary();
+    }
+
+    function toggleExtraPanel() {
+      panelOpen = !panelOpen;
+      renderExtra();
+    }
+
+    function renderExtra() {
+      const t = document.getElementById('live-type').value;
+      const box = document.getElementById('live-multi');
+      const panel = document.getElementById('live-panel');
+      box.classList.toggle('open', panelOpen);
+      panel.classList.toggle('open', panelOpen && t !== 'daily');
+
+      if (t === 'weekly') {
+        const arr = WEEKS.filter(w => pickedWeeks.has(w));
+        box.innerHTML = arr.length ? arr.slice(0, 4).map(w => `<span class="m-chip">${w}</span>`).join('') + (arr.length > 4 ? `<span class="m-chip">+${arr.length - 4}</span>` : '') : '<span class="m-ph">请选择星期</span>';
+        panel.innerHTML = '<div style="font-size:12px;color:var(--color-graphite-d10);margin-bottom:8px;">选择每周执行日（多选）：</div><div class="wk-list">' +
+          WEEKS.map(w => `<span class="wk-cell ${pickedWeeks.has(w) ? 'picked' : ''}" onclick="toggleWeek('${w}')">${w}</span>`).join('') + '</div>';
+      } else if (t === 'monthly') {
+        const arr = [...pickedDays].sort((a, b) => a - b);
+        box.innerHTML = arr.length ? arr.slice(0, 4).map(d => `<span class="m-chip">${d} 日</span>`).join('') + (arr.length > 4 ? `<span class="m-chip">+${arr.length - 4}</span>` : '') : '<span class="m-ph">请选择 1-28 日</span>';
+        let cells = '';
+        for (let d = 1; d <= 28; d++) {
+          cells += `<span class="day-cell ${pickedDays.has(d) ? 'picked' : ''}" onclick="toggleDay(${d})">${d}</span>`;
+        }
+        panel.innerHTML = '<div style="font-size:12px;color:var(--color-graphite-d10);margin-bottom:8px;">选择每月执行日期（仅 1-28 日，避免大小月缺失）：</div><div class="day-grid-7">' + cells + '</div>';
+      }
+    }
+
+    function toggleWeek(w) { if (pickedWeeks.has(w)) pickedWeeks.delete(w); else pickedWeeks.add(w); renderExtra(); renderSummary(); }
+    function toggleDay(d) { if (pickedDays.has(d)) pickedDays.delete(d); else pickedDays.add(d); renderExtra(); renderSummary(); }
+
+    function renderSummary() {
+      const t = document.getElementById('live-type').value;
+      const tm = document.getElementById('live-time').value.trim() || '00:00:00';
+      let txt = '';
+      if (t === 'daily') txt = `触发规则：每天 ${tm} 自动执行`;
+      else if (t === 'weekly') {
+        const arr = WEEKS.filter(w => pickedWeeks.has(w));
+        txt = arr.length ? `触发规则：每周 ${arr.join('、')} 的 ${tm} 自动执行` : '请至少选择 1 个星期以保证周期任务可触发';
+      } else {
+        const arr = [...pickedDays].sort((a, b) => a - b);
+        txt = arr.length ? `触发规则：每月 ${arr.map(d => d + ' 日').join('、')} 的 ${tm} 自动执行` : '请至少选择 1 个日期（1-28）';
+      }
+      document.getElementById('live-summary').textContent = txt;
+    }
+
+    onTypeChange();
+  </script>
+</body>
+</html>

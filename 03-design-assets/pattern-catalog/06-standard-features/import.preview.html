@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-FEAT-IMPORT · 批量导入流程套件标杆</title>
+  <link rel="stylesheet" href="../assets/seer-ui.css" />
+  <style>
+    .stage-box {
+      background: var(--color-graphite-l40); border-radius: 2px;
+      padding: 24px 20px; display: flex; justify-content: center;
+    }
+    .step-pane.is-hidden { display: none; }
+
+    /* Vertical Stepper (import.md explicit vertical stepper) */
+    .v-stepper { display: flex; flex-direction: column; }
+    .v-step { display: flex; gap: 12px; position: relative; padding-bottom: 20px; }
+    .v-step:last-child { padding-bottom: 4px; }
+    .v-step:not(:last-child)::before {
+      content: ""; position: absolute; left: 11px; top: 26px; bottom: 4px;
+      width: 1px; background: var(--color-graphite-l20);
+    }
+    .v-step-num {
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 500;
+      background: var(--color-blue); color: var(--color-white);
+    }
+    .v-step-num.is-done { background: var(--color-blue-l50); color: var(--color-blue); }
+    .v-step-body { flex: 1; min-width: 0; }
+    .v-step-title { font-size: 14px; line-height: 24px; font-weight: 600; color: var(--color-graphite-d40); margin-bottom: 4px; }
+    .v-step-tip { font-size: 12px; color: var(--color-graphite-d10); margin-bottom: 8px; }
+
+    .upload-file-row {
+      margin-top: 8px; padding: 8px 12px; border-radius: 2px;
+      background: var(--color-graphite-l50); border: 1px solid var(--color-graphite-l30);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .file-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .file-bar { width: 100px; height: 4px; border-radius: 2px; background: var(--color-graphite-l30); overflow: hidden; }
+    .file-bar-fill { height: 100%; background: var(--color-turquoise-d10); width: 100%; }
+
+    .radio-row { display: flex; align-items: center; gap: 24px; margin-top: 6px; }
+    .radio-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-graphite-d40); cursor: pointer; }
+    .radio-lbl input { accent-color: var(--color-blue); cursor: pointer; }
+
+    /* Progress modal */
+    .prog-center { display: flex; flex-direction: column; align-items: center; padding: 12px 0 8px; gap: 10px; }
+    .prog-track { width: 100%; height: 6px; border-radius: 2px; background: var(--color-graphite-l40); overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--color-blue); transition: width 260ms; }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-FEAT-IMPORT</span>
+        <h1 class="sd-head-title">批量导入流程套件标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 06-standard-features/import.md：纵向三步配置弹窗（下载模板 / 上传模板 / 冲突规则）→ 导入进度弹窗 → 校验失败行在线修正提交</div>
+    </div>
+    <div class="sd-seg-group" role="tablist">
+      <button type="button" class="sd-seg-item active" data-st="config" onclick="goStep('config')">① 批量导入配置</button>
+      <button type="button" class="sd-seg-item" data-st="progress" onclick="goStep('progress')">② 正在导入进度</button>
+      <button type="button" class="sd-seg-item" data-st="error" onclick="goStep('error')">③ 异常行在线修正</button>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Stage 1: #CONFIG -->
+    <section class="sd-card step-pane" id="pane-config">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-FEAT-IMPORT#CONFIG</span>
+          <h2 class="sd-card-title">批量导入配置（640px 纵向步骤条弹窗表单）</h2>
+        </div>
+        <span class="sd-card-sub">步骤间以竖线串联、无横分割线；仅允许 .xls/.xlsx 且 ≤1MB；冲突规则默认选中「跳过」</span>
+      </div>
+
+      <div class="stage-box">
+        <div class="sd-modal sd-modal-640">
+          <div class="sd-modal-hd">
+            <h3 class="sd-modal-title">批量导入配置</h3>
+            <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭导入弹窗')">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="sd-modal-bd">
+            <div class="v-stepper">
+              <div class="v-step">
+                <span class="v-step-num is-done">1</span>
+                <div class="v-step-body">
+                  <div class="v-step-title">下载模板</div>
+                  <div class="v-step-tip">还没有导入模板？先点击下载并填写对应的信息</div>
+                  <button type="button" class="sd-btn" onclick="toast('已开始下载「资产批量导入模板.xlsx」')">下载模板</button>
+                </div>
+              </div>
+              <div class="v-step">
+                <span class="v-step-num is-done">2</span>
+                <div class="v-step-body">
+                  <div class="v-step-title">上传模板</div>
+                  <div class="v-step-tip">将您填好信息的文件上传于此，支持 .xls、.xlsx 格式，不可超过 1MB</div>
+                  <button type="button" class="sd-btn" onclick="restoreFile()">上传模板</button>
+                  <div class="upload-file-row" id="file-row">
+                    <div class="file-left">
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="2.5" y="1.5" width="11" height="13" rx="1.2" fill="#E6F8F2" stroke="#12A679" stroke-width="1.1"/><path d="M5.5 6.5L10.5 11.5M10.5 6.5L5.5 11.5" stroke="#12A679" stroke-width="1.2" stroke-linecap="round"/></svg>
+                      <span style="color:var(--color-graphite-d40);">核心生产域资产清单_202612.xlsx</span>
+                      <span style="color:var(--color-graphite-d10);">(148 KB)</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;">
+                      <div class="file-bar"><div class="file-bar-fill"></div></div>
+                      <span style="color:var(--color-turquoise-d10);">100%</span>
+                      <button type="button" class="sd-link" onclick="removeFile()">移除</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="v-step">
+                <span class="v-step-num">3</span>
+                <div class="v-step-body">
+                  <div class="v-step-title">导入规则</div>
+                  <div class="v-step-tip">当导入数据和已有数据存在冲突时：</div>
+                  <div class="radio-row">
+                    <label class="radio-lbl"><input type="radio" name="conflict" checked /> 跳过（保留已有数据）</label>
+                    <label class="radio-lbl"><input type="radio" name="conflict" /> 替换（以导入记录覆盖）</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="sd-modal-ft">
+            <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" id="btn-start-imp" onclick="goStep('progress')">确定</button>
+            <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已取消导入配置')">取消</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage 2: #PROGRESS -->
+    <section class="sd-card step-pane is-hidden" id="pane-progress">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-FEAT-IMPORT#PROGRESS</span>
+          <h2 class="sd-card-title">正在导入（400px 进度弹窗）</h2>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="sd-btn" onclick="goStep('error')">模拟校验存在异常行 →</button>
+          <button type="button" class="sd-btn" onclick="goStep('config')">← 返回配置</button>
+        </div>
+      </div>
+
+      <div class="stage-box">
+        <div class="sd-modal sd-modal-400">
+          <div class="sd-modal-hd">
+            <h3 class="sd-modal-title">正在导入</h3>
+          </div>
+          <div class="sd-modal-bd">
+            <div class="prog-center">
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none"><rect x="6" y="4" width="24" height="28" rx="2" fill="#E6F8F2" stroke="#12A679" stroke-width="1.3"/><path d="M13 15L23 25M23 15L13 25" stroke="#12A679" stroke-width="1.6" stroke-linecap="round"/></svg>
+              <div style="font-size:13px;font-weight:500;color:var(--color-graphite-d40);">核心生产域资产清单_202612.xlsx</div>
+              <div class="prog-track"><div class="prog-fill" style="width:68%;"></div></div>
+              <div style="width:100%;display:flex;justify-content:space-between;font-size:12px;color:var(--color-graphite-d10);">
+                <span>正在校验并写入记录（136 / 200）</span>
+                <strong style="color:var(--color-blue);font-weight:500;">68%</strong>
+              </div>
+            </div>
+          </div>
+          <div class="sd-modal-ft">
+            <button type="button" class="sd-btn sd-btn-modal" onclick="goStep('error')">进入异常行修正</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage 3: #ERROR-EDIT -->
+    <section class="sd-card step-pane is-hidden" id="pane-error">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-FEAT-IMPORT#ERROR-EDIT</span>
+          <h2 class="sd-card-title">导入异常处理（720px 弹窗 · 错误字段在线修正后再提交）</h2>
+        </div>
+        <button type="button" class="sd-btn" onclick="goStep('config')">← 返回配置</button>
+      </div>
+
+      <div class="stage-box">
+        <div class="sd-modal sd-modal-720">
+          <div class="sd-modal-hd">
+            <h3 class="sd-modal-title">导入异常处理</h3>
+            <button type="button" class="sd-modal-close" aria-label="关闭" onclick="toast('已关闭异常处理弹窗')">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3.5 3.5L10.5 10.5M10.5 3.5L3.5 10.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <div class="sd-modal-bd">
+            <div class="sd-confirm-body" style="margin-bottom:12px;">
+              <span class="sd-confirm-icon">
+                <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="19" fill="#FFFAE8"/><circle cx="20" cy="20" r="14" fill="#FDAA1D"/><path d="M20 13V22" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/><circle cx="20" cy="27" r="1.7" fill="#FFFFFF"/></svg>
+              </span>
+              <div class="sd-confirm-content">
+                <p class="sd-confirm-lead">已成功导入 198 条，另有 2 条字段校验失败</p>
+                <p class="sd-confirm-desc">可直接修改下方标红字段后点击「提交修正」，或移除错误行并下载错误报告离线处理。</p>
+              </div>
+            </div>
+
+            <div class="sd-table-wrap">
+              <table class="sd-table">
+                <thead>
+                  <tr>
+                    <th style="width:60px;">原行号</th>
+                    <th style="width:160px;">资产名称</th>
+                    <th style="width:170px;">IP 地址（可在线修正）</th>
+                    <th>失败原因</th>
+                    <th style="width:64px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="err-tbody">
+                  <tr id="err-r1">
+                    <td class="mono">第 14 行</td>
+                    <td><input class="sd-input" style="height:26px;width:136px;" value="DB-Backup-09" /></td>
+                    <td><input class="sd-input is-error" id="fix-ip-1" style="height:26px;width:146px;" value="10.24.300.18" oninput="checkIp(this)" /></td>
+                    <td style="color:var(--color-red-d10);" id="fix-msg-1">IPv4 段值超过 255</td>
+                    <td><button type="button" class="sd-link" onclick="document.getElementById('err-r1').remove();toast('已移除第 14 行')">移除</button></td>
+                  </tr>
+                  <tr id="err-r2">
+                    <td class="mono">第 87 行</td>
+                    <td><input class="sd-input is-error" style="height:26px;width:136px;" value="" placeholder="请输入资产名称" oninput="this.classList.toggle('is-error', !this.value.trim())" /></td>
+                    <td><input class="sd-input" style="height:26px;width:146px;" value="10.30.4.120" /></td>
+                    <td style="color:var(--color-red-d10);">必填字段「资产名称」为空</td>
+                    <td><button type="button" class="sd-link" onclick="document.getElementById('err-r2').remove();toast('已移除第 87 行')">移除</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="sd-modal-ft">
+            <button type="button" class="sd-btn sd-btn-primary sd-btn-modal" onclick="toast('修正记录已提交，全部 200 条导入完成')">提交修正</button>
+            <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已下载错误报告 .xlsx')">下载错误报告</button>
+            <button type="button" class="sd-btn sd-btn-modal" onclick="toast('已关闭弹窗')">关闭</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+    function goStep(st) {
+      document.querySelectorAll('.sd-seg-item').forEach(b => b.classList.toggle('active', b.dataset.st === st));
+      ['config', 'progress', 'error'].forEach(k => document.getElementById('pane-' + k).classList.toggle('is-hidden', k !== st));
+    }
+    function removeFile() {
+      document.getElementById('file-row').style.display = 'none';
+      document.getElementById('btn-start-imp').disabled = true;
+      toast('已移除上传文件，请重新上传后再导入');
+    }
+    function restoreFile() {
+      document.getElementById('file-row').style.display = 'flex';
+      document.getElementById('btn-start-imp').disabled = false;
+      toast('已上传「核心生产域资产清单_202612.xlsx」');
+    }
+    function checkIp(el) {
+      const ok = /^((25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(25[0-5]|2[0-4]\d|[01]?\d\d?)$/.test(el.value.trim());
+      el.classList.toggle('is-error', !ok);
+      const m = document.getElementById('fix-msg-1');
+      m.style.color = ok ? 'var(--color-turquoise-d10)' : 'var(--color-red-d10)';
+      m.textContent = ok ? '校验已通过' : 'IPv4 段值超过 255';
+    }
+  </script>
+</body>
+</html>

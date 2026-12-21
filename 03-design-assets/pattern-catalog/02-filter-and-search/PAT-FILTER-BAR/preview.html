@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PAT-FILTER-BAR · 列表工具栏筛选区组合标杆</title>
+  <link rel="stylesheet" href="../../assets/seer-ui.css" />
+  <style>
+    /* Active filter summary strip */
+    .filter-active-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 6px 12px; margin-bottom: 12px;
+      background: var(--color-graphite-l50); border-radius: 2px;
+      font-size: 12px; color: var(--color-graphite-d10); flex-wrap: wrap;
+    }
+    .filter-active-bar.is-hidden { display: none; }
+    .chip-list { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .flt-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 22px; padding: 0 8px; border-radius: 2px;
+      background: var(--color-graphite-l40); border: 1px solid var(--color-graphite-l30);
+      color: var(--color-graphite-d40); font-size: 12px;
+    }
+    .flt-chip-x {
+      border: none; background: transparent; color: var(--color-graphite-d10);
+      cursor: pointer; padding: 0; width: 12px; height: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .flt-chip-x:hover { color: var(--color-graphite-d40); }
+
+    /* Filter toggle checkbox (right slot only) */
+    .filter-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 32px; padding: 0 10px; border-radius: 2px;
+      border: 1px solid var(--color-graphite-l20); background: var(--color-white);
+      font-size: 12px; color: var(--color-graphite-d40); cursor: pointer; white-space: nowrap;
+    }
+    .filter-toggle:hover { border-color: var(--color-blue); }
+
+    /* ProSearch (comp-pro-search.md pixel-accurate) */
+    .pro-tb-right {
+      display: flex; align-items: flex-start; justify-content: flex-end;
+      gap: 8px; flex-wrap: nowrap; flex: 1; min-width: 0;
+    }
+    .pro-wrap { position: relative; flex: 0 1 600px; max-width: calc(100% - 40px); min-width: 320px; }
+    .pro-box {
+      display: flex; align-items: flex-start;
+      min-height: 32px; width: 100%;
+      background: var(--color-white);
+      border: 1px solid var(--color-graphite-l20);
+      border-radius: 2px;
+      overflow: hidden;
+      transition: border-color 150ms;
+    }
+    .pro-box:hover, .pro-box.is-focus { border-color: var(--color-blue); }
+    .pro-input-area {
+      flex: 1; min-width: 0;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+      padding: 3px 8px; min-height: 30px; cursor: text;
+    }
+    .pro-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 22px; padding: 0 6px;
+      background: var(--color-graphite-l40);
+      border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; font-size: 12px; color: var(--color-graphite-d40);
+    }
+    .pro-tag-k { color: var(--color-graphite-d10); }
+    .pro-tag-x {
+      border: none; background: transparent; color: var(--color-graphite-d10);
+      cursor: pointer; padding: 0; width: 10px; height: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pro-tag-x:hover { color: var(--color-graphite-d40); }
+    .pro-text {
+      flex: 1; min-width: 140px; height: 22px; border: none; outline: none;
+      font-family: inherit; font-size: 12px; line-height: 20px;
+      color: var(--color-graphite-d40); background: transparent; padding: 0 2px;
+    }
+    .pro-text::placeholder { color: var(--color-graphite); }
+    .pro-clear-all {
+      border: none; background: transparent; color: var(--color-graphite);
+      width: 24px; height: 30px; padding: 0; cursor: pointer;
+      display: none; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .pro-clear-all.visible { display: inline-flex; }
+    .pro-clear-all:hover { color: var(--color-blue); }
+    .pro-submit {
+      width: 32px; height: 30px; flex-shrink: 0; align-self: flex-start;
+      border: none; border-left: 1px solid var(--color-blue);
+      background: var(--color-blue); color: var(--color-white);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; border-radius: 0;
+    }
+    .pro-submit:hover { background: var(--color-blue-l10); }
+
+    /* Dual-state vertical dropdown panel */
+    .pro-panel {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 32px;
+      background: var(--color-white); border: 1px solid var(--color-graphite-l30);
+      border-radius: 2px; box-shadow: var(--dropshadow-s2);
+      padding: 4px 0; z-index: 40; display: none;
+    }
+    .pro-panel.open { display: block; }
+    .pro-panel-hd {
+      padding: 6px 12px 4px; font-size: 12px; color: var(--color-graphite-d10);
+    }
+    .pro-opt {
+      height: 32px; padding: 0 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--color-graphite-d40); cursor: pointer;
+    }
+    .pro-opt:hover, .pro-opt.active { background: var(--color-graphite-l50); }
+    .pro-opt-hint { color: var(--color-graphite); font-size: 11px; }
+    .pro-opt mark { background: transparent; color: var(--color-blue); font-weight: 500; }
+  </style>
+</head>
+<body>
+  <header class="sd-page-head">
+    <div class="sd-head-main">
+      <div class="sd-head-row">
+        <span class="sd-id-tag">PAT-FILTER-BAR</span>
+        <h1 class="sd-head-title">列表工具栏筛选区组合标杆</h1>
+      </div>
+      <div class="sd-head-desc">对齐 comp-pro-search / comp-select / comp-basic-search：≤4 项平铺两段工具栏 vs &gt;4 项 ProSearch 复合搜索框（32px 齐高、右蓝底搜索钮、双态垂直面板）</div>
+    </div>
+    <div class="sd-seg-group" role="tablist">
+      <button type="button" class="sd-seg-item active" data-view="all">双变体总览</button>
+      <button type="button" class="sd-seg-item" data-view="inline">#INLINE 平铺筛选</button>
+      <button type="button" class="sd-seg-item" data-view="pro">#PROSEARCH 复合搜索</button>
+    </div>
+  </header>
+
+  <main class="sd-wrap">
+    <!-- Variant 1: #INLINE -->
+    <section class="sd-card" id="sec-inline">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-FILTER-BAR#INLINE</span>
+          <h2 class="sd-card-title">轻量平铺筛选工具栏（≤4 项条件 · 左动作 / 右查询两段式）</h2>
+        </div>
+        <span class="sd-card-sub">控件顺序恒为：业务按钮（左）‖ 过滤开关 / 下拉选择器 → 基础搜索框 → 刷新（右），全员 32px 齐高</span>
+      </div>
+
+      <div class="sd-toolbar">
+        <div class="sd-tb-left">
+          <button type="button" class="sd-btn sd-btn-primary" onclick="toast('新建检测规则')">新建规则</button>
+          <button type="button" class="sd-btn" onclick="toast('批量导出规则清单')">导出</button>
+        </div>
+        <div class="sd-tb-right">
+          <label class="filter-toggle">
+            <input type="checkbox" class="sd-checkbox" id="in-core" checked onchange="syncInlineChips()" />
+            <span>仅看核心资产</span>
+          </label>
+          <select class="sd-select" id="in-risk" style="width:124px;" onchange="syncInlineChips()">
+            <option value="">风险等级：全部</option>
+            <option value="高危" selected>风险等级：高危</option>
+            <option value="中危">风险等级：中危</option>
+            <option value="低危">风险等级：低危</option>
+          </select>
+          <select class="sd-select" id="in-state" style="width:120px;" onchange="syncInlineChips()">
+            <option value="">状态：全部</option>
+            <option value="待处理">状态：待处理</option>
+            <option value="已确认">状态：已确认</option>
+          </select>
+          <div class="sd-search" style="width:200px;">
+            <input type="text" id="in-q" placeholder="搜索规则名 / 编号" oninput="syncInlineChips()" />
+            <button type="button" class="sd-search-clear" id="in-q-clr" title="清空" onclick="document.getElementById('in-q').value='';syncInlineChips()">
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="5" fill="#BEC3CC"/><path d="M4.2 4.2L7.8 7.8M7.8 4.2L4.2 7.8" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/></svg>
+            </button>
+            <span class="sd-search-icon"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6.2" cy="6.2" r="4.4" stroke="currentColor" stroke-width="1.3"/><path d="M9.5 9.5L12.3 12.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
+          </div>
+          <button type="button" class="sd-btn-icon" title="刷新" onclick="toast('已按当前筛选条件刷新')">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M11.8 7A4.8 4.8 0 1 1 10.4 3.6M11.8 2.4V4.8H9.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-active-bar" id="in-active-bar" style="margin-bottom:0;">
+        <div class="chip-list" id="in-chips"></div>
+        <button type="button" class="sd-link" onclick="resetInline()">重置筛选</button>
+      </div>
+    </section>
+
+    <!-- Variant 2: #PROSEARCH -->
+    <section class="sd-card" id="sec-pro" style="min-height:310px;">
+      <div class="sd-card-hd">
+        <div class="sd-card-hd-left">
+          <span class="sd-id-tag">PAT-FILTER-BAR#PROSEARCH</span>
+          <h2 class="sd-card-title">复合搜索框工具栏（&gt;4 项条件 · comp-pro-search 规范真源）</h2>
+        </div>
+        <span class="sd-card-sub">试玩：点击输入框弹出「可搜索字段」列表，键入任意字符即时切换模糊匹配推荐，回车生成 Tag，Backspace 删除末尾 Tag</span>
+      </div>
+
+      <div class="sd-toolbar" style="align-items:flex-start;flex-wrap:nowrap;">
+        <div class="sd-tb-left" style="flex-shrink:0;">
+          <button type="button" class="sd-btn sd-btn-primary" onclick="toast('新增资产')">新增资产</button>
+          <button type="button" class="sd-btn" onclick="toast('批量打标')">批量打标</button>
+        </div>
+        <div class="pro-tb-right">
+          <div class="pro-wrap" id="pro-wrap">
+            <div class="pro-box" id="pro-box" onclick="focusPro()">
+              <div class="pro-input-area" id="pro-area"></div>
+              <button type="button" class="pro-clear-all" id="pro-clear-all" title="清空全部条件" onclick="event.stopPropagation();clearAllPro()">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="6" r="5" fill="#BEC3CC"/><path d="M4.2 4.2L7.8 7.8M7.8 4.2L4.2 7.8" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/></svg>
+              </button>
+              <button type="button" class="pro-submit" title="执行检索" onclick="event.stopPropagation();submitPro()">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="6.2" cy="6.2" r="4.4" stroke="#FFFFFF" stroke-width="1.4"/><path d="M9.5 9.5L12.3 12.3" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="pro-panel" id="pro-panel"></div>
+          </div>
+          <button type="button" class="sd-btn-icon" title="刷新" onclick="toast('已按复合条件重新检索')">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M11.8 7A4.8 4.8 0 1 1 10.4 3.6M11.8 2.4V4.8H9.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="sd-toast" id="toast"></div>
+
+  <script>
+    const ICON_INFO = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" fill="#1C6EFF"/><path d="M7 6.2V10M7 4.2V4.8" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round"/></svg>';
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.innerHTML = ICON_INFO + '<span>' + msg + '</span>';
+      t.classList.add('show');
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // ── #INLINE ──
+    function syncInlineChips() {
+      const core = document.getElementById('in-core').checked;
+      const risk = document.getElementById('in-risk').value;
+      const st = document.getElementById('in-state').value;
+      const q = document.getElementById('in-q').value.trim();
+      document.getElementById('in-q-clr').classList.toggle('visible', q.length > 0);
+
+      const chips = [];
+      if (core) chips.push({ label: '资产范围：仅核心资产', clear: () => { document.getElementById('in-core').checked = false; syncInlineChips(); } });
+      if (risk) chips.push({ label: '风险等级：' + risk, clear: () => { document.getElementById('in-risk').value = ''; syncInlineChips(); } });
+      if (st) chips.push({ label: '状态：' + st, clear: () => { document.getElementById('in-state').value = ''; syncInlineChips(); } });
+      if (q) chips.push({ label: '关键字：' + q, clear: () => { document.getElementById('in-q').value = ''; syncInlineChips(); } });
+
+      window.__inClears = chips.map(c => c.clear);
+      const bar = document.getElementById('in-active-bar');
+      bar.classList.toggle('is-hidden', chips.length === 0);
+      document.getElementById('in-chips').innerHTML =
+        '<span>已选条件：</span>' +
+        chips.map((c, i) => `<span class="flt-chip"><span>${c.label}</span><button type="button" class="flt-chip-x" onclick="window.__inClears[${i}]()" aria-label="移除">×</button></span>`).join('');
+    }
+    function resetInline() {
+      document.getElementById('in-core').checked = false;
+      document.getElementById('in-risk').value = '';
+      document.getElementById('in-state').value = '';
+      document.getElementById('in-q').value = '';
+      syncInlineChips();
+      toast('已重置全部筛选条件');
+    }
+
+    // ── #PROSEARCH ──
+    const PRO_FIELDS = [
+      { key: '资产名称', def: true, samples: ['Bastion-DMZ-01', 'DB-Core-01'] },
+      { key: 'IP 地址', samples: ['10.24.8.12', '10.30.0.0/16'] },
+      { key: '风险等级', samples: ['高危', '中危', '低危'] },
+      { key: '所属区域', samples: ['核心生产域', 'DMZ 区', '研发区'] },
+      { key: '暴露端口', samples: ['22', '445', '3389'] },
+      { key: '责任人', samples: ['林远', '周晨'] },
+      { key: '业务标签', samples: ['核心交易库', '跳板机'] },
+    ];
+    let proTags = [
+      { field: '所属区域', value: '核心生产域' },
+      { field: '风险等级', value: '高危' },
+    ];
+    let proInputVal = '';
+    let proOpen = true; // default open on initial showcase so user sees the authentic vertical panel right away
+    let activeField = null;
+
+    function renderPro() {
+      const area = document.getElementById('pro-area');
+      const tagsHtml = proTags.map((t, i) => `
+        <span class="pro-tag">
+          <span class="pro-tag-k">${t.field}：</span><span>${t.value}</span>
+          <button type="button" class="pro-tag-x" onclick="event.stopPropagation();removeProTag(${i})" aria-label="删除">
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.5 2.5L7.5 7.5M7.5 2.5L2.5 7.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+          </button>
+        </span>
+      `).join('');
+      const ph = activeField ? `请输入「${activeField}」的值，回车确认` : (proTags.length ? '继续添加条件…' : '点击选择筛选条件或直接输入搜索内容，按回车键进行检索');
+      area.innerHTML = tagsHtml + `<input class="pro-text" id="pro-text" value="${proInputVal.replace(/"/g,'&quot;')}" placeholder="${ph}" />`;
+
+      const inp = document.getElementById('pro-text');
+      inp.addEventListener('focus', () => { proOpen = true; document.getElementById('pro-box').classList.add('is-focus'); renderPanel(); });
+      inp.addEventListener('input', (e) => { proInputVal = e.target.value; proOpen = true; renderPanel(); syncClearAll(); });
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitProInput(); }
+        else if (e.key === 'Backspace' && !proInputVal) {
+          if (activeField) { activeField = null; renderPro(); focusPro(); }
+          else if (proTags.length) { proTags.pop(); renderPro(); focusPro(); }
+        } else if (e.key === 'Escape') { proOpen = false; renderPanel(); }
+      });
+
+      syncClearAll();
+      renderPanel();
+    }
+
+    function syncClearAll() {
+      document.getElementById('pro-clear-all').classList.toggle('visible', proTags.length > 0 || proInputVal.length > 0);
+    }
+
+    function renderPanel() {
+      const panel = document.getElementById('pro-panel');
+      panel.classList.toggle('open', proOpen);
+      if (!proOpen) return;
+      const q = proInputVal.trim();
+      if (activeField) {
+        const meta = PRO_FIELDS.find(f => f.key === activeField);
+        const samples = (meta ? meta.samples : []).filter(s => !q || s.toLowerCase().includes(q.toLowerCase()));
+        panel.innerHTML = `<div class="pro-panel-hd">选择「${activeField}」候选值（或直接回车输入）：</div>` +
+          samples.map(s => `<div class="pro-opt" onclick="pickProVal('${activeField}','${s}')"><span>${s}</span><span class="pro-opt-hint">点击选中</span></div>`).join('') +
+          (q ? `<div class="pro-opt active" onclick="pickProVal('${activeField}','${q.replace(/'/g,"\\'")}')"><span>按 <mark>${activeField}：${q}</mark> 搜索</span><span class="pro-opt-hint">Enter</span></div>` : '');
+        return;
+      }
+      if (!q) {
+        panel.innerHTML = `<div class="pro-panel-hd">可搜索字段：</div>` +
+          PRO_FIELDS.slice(0, 5).map(f => `<div class="pro-opt" onclick="pickProField('${f.key}')"><span>${f.key}${f.def ? '（默认）' : ''}</span><span class="pro-opt-hint">${f.samples.join(' / ')}</span></div>`).join('');
+      } else {
+        panel.innerHTML = `<div class="pro-panel-hd">快捷模糊检索：</div>` +
+          PRO_FIELDS.slice(0, 4).map((f, idx) => `<div class="pro-opt ${idx === 0 ? 'active' : ''}" onclick="pickProVal('${f.key}','${q.replace(/'/g,"\\'")}')"><span>以「${f.key}：<mark>${q}</mark>」搜索</span><span class="pro-opt-hint">${idx === 0 ? 'Enter' : ''}</span></div>`).join('');
+      }
+    }
+
+    function focusPro() {
+      proOpen = true;
+      document.getElementById('pro-box').classList.add('is-focus');
+      const inp = document.getElementById('pro-text');
+      if (inp) inp.focus();
+      renderPanel();
+    }
+    function pickProField(f) { activeField = f; proInputVal = ''; renderPro(); focusPro(); }
+    function pickProVal(field, val) {
+      proTags.push({ field, value: val });
+      activeField = null; proInputVal = ''; proOpen = false;
+      renderPro();
+      toast(`已添加条件：${field} = ${val}`);
+    }
+    function commitProInput() {
+      const q = proInputVal.trim();
+      if (!q) { toast('已触发复合检索'); proOpen = false; renderPanel(); return; }
+      const f = activeField || PRO_FIELDS.find(x => x.def).key;
+      pickProVal(f, q);
+    }
+    function removeProTag(i) { proTags.splice(i, 1); renderPro(); }
+    function clearAllPro() { proTags = []; proInputVal = ''; activeField = null; renderPro(); toast('已清空全部复合搜索条件'); }
+    function submitPro() { commitProInput(); }
+
+    document.addEventListener('click', (e) => {
+      if (!document.getElementById('pro-wrap').contains(e.target)) {
+        proOpen = false;
+        document.getElementById('pro-box').classList.remove('is-focus');
+        renderPanel();
+      }
+    });
+
+    document.querySelectorAll('.sd-seg-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sd-seg-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const v = btn.dataset.view;
+        document.getElementById('sec-inline').classList.toggle('is-hidden', v === 'pro');
+        document.getElementById('sec-pro').classList.toggle('is-hidden', v === 'inline');
+      });
+    });
+
+    syncInlineChips();
+    renderPro();
+  </script>
+</body>
+</html>
