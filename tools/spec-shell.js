@@ -147,6 +147,14 @@ const SPEC_CSS = `    :root {
     .wf-modal-ft .wf-btn, .wf-modal-ft .wf-btn-primary { font-size: 14px; line-height: 22px; }
     .wf-annotation { font-size: 12px; color: #2F3540; background: #E8F4FF; padding: 12px 16px; border-radius: 2px; border-left: 3px solid var(--blue); margin-top: 12px; line-height: 20px; }
 
+    /* 交互视觉态标本条（State Specimen Strip：并排直观定标默认 / 悬浮链路 / 选中链路 / 选中节点 / 降噪态，消灭文字歧义） */
+    .wf-state-specimen { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+    .wf-specimen-card { background: #FFFFFF; border: 1px solid #E1E5EB; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .wf-specimen-hd { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 600; color: #2F3540; }
+    .wf-specimen-code { font-size: 11px; color: #1458CC; background: #E8F4FF; padding: 1px 6px; border-radius: 2px; font-weight: 500; }
+    .wf-specimen-stage { background: #F7F9FC; border-radius: 3px; padding: 8px; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+    .wf-specimen-diff { font-size: 11px; line-height: 1.5; color: #6F7785; }
+
     /* 标准表单原语（design-form §5.4 蓝竖条标题 + 左右结构 + 32px 输入框） */
     .wf-form-title { height: 32px; display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 22px; font-weight: 600; color: #2F3540; margin: 16px 0 8px; }
     .wf-form-title::before { content: ""; display: inline-block; width: 2px; height: 12px; background: var(--blue); flex-shrink: 0; }
@@ -416,10 +424,10 @@ function buildSpecScaffoldHtml(opts) {
       <li>🎨 <b>按钮用色铁律</b>：仅品牌蓝主按钮（<code>#1C6EFF</code>）与描边普通按钮，严禁红色实心按钮。</li>
     </ul>
 
-    <h5>7.2.1 ① 交互逻辑与状态机（逐页逐控件交互行为表）</h5>
+    <h5>7.2.1 ① 交互逻辑与状态机（逐页逐控件交互行为表 · 承接 Part1 ix-ledger）</h5>
     <table class="interaction-contract">
-      <thead><tr><th>页面 / 子 Tab</th><th>触发元素</th><th>交互动作</th><th>系统响应与联动目标</th><th>状态 / 数据变化</th><th>异常与边界态反馈</th></tr></thead>
-      <tbody><tr><td><code>Page-01</code></td><td>筛选与搜索</td><td>点击搜索</td><td>刷新数据列表与分页总数</td><td><code>filterState</code> 更新</td><td>0 条结果展示 <code>IxEmpty</code> 与重置按钮</td></tr></tbody>
+      <thead><tr><th>编号</th><th>页面 / 子 Tab</th><th>触发元素</th><th>交互动作</th><th>视觉态规格（标准预设 / CSS 差分）</th><th>系统响应与联动目标</th><th>状态 / 数据变化</th><th>异常与边界态反馈</th></tr></thead>
+      <tbody><tr><td><code>IX-01</code></td><td><code>Page-01</code></td><td>筛选与搜索</td><td>点击搜索</td><td><code>preset: ui-standard</code>（按钮 hover/loading 150ms）</td><td>刷新数据列表与分页总数</td><td><code>filterState</code> 更新</td><td>0 条结果展示 <code>IxEmpty</code> 与重置按钮</td></tr></tbody>
     </table>
 
     <h5>7.2.2 ② 数据口径与演示数据集</h5>
@@ -444,7 +452,18 @@ function buildSpecScaffoldHtml(opts) {
     tableHeaders: ['对象名称', '状态', '影响数', '操作'],
     fixedCopy: ['暂无匹配记录'],
     vizKeys: ['VIZ2-KPI-STRIP#E'],
-    seedStates: ['正常']
+    seedStates: ['正常'],
+    interactions: [
+      {
+        id: 'IX-01',
+        page: 'Page-01',
+        trigger: '筛选与搜索按钮',
+        event: 'click',
+        preset: 'ui-standard',
+        visualDiff: 'btn hover/active 150ms; 表格刷新态反馈',
+        mustVerifyInDemo: true
+      }
+    ]
   }, null, 2);
 
   return `<!DOCTYPE html>
@@ -513,6 +532,8 @@ if (require.main === module) {
       ['3-line annotation', html.includes('💡') && html.includes('🧭') && html.includes('🛡️')],
       ['no 1040px', !/max-width:\s*1040px/.test(html)],
       ['equal height col', /\.wf-col\s*\{[^}]*display:\s*flex;\s*flex-direction:\s*column/.test(html)],
+      ['state specimen css', /\.wf-state-specimen/.test(html)],
+      ['contract interactions', /"interactions"\s*:\s*\[/.test(html)],
     ];
     const bad = checks.filter(([, ok]) => !ok);
     if (bad.length) {

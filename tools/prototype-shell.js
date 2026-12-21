@@ -94,23 +94,55 @@ const PROTOTYPE_CSS = `
   }
   .tab.on { background: #1C6EFF; color: #FFFFFF; font-weight: 600; box-shadow: 0 1px 3px rgba(28, 110, 255, 0.25); }
 
-  /* 标注层 Toggle 开关 */
-  .annot-toggle {
+  /* 标注层与可点热区 Toggle 开关组 */
+  .toolbar-toggles { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .annot-toggle, .hotspot-toggle {
     display: inline-flex; align-items: center; gap: 8px;
     background: var(--bg-surface); border: 1px solid var(--border-hairline);
     border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--text-secondary);
     cursor: pointer; user-select: none; box-shadow: var(--shadow-card);
   }
-  .annot-toggle .switch {
+  .annot-toggle .switch, .hotspot-toggle .switch {
     width: 28px; height: 16px; border-radius: 10px; background: #D3D7DE; position: relative; transition: background .15s;
   }
-  .annot-toggle .switch::after {
+  .annot-toggle .switch::after, .hotspot-toggle .switch::after {
     content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px;
     border-radius: 50%; background: #FFFFFF; transition: transform .15s;
   }
-  body.show-annot .annot-toggle { border-color: var(--brand); color: var(--brand-deep); background: var(--brand-soft); }
-  body.show-annot .annot-toggle .switch { background: var(--brand); }
-  body.show-annot .annot-toggle .switch::after { transform: translateX(12px); }
+  body.show-annot .annot-toggle, body.show-hotspots .hotspot-toggle { border-color: var(--brand); color: var(--brand-deep); background: var(--brand-soft); }
+  body.show-annot .annot-toggle .switch, body.show-hotspots .hotspot-toggle .switch { background: var(--brand); }
+  body.show-annot .annot-toggle .switch::after, body.show-hotspots .hotspot-toggle .switch::after { transform: translateX(12px); }
+
+  /* 可点热区脉冲提示（开启「显示可点热区」或点击画布空白处瞬时闪烁 850ms） */
+  @keyframes hotspotPulse {
+    0% { box-shadow: 0 0 0 0 rgba(28, 110, 255, 0.45); }
+    70% { box-shadow: 0 0 0 7px rgba(28, 110, 255, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(28, 110, 255, 0); }
+  }
+  body.show-hotspots [data-go], body.show-hotspots [data-go-step],
+  body.flash-hotspots [data-go], body.flash-hotspots [data-go-step] {
+    outline: 2px solid var(--brand); outline-offset: 2px;
+    animation: hotspotPulse 1.1s ease-out infinite;
+  }
+  body.show-hotspots svg [data-go], body.show-hotspots svg [data-go-step],
+  body.flash-hotspots svg [data-go], body.flash-hotspots svg [data-go-step] {
+    outline: none;
+    filter: drop-shadow(0 0 6px rgba(28, 110, 255, 0.72));
+  }
+  body.show-annot [data-ix], body.show-hotspots [data-ix] {
+    outline: 1.5px dashed rgba(28, 110, 255, 0.65); outline-offset: 2px;
+  }
+  body.show-annot svg [data-ix], body.show-hotspots svg [data-ix] {
+    outline: none;
+    filter: drop-shadow(0 0 4px rgba(28, 110, 255, 0.45));
+  }
+  .proto-ix-tooltip {
+    position: fixed; z-index: 90; pointer-events: none; max-width: 300px;
+    background: #FBFDFF; color: #2F3540; border: 1px solid #D3D7DE; border-radius: 5px;
+    padding: 6px 10px; font-size: 12px; line-height: 1.5;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12); display: none;
+  }
+  .proto-ix-tooltip b { color: var(--brand-deep); font-weight: 600; margin-right: 4px; }
 
   /* 方案面板与场景互斥 */
   .panel { display: none; }
@@ -236,12 +268,35 @@ const PROTOTYPE_CSS = `
   .pane.on { display: block; }
   .viz-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; margin: 0 0 14px; }
 
-  /* ===== 工艺层基础原语（仅保留 V-23 必需钩子与 SVG 响应式容器；业务形态自由创作，不锁死模板） ===== */
+  /* ===== 工艺层基础原语（对齐 00-foundation/viz-overlay-tokens.json interactionStates；不绑定具体组件/模板） ===== */
   .wf-kpi--strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 16px; }
   .wf-kpi-item { background: var(--bg-surface); border-radius: var(--radius-md); padding: 14px 16px; box-shadow: var(--shadow-card); }
   .viz-svg { width: 100%; height: auto; display: block; font-family: inherit; }
-  .viz-svg .svg-node { cursor: pointer; transition: opacity .15s, transform .15s; }
-  .viz-svg .svg-node:hover { opacity: 0.9; }
+  .viz-svg .svg-node, .viz-svg .viz-node, .viz-node { cursor: pointer; transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .viz-svg .svg-node:hover, .viz-svg .viz-node:hover, .viz-svg .viz-node.is-hovered { filter: drop-shadow(0 3px 8px rgba(28, 110, 255, 0.18)); }
+  .viz-node:hover, .viz-node.is-hovered { border-color: var(--brand); background-color: #F5F9FF; box-shadow: 0 4px 12px rgba(28, 110, 255, 0.12); }
+  .viz-node.is-selected { border: 2px solid var(--brand); background-color: #F5F9FF; box-shadow: 0 0 0 4px rgba(28, 110, 255, 0.16); }
+  .viz-svg .viz-node.is-selected { filter: drop-shadow(0 0 5px rgba(28, 110, 255, 0.45)); }
+  .viz-svg .viz-edge { cursor: pointer; transition: stroke-width 150ms cubic-bezier(0.4, 0, 0.2, 1), stroke-opacity 150ms cubic-bezier(0.4, 0, 0.2, 1), opacity 150ms cubic-bezier(0.4, 0, 0.2, 1), filter 150ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .viz-svg .viz-edge:hover, .viz-svg .viz-edge.is-hovered { stroke-opacity: 1; filter: drop-shadow(0 0 4px rgba(28, 110, 255, 0.30)); }
+  .viz-svg .viz-edge.is-selected { stroke-opacity: 1; filter: drop-shadow(0 0 5px rgba(28, 110, 255, 0.48)); }
+  .viz-svg .is-dimmed, .is-dimmed { opacity: 0.18 !important; }
+  .viz-svg .is-severed { stroke: #CBD5E1 !important; stroke-dasharray: 4 4 !important; opacity: 0.38 !important; }
+  .viz-node.is-severed { opacity: 0.42 !important; filter: grayscale(0.65); }
+
+  /* 轻量交互视觉态预览切面（用于低成本演示复杂交互态，如默认/悬浮链路/选中节点/选中链路） */
+  .state-preview-bar {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--bg-subtle); border: 1px solid var(--border-hairline);
+    border-radius: 6px; padding: 2px; font-size: 12px;
+  }
+  .state-preview-btn {
+    border: none; background: transparent; color: var(--text-secondary);
+    padding: 3px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;
+    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .state-preview-btn:hover { color: var(--brand); }
+  .state-preview-btn.on { background: var(--bg-surface); color: var(--brand-deep); font-weight: 600; box-shadow: var(--shadow-card); }
 
   /* 文末折叠交接区 */
   details.handoff { margin-top: 32px; background: var(--bg-surface); border-radius: var(--radius-md); padding: 12px 18px; box-shadow: var(--shadow-card); }
@@ -250,7 +305,7 @@ const PROTOTYPE_CSS = `
 
 const PROTOTYPE_JS = `
 (function () {
-  // 1. 设计标注层 Toggle（默认关闭）
+  // 1. 设计标注层 Toggle 与可点热区 Toggle（均默认关闭，点击画布空白处瞬时闪烁热区 850ms）
   var annotBtn = document.querySelector('[data-annot-toggle]');
   if (annotBtn) {
     annotBtn.addEventListener('click', function () {
@@ -258,6 +313,50 @@ const PROTOTYPE_JS = `
       annotBtn.setAttribute('aria-pressed', document.body.classList.contains('show-annot') ? 'true' : 'false');
     });
   }
+  var hotspotBtn = document.querySelector('[data-hotspot-toggle]');
+  if (hotspotBtn) {
+    hotspotBtn.addEventListener('click', function () {
+      document.body.classList.toggle('show-hotspots');
+      hotspotBtn.setAttribute('aria-pressed', document.body.classList.contains('show-hotspots') ? 'true' : 'false');
+    });
+  }
+  var flashTimer = null;
+  document.querySelectorAll('.proto-stage').forEach(function (stage) {
+    stage.addEventListener('click', function (ev) {
+      if (ev.target.closest('button, a, input, select, textarea, [data-go], [data-go-step], [data-ix], [data-preview-state], .tabx, .viz-node, .viz-edge, .svg-node')) return;
+      document.body.classList.add('flash-hotspots');
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(function () { document.body.classList.remove('flash-hotspots'); }, 850);
+    });
+  });
+
+  // 1.5 标注/热区悬浮提示气泡（兼容 HTML 与 SVG 元素的 data-go-hint / data-ix-tip）
+  var ixTipEl = document.createElement('div');
+  ixTipEl.className = 'proto-ix-tooltip';
+  document.body.appendChild(ixTipEl);
+  document.addEventListener('mouseover', function (ev) {
+    if (!document.body.classList.contains('show-annot') && !document.body.classList.contains('show-hotspots')) return;
+    var hit = ev.target && ev.target.closest ? ev.target.closest('[data-go-hint], [data-ix-tip], [data-go], [data-go-step], [data-ix]') : null;
+    if (!hit) { ixTipEl.style.display = 'none'; return; }
+    var ixId = hit.getAttribute('data-ix') || '';
+    var tip = hit.getAttribute('data-ix-tip') || hit.getAttribute('data-go-hint') || '';
+    var goStep = hit.getAttribute('data-go-step') || '';
+    var goPage = hit.getAttribute('data-go') || '';
+    if (!tip && (goStep || goPage)) tip = '点击进入 ' + (goStep || goPage);
+    if (!tip && !ixId) { ixTipEl.style.display = 'none'; return; }
+    ixTipEl.innerHTML = (ixId ? '<b>' + ixId + '</b>' : '') + tip;
+    ixTipEl.style.display = 'block';
+  });
+  document.addEventListener('mousemove', function (ev) {
+    if (ixTipEl.style.display !== 'block') return;
+    ixTipEl.style.left = Math.min(ev.clientX + 14, window.innerWidth - 316) + 'px';
+    ixTipEl.style.top = Math.min(ev.clientY + 14, window.innerHeight - 64) + 'px';
+  });
+  document.addEventListener('mouseout', function (ev) {
+    if (ev.target && ev.target.closest && ev.target.closest('[data-go-hint], [data-ix-tip], [data-go], [data-go-step], [data-ix]')) {
+      ixTipEl.style.display = 'none';
+    }
+  });
 
   // 2. 跨方案切换（切方案自动滚回原型起点并激活 S1 + Step 1）
   var planTabs = document.querySelectorAll('.tab[data-tab]');
@@ -330,19 +429,55 @@ const PROTOTYPE_JS = `
     });
   });
 
-  // 6. data-go 锚点点击跳转对应步骤/页面
+  // 6. 画布内推进锚点：支持 data-go-step（精确步号/同页多步）与 data-go（目标页号）
+  document.querySelectorAll('[data-go-step]').forEach(function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      var stepId = (el.getAttribute('data-go-step') || '').trim();
+      var scene = el.closest('.scene');
+      if (!scene || !stepId) return;
+      var targetPill = scene.querySelector('.step-pill[data-step="' + stepId + '"]');
+      if (targetPill) targetPill.click();
+    });
+  });
   document.querySelectorAll('[data-go]').forEach(function (el) {
-    el.addEventListener('click', function () {
-      var target = el.getAttribute('data-go');
+    el.addEventListener('click', function (ev) {
+      if (el.hasAttribute('data-go-step')) return;
+      ev.stopPropagation();
+      var target = (el.getAttribute('data-go') || '').trim();
       var scene = el.closest('.scene');
       if (!scene || !target) return;
-      var pills = Array.prototype.slice.call(scene.querySelectorAll('.step-pill[data-pages]'));
-      for (var i = 0; i < pills.length; i++) {
-        if ((pills[i].getAttribute('data-pages') || '').split(/\s+/).indexOf(target) >= 0) {
-          pills[i].click();
-          break;
+      var pills = Array.prototype.slice.call(scene.querySelectorAll('.step-pill'));
+      var curIdx = Number(scene.getAttribute('data-active-step') || 0);
+      var match = null;
+      for (var i = curIdx + 1; i < pills.length; i++) {
+        var pgs = (pills[i].getAttribute('data-pages') || '').split(/\s+/);
+        var tp = (pills[i].getAttribute('data-target-page') || '').trim();
+        if (pgs.indexOf(target) >= 0 || tp === target) { match = pills[i]; break; }
+      }
+      if (!match) {
+        for (var j = 0; j < pills.length; j++) {
+          var pgs2 = (pills[j].getAttribute('data-pages') || '').split(/\s+/);
+          var tp2 = (pills[j].getAttribute('data-target-page') || '').trim();
+          if (pgs2.indexOf(target) >= 0 || tp2 === target) { match = pills[j]; break; }
         }
       }
+      if (match) match.click();
+    });
+  });
+
+  // 7. 交互视觉态预览切面切换（.state-preview-bar 内 [data-preview-state] 驱动目标容器 data-viz-state）
+  document.querySelectorAll('.state-preview-bar').forEach(function (bar) {
+    var btns = Array.prototype.slice.call(bar.querySelectorAll('[data-preview-state]'));
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var st = btn.getAttribute('data-preview-state') || 'default';
+        btns.forEach(function (b) { b.classList.toggle('on', b === btn); });
+        var targetSel = bar.getAttribute('data-preview-target');
+        var scope = targetSel ? document.querySelector(targetSel) : (bar.closest('[data-viz-scope]') || bar.closest('.dx') || bar.parentElement);
+        if (scope) scope.setAttribute('data-viz-state', st);
+      });
     });
   });
 })();
@@ -354,7 +489,7 @@ function buildPrototypeHtml(opts) {
   const iaHtml = (opts && opts.iaHtml) || '<!-- IA 树与页面清单 -->';
   const compareHtml = (opts && opts.compareHtml) || '<!-- 两套方案对比表 -->';
   const plansHtml = (opts && opts.plansHtml) || '<!-- 方案一 / 方案二交互面板 -->';
-  const handoffHtml = (opts && opts.handoffHtml) || '<!-- ph-ledger / dx-ledger / block-ledger / view-ledger / flow-ledger -->';
+  const handoffHtml = (opts && opts.handoffHtml) || '<!-- block-ledger / ix-ledger / ph-ledger / dx-ledger / view-ledger / flow-ledger -->';
   const extraCss = (opts && opts.extraCss) || '';
   const extraJs = (opts && opts.extraJs) || '';
   return `<!doctype html>
@@ -369,7 +504,7 @@ function buildPrototypeHtml(opts) {
   <div class="doc-head">
     <h1>概念高保真原型 · ${title}</h1>
   </div>
-  <p class="doc-sub">概念方案原型（核心主战场页整屏准高保真，可点击步骤条与界面元素体验交互；点击右上角「显示设计标注」可查看设计思考与 Token）。</p>
+  <p class="doc-sub">概念方案原型（核心主战场页整屏准高保真，直接点击画布内控件或步骤条体验真实旅程；点击画布空白处或右上角「显示可点热区」可高亮所有可交互入口；「显示设计标注」可查看设计思考与交互意图）。</p>
   <div class="meta-bar">${meta}</div>
 
   ${iaHtml}
@@ -381,9 +516,14 @@ function buildPrototypeHtml(opts) {
       <div class="tab on" data-tab="pa" data-plan="A" role="button" tabindex="0">方案一</div>
       <div class="tab" data-tab="pb" data-plan="B" role="button" tabindex="0">方案二</div>
     </div>
-    <button type="button" class="annot-toggle" data-annot-toggle data-act="toggle-annot" aria-pressed="false">
-      <span class="switch"></span><span>显示设计标注</span>
-    </button>
+    <div class="toolbar-toggles">
+      <button type="button" class="hotspot-toggle" data-hotspot-toggle data-act="toggle-hotspots" aria-pressed="false">
+        <span class="switch"></span><span>显示可点热区</span>
+      </button>
+      <button type="button" class="annot-toggle" data-annot-toggle data-act="toggle-annot" aria-pressed="false">
+        <span class="switch"></span><span>显示设计标注</span>
+      </button>
+    </div>
   </div>
 
   ${plansHtml}
@@ -401,13 +541,33 @@ function buildPrototypeHtml(opts) {
 
 if (require.main === module) {
   const args = process.argv.slice(2);
+  if (args.includes('--selftest')) {
+    const html = buildPrototypeHtml({ title: '自测原型' });
+    const checks = [
+      ['prototype mode', /<body data-mode="prototype">/.test(html)],
+      ['annot toggle', /data-annot-toggle/.test(html)],
+      ['hotspot toggle', /data-hotspot-toggle/.test(html)],
+      ['flash hotspots', /flash-hotspots/.test(html)],
+      ['data-go-step handler', /data-go-step/.test(html)],
+      ['viz interaction states', /\.viz-edge\.is-selected/.test(html) && /\.viz-node\.is-selected/.test(html)],
+      ['state preview bar', /\.state-preview-bar/.test(html)],
+      ['ix-ledger placeholder', /ix-ledger/.test(html)],
+    ];
+    const failed = checks.filter(([, ok]) => !ok);
+    if (failed.length) {
+      console.error('❌ prototype-shell selftest failed:', failed.map((x) => x[0]).join(', '));
+      process.exit(1);
+    }
+    console.log('✅ prototype-shell selftest passed (hotspot toggle + blank-click flash + data-go-step + viz states + state-preview-bar)');
+    process.exit(0);
+  }
   if (args[0] === '--scaffold' && args[1]) {
     const outPath = path.resolve(args[1]);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, buildPrototypeHtml({ title: args[2] || '示例业务' }), 'utf8');
     console.log('✅ 已生成概念高保真原型空壳: ' + outPath);
   } else {
-    console.log('用法: node tools/prototype-shell.js --scaffold <out.html> [业务名]');
+    console.log('用法:\n  node tools/prototype-shell.js --scaffold <out.html> [业务名]\n  node tools/prototype-shell.js --selftest');
   }
 }
 

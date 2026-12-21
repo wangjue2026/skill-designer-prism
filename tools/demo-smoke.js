@@ -3,7 +3,7 @@
  * 织雨 · Part3 高保真 Demo 运行时冒烟自检（EX-6.0-12 · Fail-Closed 真断言版）
  *
  * 用法:
- *   node tools/demo-smoke.js <demo.html | http://localhost:PORT/...> [--screenshot=<png>]
+ *   node tools/demo-smoke.js <demo.html | http://localhost:PORT/...> [--screenshot=<png>] [--ix-shots=<dir>]
  *
  * 做什么:
  *   1. 通过 tools/lib/headless-chrome.js 拉起安全无头 Chrome（chromium_headless_shell 或带 --use-mock-keychain 的系统浏览器）；
@@ -13,6 +13,7 @@
  *      - 抽屉/弹窗触发器存在时，点击后必须真实打开（不再算完不判）；
  *      - 遍历全部 data-demo-tab，断言对应 data-demo-pane 真正变为可见（display!==none 且 height>0）且非空壳；
  *      - 遍历 data-demo-state 演示态按钮，断言点击后真实触发 DOM 变化；
+ *      - 遍历可见 [data-ix] 交互契约元素（hover/click），断言真实触发无报错，支持 --ix-shots=<dir> 截取交互态视觉图；
  *      - 校验全部可见 data-viz 可视化容器与内部 SVG/Canvas 渲染尺寸 > 0（拦截 0×0 空图）；
  *   4. Fail-Closed：无可用浏览器、端口受限或运行异常一律 exit 1 阻断准出，绝不假绿灯。
  */
@@ -27,9 +28,11 @@ async function main() {
   const targetArg = args.find((a) => !a.startsWith('--'));
   const shotArg = args.find((a) => a.startsWith('--screenshot='));
   const shotPath = shotArg ? shotArg.slice('--screenshot='.length) : null;
+  const ixShotsArg = args.find((a) => a.startsWith('--ix-shots='));
+  const ixShotsDir = ixShotsArg ? ixShotsArg.slice('--ix-shots='.length) : null;
 
   if (!targetArg) {
-    console.error('用法: node tools/demo-smoke.js <demo.html | http://localhost:PORT> [--screenshot=<png>]');
+    console.error('用法: node tools/demo-smoke.js <demo.html | http://localhost:PORT> [--screenshot=<png>] [--ix-shots=<dir>]');
     process.exit(2);
   }
 
@@ -100,7 +103,10 @@ async function main() {
           modalOpened: false,
           statesTested: 0,
           stateChanged: false,
-          emptyVizs: []
+          emptyVizs: [],
+          ixTested: 0,
+          ixResponded: 0,
+          ixSilent: []
         };
 
         // 0. 校验可见可视化载体尺寸（拦截 0x0 空图）
@@ -179,6 +185,32 @@ async function main() {
 
         var dClose = document.querySelector('[data-demo-close-drawer]');
         if (dClose) dClose.click();
+
+        // 5. [data-ix] 交互契约元素实时触发验证（hover / click）
+        var ixEls = Array.prototype.slice.call(document.querySelectorAll('[data-ix]')).filter(isVisible).slice(0, 12);
+        var stateSnap = function () {
+          var clsCount = document.querySelectorAll('.is-hovered, .is-selected, .is-dimmed, .is-severed, .open, .active, .on').length;
+          return clsCount + '|' + (document.body.innerText || '').length + '|' + Array.prototype.slice.call(document.querySelectorAll('[data-ix]')).map(function (n) { return n.className + ':' + (n.getAttribute('aria-pressed') || ''); }).join(',');
+        };
+        ixEls.forEach(function (el) {
+          var ixId = el.getAttribute('data-ix') || 'IX';
+          var evType = (el.getAttribute('data-ix-event') || 'click').toLowerCase();
+          var before = stateSnap();
+          report.ixTested++;
+          if (evType.indexOf('hover') >= 0 || evType.indexOf('mouse') >= 0) {
+            el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+            el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          } else {
+            el.click();
+          }
+          var after = stateSnap();
+          if (after !== before) report.ixResponded++;
+          else report.ixSilent.push(ixId + '(' + evType + ')');
+          if (evType.indexOf('hover') >= 0 || evType.indexOf('mouse') >= 0) {
+            el.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+            el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+          }
+        });
         return report;
       })()`,
     });
@@ -190,6 +222,39 @@ async function main() {
       const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
       console.log('  📸 已保存首屏截图：' + shotPath);
+    }
+
+    if (ixShotsDir) {
+      fs.mkdirSync(ixShotsDir, { recursive: true });
+      const ixListRes = await cdp.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(function () {
+          return Array.prototype.slice.call(document.querySelectorAll('[data-ix]')).slice(0, 6).map(function (el) {
+            var r = el.getBoundingClientRect();
+            return {
+              id: el.getAttribute('data-ix') || 'IX',
+              ev: (el.getAttribute('data-ix-event') || 'click').toLowerCase(),
+              x: r.left + r.width / 2,
+              y: r.top + r.height / 2,
+              ok: r.width > 0 && r.height > 0
+            };
+          }).filter(function (x) { return x.ok; });
+        })()`,
+      });
+      const ixTargets = (ixListRes && ixListRes.result && ixListRes.result.value) || [];
+      for (const t of ixTargets) {
+        if (t.ev.includes('hover') || t.ev.includes('mouse')) {
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: t.x, y: t.y });
+        } else {
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: t.x, y: t.y, button: 'left', clickCount: 1 });
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: t.x, y: t.y, button: 'left', clickCount: 1 });
+        }
+        await new Promise((r) => setTimeout(r, 220));
+        const s = await cdp.send('Page.captureScreenshot', { format: 'png' });
+        const outImg = path.join(ixShotsDir, `${t.id}-${t.ev.replace(/[^a-z0-9]+/gi, '_')}.png`);
+        fs.writeFileSync(outImg, Buffer.from(s.data, 'base64'));
+        console.log('  📸 已保存交互态截图：' + outImg);
+      }
     }
 
     let failed = false;
@@ -234,7 +299,11 @@ async function main() {
     }
 
     if (!failed) {
-      console.log(`  ✅ EX-6.0-12  交互冒烟真断言通过：${info.pages || 0} 页、${info.tabsTested || 0} 子 Tab、${info.statesTested || 0} 演示态（抽屉=${info.drawerOpened} / 弹窗=${info.modalOpened}）`);
+      const ixSummary = info.ixTested ? `、${info.ixTested} 个 data-ix 交互点（DOM/态响应 ${info.ixResponded}/${info.ixTested}）` : '';
+      console.log(`  ✅ EX-6.0-12  交互冒烟真断言通过：${info.pages || 0} 页、${info.tabsTested || 0} 子 Tab、${info.statesTested || 0} 演示态${ixSummary}（抽屉=${info.drawerOpened} / 弹窗=${info.modalOpened}）`);
+      if (info.ixSilent && info.ixSilent.length) {
+        console.log('  ⚠️ [P2·WARN] EX-6.0-12  以下 data-ix 触发后未检测到类/文本变化（若为纯 CSS :hover 请人工核验）：' + info.ixSilent.join('、'));
+      }
     }
 
     process.exitCode = failed ? 1 : 0;

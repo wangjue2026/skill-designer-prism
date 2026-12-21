@@ -16,8 +16,7 @@
  *      - 严格量测：V-01 左基线 / V-02 栅格列线 / V-05 留白 / V-24 操作坐标（端口未开输出 ⚠️ 未量测）
  *      - bbox 优先 + 静态回退：V-04 通栏宽度 / V-21 表格行高
  *   3. 已无未实现条目；--no-measure 只关闭严格量测，回执须登记未完成项
- *   - auditing 只读被测产物与 tools/fixtures/visual/；图例册仅在 --doc-check 时被读取
- *   - --doc-check 只比对图例册 data-v 与夹具编号（不判视觉、不进门禁）
+ *   - auditing 只读被测产物与 tools/fixtures/visual/
  *
  * 两段必检（MUST_IDS，草图与说明书都必须真判，不得靠"草图阶段不判"或"待核"吞掉）：
  *   V-04 通栏克制 / V-05 撑满留白 / V-06 筛选区 / V-07 动作分区 / V-09 内边距
@@ -30,7 +29,6 @@
  * 用法：
  *   node tools/visual-audit.js <产物.html> --profile=sketch|wireframe [--only=V-08,V-19]
  *   node tools/visual-audit.js --selftest
- *   node tools/visual-audit.js --doc-check
  *
  * 退出码：0 通过 / 1 有 FAIL / 2 用法错
  */
@@ -2479,48 +2477,13 @@ async function selftest() {
   process.exit(bad ? 1 : 0);
 }
 
-function docCheck() {
-  const root = path.resolve(__dirname, '..');
-  const doc = path.join(root, '04-workflows-and-cases', '门禁-V-视觉专项-图例.html');
-  const dir = path.join(__dirname, 'fixtures', 'visual');
-  const docIds = new Set();
-  const fixIds = new Set();
-  if (fs.existsSync(doc)) {
-    const re = /data-v=["']v-(\d{2})["']/gi;
-    let m;
-    const html = fs.readFileSync(doc, 'utf8');
-    while ((m = re.exec(html))) docIds.add('V-' + m[1]);
-  }
-  if (fs.existsSync(dir)) {
-    for (const f of fs.readdirSync(dir)) {
-      const m = /^(v-\d{2})-(?:good|bad|alt|badm|bad-order)\.html$/i.exec(f);
-      if (m) fixIds.add(m[1].toUpperCase());
-    }
-  }
-  const docs = [...docIds].sort();
-  const fixes = [...fixIds].sort();
-  const onlyDoc = docs.filter((x) => !fixIds.has(x));
-  const onlyFix = fixes.filter((x) => !docIds.has(x));
-  console.log('  ── --doc-check 图例册 ↔ 夹具对账（只比编号，不判视觉、不进门禁）');
-  console.log(`     图例册 data-v ${docs.length} 条 / 夹具编号 ${fixes.length} 条`);
-  if (onlyDoc.length) console.log(`     ❌ 只在图例册：${onlyDoc.join(' / ')}`);
-  if (onlyFix.length) console.log(`     ❌ 只在夹具：${onlyFix.join(' / ')}`);
-  if (docs.length && !onlyDoc.length && !onlyFix.length) {
-    console.log('  🎉 --doc-check 通过：编号集合一致');
-    process.exit(0);
-  }
-  console.log('  🚫 --doc-check 未过：编号集合不一致（或两侧均为空）');
-  process.exit(1);
-}
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.indexOf('--selftest') >= 0) return selftest();
-  if (argv.indexOf('--doc-check') >= 0) return docCheck();
   const file = argv.find((a) => !a.startsWith('--'));
   if (!file) {
     console.error('用法：node tools/visual-audit.js <产物.html> --profile=sketch|wireframe|demo [--only=V-08,V-19] [--no-measure] [--measure-fail]');
     console.error('     node tools/visual-audit.js --selftest');
-    console.error('     node tools/visual-audit.js --doc-check');
     process.exit(2);
   }
   const profile = argOf(argv, 'profile') || 'wireframe';

@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "inherits": [
     "03-design-assets/tokens-cheatsheet.md",
     "03-design-assets/global-styles/design-color.md",
@@ -75,6 +75,81 @@
     "lightBorder": "#D3D7DE",
     "lightText": "#2F3540",
     "radius": "5px"
+  },
+  "interactionStates": {
+    "transition": "all 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+    "presets": {
+      "viz-topo-standard": {
+        "edge": {
+          "hover": {
+            "strokeWidthDeltaPx": 1.5,
+            "strokeOpacity": 1,
+            "glow": "drop-shadow(0 0 4px rgba(28, 110, 255, 0.30))",
+            "relatedNodeBorder": "#1C6EFF",
+            "unrelatedOpacity": 0.18,
+            "overlay": "light-tooltip"
+          },
+          "selected": {
+            "strokeWidthDeltaPx": 2,
+            "strokeOpacity": 1,
+            "focusHalo": "drop-shadow(0 0 5px rgba(28, 110, 255, 0.42))",
+            "underlayHaloColor": "rgba(28, 110, 255, 0.22)",
+            "unrelatedOpacity": 0.15,
+            "lockUntilBlankClick": true,
+            "overlay": "midpoint-badge-or-evidence-panel"
+          }
+        },
+        "node": {
+          "hover": {
+            "borderColor": "#1C6EFF",
+            "bgTint": "#F5F9FF",
+            "shadow": "0 4px 12px rgba(28, 110, 255, 0.12)",
+            "unrelatedOpacity": 0.25
+          },
+          "selected": {
+            "borderColor": "#1C6EFF",
+            "borderWidthPx": 2,
+            "focusRing": "0 0 0 4px rgba(28, 110, 255, 0.16)",
+            "bgTint": "#F5F9FF",
+            "relatedEdgesOpacity": 1,
+            "unrelatedOpacity": 0.15,
+            "lockUntilBlankClick": true
+          }
+        },
+        "severed": {
+          "edgeStroke": "#CBD5E1",
+          "edgeDasharray": "4 4",
+          "edgeOpacity": 0.38,
+          "nodeOpacity": 0.42,
+          "nodeFilter": "grayscale(0.65)"
+        }
+      },
+      "viz-chart-standard": {
+        "itemHover": {
+          "opacity": 1,
+          "unrelatedOpacity": 0.32,
+          "overlay": "light-tooltip"
+        },
+        "itemSelected": {
+          "borderColor": "#1C6EFF",
+          "focusRing": "0 0 0 3px rgba(28, 110, 255, 0.18)",
+          "unrelatedOpacity": 0.22,
+          "lockUntilBlankClick": true
+        }
+      },
+      "viz-sankey-standard": {
+        "ribbonHover": {
+          "opacity": 0.48,
+          "unrelatedOpacity": 0.07,
+          "overlay": "light-tooltip"
+        },
+        "ribbonSelected": {
+          "opacity": 0.62,
+          "unrelatedOpacity": 0.07,
+          "lockUntilBlankClick": true
+        }
+      }
+    }
   },
   "darkTechTheme": {
     "canvas": "linear-gradient(180deg, #040D1A 0%, #07162B 100%)",
