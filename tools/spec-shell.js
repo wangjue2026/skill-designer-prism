@@ -134,7 +134,7 @@ const SPEC_CSS = `    :root {
 
     /* 标准抽屉与模态弹窗（comp-drawer / comp-modal：48px 无底线头 + 56px 按钮栏） */
     .wf-drawer-overlay { display: flex; background: rgba(31, 35, 43, 0.2); border-radius: 2px; min-height: 320px; position: relative; font-size: 12px; line-height: 20px; color: #2F3540; }
-    .wf-drawer-body { width: 640px; max-width: 100%; background: #FFFFFF; margin-left: auto; box-shadow: -4px 0 16px rgba(15,23,42,0.12); display: flex; flex-direction: column; }
+    .wf-drawer-body { width: 720px; max-width: 100%; background: #FFFFFF; margin-left: auto; box-shadow: -4px 0 16px rgba(15,23,42,0.12); display: flex; flex-direction: column; }
     .wf-drawer-hd { height: 48px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; font-size: 16px; line-height: 24px; font-weight: 600; color: #2F3540; }
     .wf-drawer-bd { flex: 1; padding: 0 24px 16px; font-size: 12px; line-height: 20px; color: #2F3540; }
     .wf-drawer-ft { height: 56px; padding: 0 24px; border-top: 1px solid #E1E5EB; display: flex; align-items: center; justify-content: flex-start; gap: 8px; }

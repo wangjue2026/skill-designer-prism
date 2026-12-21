@@ -31,7 +31,7 @@
 | :--- | :--- | :---: | :--- | :--- | :---: |
 | **`PAT-TABLE-PRO`** | 现代高密 B 端台账标杆（排序/冻结/列设置 `⋯`/行内快捷编辑与微件） | `D02-EP01` / `D03` / `D10-EP01` | `#MANAGE`（管理台账）/ `#ANALYZE`（研判台账） | [`spec.md`](01-table-and-list/PAT-TABLE-PRO/spec.md) · [`preview.html`](01-table-and-list/PAT-TABLE-PRO/preview.html) | ✅ 高保真标杆已入库（Batch P1） |
 | **`PAT-CARD-TASK`** | 单列任务卡片流（字段不对称台账：左属性 + 中成对指标 + 右状态与动作） | `D02-EP01 ⑥` / `D03-EP08` | `#DEFAULT`（常规卡）/ `#COLLAPSIBLE`（卡头可折叠） | [`spec.md`](01-table-and-list/PAT-CARD-TASK/spec.md) · [`preview.html`](01-table-and-list/PAT-CARD-TASK/preview.html) | ✅ 高保真标杆已入库（Batch P2） |
-| **`PAT-MASTER-DETAIL`** | 主从同屏分屏页（左对象清单 ‖ 右独立滚动明细表） | `D01-EP03` / `D02-EP04` / `D03-EP04` | `#DEFAULT`（左清单 320~360px ‖ 右表） | `layout-grid.md` + `comp-table.md` | 🚧 待重绘（T2 按需） |
+| **`PAT-MASTER-DETAIL`** | 主从同屏分屏页（左对象清单 ‖ 右独立滚动明细表） | `D01-EP03` / `D02-EP04` / `D03-EP04` | `#DEFAULT`（左清单 320~360px ‖ 右表） | [`spec.md`](01-table-and-list/PAT-MASTER-DETAIL/spec.md) | 🟡 T2 轻规范已入库 |
 
 ### 02 · 检索与筛选复合模式（`02-filter-and-search/`）
 
@@ -47,8 +47,8 @@
 | :--- | :--- | :---: | :--- | :--- | :---: |
 | **`PAT-COND-BUILDER`** | 条件 / 规则组合录入件 | `D02-EP05` / `D07-EP03` | `#INLINE`（扁平横排条件行）/ `#NESTED`（可嵌套且/或分组树） | [`spec.md`](03-form-and-selector/PAT-COND-BUILDER/spec.md) · [`preview.html`](03-form-and-selector/PAT-COND-BUILDER/preview.html) | ✅ 高保真标杆已入库（Batch P1） |
 | **`PAT-PICKER-MASS`** | 海量对象选择器（千级~万级多维筛选与混选） | `D02-EP02` / `D07-EP02` | `#MODAL-LIST`（弹窗列表选择）/ `#TRANSFER`（双/三栏穿梭器） | [`spec.md`](03-form-and-selector/PAT-PICKER-MASS/spec.md) · [`preview.html`](03-form-and-selector/PAT-PICKER-MASS/preview.html) | ✅ 高保真标杆已入库（Batch P2） |
-| **`PAT-FORM-ANCHOR`** | 长表单左侧锚点导航 & 高级设置默认折叠区 | `D03-EP10/11` | `#ANCHOR`（左 140px 目录 + 右分区）/ `#ADV-COLLAPSE`（带非默认状态摘要） | `design-form.md` + `03-form-patterns.md` | 🚧 待重绘（T2 按需） |
-| **`PAT-MULTILINE-IP`** | 多值批量自由文本录入（逐行 IP/网段 + `#对象组#` 引用 + 行校验） | `D07-EP04` | `#DEFAULT` | `comp-input.md`（Textarea） | 🚧 待重绘（T2 按需） |
+| **`PAT-FORM-ANCHOR`** | 长表单左侧锚点导航 & 高级设置默认折叠区 | `D03-EP10/11` | `#ANCHOR`（左 140px 目录 + 右分区）/ `#ADV-COLLAPSE`（带非默认状态摘要） | [`spec.md`](03-form-and-selector/PAT-FORM-ANCHOR/spec.md) | 🟡 T2 轻规范已入库 |
+| **`PAT-MULTILINE-IP`** | 多值批量自由文本录入（逐行 IP/网段 + `#对象组#` 引用 + 行校验） | `D07-EP05` | `#DEFAULT` | [`spec.md`](03-form-and-selector/PAT-MULTILINE-IP/spec.md) | 🟡 T2 轻规范已入库 |
 
 ### 04 · 反馈、防错与状态复合模式（`04-feedback-and-confirm/`）
 
@@ -63,4 +63,4 @@
 | :--- | :--- | :---: | :--- | :--- | :---: |
 | **`PAT-TASK-BELL`** | 后台异步任务回看（通知中心铃铛弹窗 & 轻量进度条） | `D10-EP03/07` / `D04` | `#BELL-POPOVER`（铃铛消息+下载）/ `#TASK-DRAWER`（任务进度面板） | [`spec.md`](05-async-and-ai-trust/PAT-TASK-BELL/spec.md) · [`preview.html`](05-async-and-ai-trust/PAT-TASK-BELL/preview.html) | ✅ 高保真标杆已入库（Batch P2） |
 | **`PAT-AI-CONFIDENCE`** | AI/排障可信度降级与证据完整度表达块 | `D04`（置信度/缺失度） | `#CONFIDENCE`（把握度 + 低阈值降级候选）/ `#COMPLETENESS`（证据齐全度 `4/5` + 未采/排除区分） | [`spec.md`](05-async-and-ai-trust/PAT-AI-CONFIDENCE/spec.md) · [`preview.html`](05-async-and-ai-trust/PAT-AI-CONFIDENCE/preview.html) | ✅ 高保真标杆已入库（Batch P2） |
-| **`PAT-RULE-ALERT`** | 业务判定口径 / 聚合规则前置披露条 | `D02`（口径披露） | `#COMPACT`（单行常驻 + 展开详情） | `comp-alert.md` | 🚧 待重绘（T2 按需） |
+| **`PAT-RULE-ALERT`** | 业务判定口径 / 聚合规则前置披露条 | `D02-EP06` | `#COMPACT`（单行常驻 + 展开详情） | [`spec.md`](05-async-and-ai-trust/PAT-RULE-ALERT/spec.md) | 🟡 T2 轻规范已入库 |

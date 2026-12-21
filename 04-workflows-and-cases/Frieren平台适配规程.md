@@ -20,7 +20,7 @@
 | 阶段 | 在 Frieren 平台上的交付形态 | 浏览器量测与自审要求 |
 | :--- | :--- | :--- |
 | **Part 1（1.4 概念原型稿）** | 输出单文件 HTML（`_output/<业务名>/草图-<业务名>.html`），可选调用 `workspace_register_artifact` 注册 | **必跑**：自举 `@sparticuz/chromium` → `gate-ex.sh 1.4` 全绿（含 `V-05 / V-06 / V-MEASURE`）→ 同浏览器截 **默认态 + 两套主战场图** 视觉自审 → 清理 `browser-tmp/` |
-| **Part 2（5.0 设计说明书）** | 输出单文件 HTML（`_output/<业务名>/design-spec-<业务名>.html`），可选调用 `workspace_register_artifact` 注册 | **必跑**：复用已解压浏览器 → `gate-sp.sh` 全绿（含 `V-MEASURE`）→ 同浏览器 `screenshot.sh` 逐页视觉自审 → 清理 `browser-tmp/` |
+| **Part 2（5.0 设计说明书）** | 输出单文件 HTML（`_output/<业务名>/design-spec-<业务名>.html`），**必含 §3.5 真实 IDUX 组件引用映射明细**，可选调用 `workspace_register_artifact` 注册 | **必跑**：复用已解压浏览器 → `gate-sp.sh` 全绿（含 `V-MEASURE`）→ 同浏览器 `screenshot.sh` 逐页视觉自审 → 清理 `browser-tmp/` |
 | **Part 3（6.0 Demo 开发）** | **不输出单文件 HTML Demo**：直接在 Frieren 平台 workspace 内按 **Vue 2 + 企业内部 IDUX 组件库** 底座开发并走平台实时预览 | **必跑 §4 三条铁律 + 平台内置编码工作流 `.frieren-design/workflows.json`**（全量承接说明书零遗漏 + 从本技能设计资产取参考经验与可视化样式 + 跑通 IDUX 机械审计、组件用法检视、视觉检视） |
 
 ---
@@ -76,6 +76,19 @@ node tools/frieren-bootstrap.js cleanup --workspace "$(pwd)"
 - 安全删除 `browser-tmp/` 临时目录，确保不污染工程目录；
 - 核对 `_output/<业务名>/` 仅含正式产物（无脚本/截图残留）；
 - 若当前环境挂载了 `workspace_register_artifact`，可将最终的 `草图-<业务名>.html`（Part 1）或 `design-spec-<业务名>.html`（Part 2）注册为平台产物，便于评审者直接打开查看。
+
+---
+
+## 3.5 Frieren 平台 Part 2 真实 IDUX 组件引用映射规范（打通 Part 2 ➔ Part 3）
+
+> 🎯 **核心原则（按 Part 1 真实界面评判 · 保布局与保效果优先）**：[`03-design-assets/components/idux-vue2-registry.md`](../03-design-assets/components/idux-vue2-registry.md) 中的 `PAT-* / VIZ2-*` 映射表仅为**辅助分析的候选参考池**，**严禁机械查表全量硬套**！在 Frieren 平台执行 Part 2 时，必须先对照 **Part 1 真实画布内容与大布局** 逐项评判：
+> - **🟢 A 类 · 同名基础原子控件**（按钮、输入、下拉、日期、弹窗、抽屉、标准表格、分页、标签、提示、`IxHeader` 等）→ 直接精确映射到 `@idux-vue2/components` 真实导出名；
+> - **🟠 B 类 · 页面模板壳 & `@idux-vue2/pro` 重型高级组件** → 先审 Part 1 真实布局与交互，仅当完全契合原生能力时选用，否则降级为「自定义布局/业务封装 + A 类基础件」，严禁强套毁布局；
+> - **🔵 C 类 · 全部可视化件（`VIZ2-*` / `REF`）** → **默认不映射 IDUX、严禁硬套 `@idux/charts` 或 `IxStatistic`**（绝大多数形态匹配不上），直接按本技能 `01-catalog/`（`viz-ref.js` / `viz-engine.js`）或 Part 1 画布 + `viz-overlay-tokens.json` 独立定制封装，仅内部状态/提示小件按需用 `IxTag / IxTooltip`。
+
+1. **第 7 节每页映射清单**：每行「组件 / 件型」列须给出**真实可 `import` 的 IDUX 导出名**（如页面标题栏写 `IxHeader` 而非 `IxHead`；列设置写 `IxProTableLayoutTool`；日期区间写 `IxDateRangePicker`；长表单锚点写 `IxProAnchor`；标签选择写 `IxProTagSelect`；标准柱/折/饼图写 `IxBarChart / IxLineChart / IxPieChart`）；命中 `PAT-*` 标杆时写清 `PAT-*#VARIANT` 及其底层 IDUX 组装清单（可运行 `node tools/pat-ref.js --spec <PAT-ID>` 自动读取）。
+2. **文末编码契约 `③ 组件、Token 与全局样式` 必增《真实 IDUX 组件引用清单》**：按包汇总本需求全部页面涉及的真实导出名（4 列：`设计能力 / 标杆 ID | 真实 IDUX 导出名 | 所属包（@idux-vue2/components · @idux-vue2/pro · @idux/charts） | 落地方式（直调 / 组合封装 / 定制 SVG）`）；无现成 IDUX 组件的复杂拓扑/桑基明确标注 `业务定制封装（参考 viz-ref.js / viz-engine.js）`，严禁杜撰不存在的 `Ix*` 名称。
+3. **文末机读契约 `#spec-contract` 追加 `iduxComponents` 字段**：列出本需求按包分组的真实 IDUX 组件白名单，供 Part 3 Frieren 编码工作流直接消费并核对零遗漏。
 
 ---
 

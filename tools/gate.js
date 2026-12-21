@@ -744,21 +744,35 @@ function runEX() {
       bad('EX-1.4-43', 'block-ledger 缺少有效数据行（每行须含：页面 | 区块名称 | 承载类型枚举 | 设计呈现定义）');
     } else {
       var badCarriers = [];
+      var badShapes = [];
       var engLeak = [];
+      var VIZ_CARRIERS = new Set(['kpi-strip', 'obj-header', 'sankey', 'topo', 'bar-chart', 'line-chart', 'pie-chart', 'matrix-chart', 'dist-rank', 'ai-insight', 'timeline']);
+      var VALID_SHAPE_CHECK = /^(kpi-flat|kpi-composite|kpi-triage|kpi-queue|kpi-spark|single-entity-header|entity-header-metrics|entity-header-score|entity-header-compact|linear-chain|link-segments|vpn-tunnel-direct|vpn-tunnel-accel|vpn-tunnel-ga|vpn-tunnel|dual-layer-link|ga-tunnel-link|dag-causal|agg-n21|agg-12n|layered-m2n|sankey-flow|tri-seg-dist|feature-cluster|bar-rank-list|single-rank-list|grid-dist|top10-rank|compact-micro-cards|hetero-seg-grid|hetero-seg-stack|bar-v|bar-h|bar-grouped|bar-stacked|bar-markline|line-area|line-multi|line-dual|pie-donut|pie-ring|pie-rose|matrix-heatmap|matrix-sparkline|time-slice|status-band-healthy|status-band|ai-detail|ai-banner|ai-summary|custom-shape)$/i;
       parsedBL.rows.forEach(function (r) {
         if (!vizAuditRef.VALID_BLOCK_CARRIERS.has(r.carrier)) {
           badCarriers.push((r.page || '?') + '·' + (r.blockName || '?') + '(' + (r.carrier || '空') + ')');
+        }
+        if (VIZ_CARRIERS.has(r.carrier) && r.shape && !VALID_SHAPE_CHECK.test(r.shape)) {
+          badShapes.push((r.page || '?') + '·' + (r.blockName || '?') + '(' + r.shape + ')');
         }
         if (/\b(?:Ix[A-Z][A-Za-z]+|VIZ2-[A-Z0-9-]+)\b/.test(r.blockName + ' ' + r.desc)) {
           engLeak.push((r.page || '?') + '·' + (r.blockName || '?'));
         }
       });
+      // 检查草图页面在 block-ledger 中的覆盖率（防漏页带偏 Part2）
+      var blPages = new Set(parsedBL.rows.map(function (r) { return (r.page || '').toUpperCase(); }));
+      var stagePages = Array.from(new Set((html.match(/data-page="(P\d+)"/gi) || []).map(function (m) { return m.match(/P\d+/i)[0].toUpperCase(); })));
+      var missingBLPages = stagePages.filter(function (p) { return !blPages.has(p); });
       if (badCarriers.length) {
         bad('EX-1.4-43', 'block-ledger 存在未登记的承载类型枚举：' + badCarriers.slice(0, 6).join('、') + '（允许值：' + Array.from(vizAuditRef.VALID_BLOCK_CARRIERS).join(' / ') + '）');
+      } else if (badShapes.length) {
+        bad('EX-1.4-43', 'block-ledger 可视化行存在未登记的 shape 枚举：' + badShapes.slice(0, 6).join('、') + '（须使用 CATALOG-VARIANT-INDEX.md 标准几何枚举或 custom-shape）');
       } else if (engLeak.length) {
         bad('EX-1.4-43', 'block-ledger 混入 Part2 工程编号（Ix* / VIZ2-*）：' + engLeak.slice(0, 4).join('、') + '（Part1 须保持纯设计语汇与承载枚举，不提前锁死工程组件名）');
+      } else if (missingBLPages.length) {
+        wr('EX-1.4-43', '[P2·WARN] block-ledger 漏记部分草图页面：' + missingBLPages.join('、') + '（建议每页至少登记 1 块核心承载，防 Part2 漏装）');
       } else {
-        ok('EX-1.4-43', '区块构成与呈现承载账本（block-ledger）就绪：已定性 ' + parsedBL.rows.length + ' 块内容（收于文末折叠区，供 Part2 必读承接）');
+        ok('EX-1.4-43', '区块构成与呈现承载账本（block-ledger）就绪：已定性 ' + parsedBL.rows.length + ' 块内容且覆盖全部页面（收于文末折叠区，供 Part2 必读承接）');
       }
     }
 
@@ -2097,6 +2111,14 @@ function runSP() {
     if (VIZ_PROBES.test(wf) && !hasDom(['D11', 'D08'])) need.push('有统计/图表件但缺 D-11 或 D-08（件型与嵌入，或标注 D11-OVERRIDE）');
     // ⑦ 页内 Tab → D-06 或 D-01
     if (/wf-tabs|wf-pane-label|data-wf-pane=/.test(wf) && !hasDom(['D06', 'D01'])) need.push('有页内 Tab 但缺 D-06 / D-01（层级与动线）');
+    // ⑧ 同页多异构区块（可视化件 + 表格/筛选）→ D-12 页面版式与区块编排
+    if (VIZ_PROBES.test(wf) && (hasTable || hasFilter) && !hasDom(['D12'])) {
+      need.push('同页含可视化件与表格/筛选多异构区块但缺 D-12（纵向金字塔/合栏/首屏预算，或标注 D12-OVERRIDE）');
+    }
+    // ⑨ 列表/表单页 → D-04 状态与反馈表达（P2 软提醒，避免存量旧用例误伤，同时驱动新交付补齐）
+    if ((hasTable || /wf-form-item|wf-form-title/.test(wf)) && !hasDom(['D04'])) {
+      wr('SP-W-10', '[P2·WARN] ' + pid + ' 含表格/表单但映射表未显式引用 D04-EPxx（建议补齐空态/加载/校验/部分失败状态契约）');
+    }
     if (need.length) domLack.push(pid + '：' + need.join('；'));
   });
   if (domLack.length) bad('SP-W-10', '特征物缺经验或结构与声明档位不符：' + domLack.join(' ｜ ') + '（按桥协议 Step 2.5 补扫并照档位还原；经审视放弃写 D0x-OVERRIDE + 理由）');
@@ -2159,11 +2181,20 @@ function runSP() {
         lErrs.push('装配台账漏记页面 ' + pid);
       }
     });
-    // 2) 表 2：Part1 现状 → 命中经验（D0x-EPxx / OVERRIDE）→ Part2 修正/补全动作
+    // 2) 表 2：Part1 现状 → 命中经验（D0x-EPxx / OVERRIDE）→ Part2 修正/补全动作（多页场景升级为逐页核验）
     const hasPart1ToPart2Trace = /(Part\s*1|草图|原型)[\s\S]{0,800}?(Part\s*2|修正|纠偏|重构|升级|补齐|沿用)/i.test(lTxt);
     const hasEpInLedger = /D\d\d-(?:EP\d+|OVERRIDE)|业务独立推导/.test(lTxt);
     if (!hasPart1ToPart2Trace || !hasEpInLedger) {
       lErrs.push('表 2 缺少「Part1 现状 → 命中 D0x-EPxx/OVERRIDE → Part2 修正/补全动作」闭环纠偏记录');
+    } else if (specPageIds.length > 1) {
+      const ledgerLines = lTxt.split(/\r?\n/);
+      const pagesWithoutEpInLedger = specPageIds.filter((pid) => {
+        const pidRe = new RegExp(pid.replace('-', '[-_]?'), 'i');
+        return !ledgerLines.some((ln) => pidRe.test(ln) && /D\d\d-(?:EP\d+|OVERRIDE)|业务独立推导/.test(ln));
+      });
+      if (pagesWithoutEpInLedger.length) {
+        lErrs.push('表 2 以下页面缺少逐页经验读数（D0x-EPxx / OVERRIDE）：' + pagesWithoutEpInLedger.join('、'));
+      }
     }
     // 3) 表 3：精确变体型号（KEY#VARIANT）完整性与说明书交叉对账
     const catIdxPath = path.join(__dirname, '..', '03-design-assets', 'visual-styles', '01-catalog', 'catalog-index.json');
@@ -2342,6 +2373,13 @@ function runSP() {
   } else {
     const epNote = interactEpsReferenced.size ? `，已承接全部 ${interactEpsReferenced.size} 条动态交互经验（D04~D07）` : '';
     ok('SP-D-02', `结构化交互行为表已覆及全部 ${pageIdsInSpec.length} 个页面${epNote}`);
+    // 主动软提醒：含抽屉/弹窗或表单却未在交互表显式承接关键动态契约时提示补全
+    if (/wf-drawer|wf-modal/.test(noStyle) && !/D06-EP0[56]|C-03|C-05|保留.*上下文/.test(interactSec)) {
+      wr('SP-D-02', '[P2·WARN] 说明书含抽屉/弹窗但交互表未显式声明 D06-EP05/06（关闭保列表上下文 / 提交成功退层刷新）');
+    }
+    if (/wf-form-item|wf-form-title/.test(noStyle) && !/D05-EP06|D04-EP03|C-01|C-02|未保存/.test(interactSec)) {
+      wr('SP-D-02', '[P2·WARN] 说明书含表单录入但交互表未显式声明 D04-EP03 / D05-EP06（内联+Toast校验 / 未保存离开拦截）');
+    }
   }
   if (!hasMotionSpec) {
     wr('SP-D-07', '[P2·WARN] ③ 组件、Token 与全局样式建议补充动效微契约（引用 design-motion.md 并声明抽屉/弹窗/Tab/Toast 动效，5.0 模板已预置默认段）');
