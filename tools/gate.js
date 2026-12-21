@@ -687,9 +687,9 @@ function runEX() {
     if (badStepTarget.length) flowHard.push('这些 data-go-step 锚点指向不存在的步骤：' + Array.from(new Set(badStepTarget)).join('、'));
 
     // 校验多步场景中每个非末步画布是否都有至少 1 个真实可点击的推进锚点（防只能点顶部步骤条）
-    var isUpgradedShell = /data-hotspot-toggle/.test(html);
+    var isUpgradedShell = /data-tour-toggle|data-hotspot-toggle/.test(html);
     var missingStepAnchors = [];
-    var sceneBlocks = html.split(/(?=<div[^>]*class="[^"]*\bscene\b)/i).slice(1);
+    var sceneBlocks = html.split(/(?=<(?:div|section)[^>]*class="[^"]*(?:^|[\s"])scene(?:[\s"]))/i).slice(1);
     sceneBlocks.forEach(function (sb) {
       var pillSteps = [];
       var pr = /<button[^>]*class="[^"]*step-pill[^"]*"[^>]*>/gi, pm;
@@ -700,14 +700,14 @@ function runEX() {
       }
       if (pillSteps.length < 2) return;
       var nonFinal = pillSteps.slice(0, pillSteps.length - 1).filter(function (x) { return !x.isClose; });
-      var pageChunks = sb.split(/(?=<div[^>]*class="[^"]*\bpage\b)/i).slice(1);
+      var pageChunks = sb.split(/(?=<(?:div|section)[^>]*class="[^"]*(?:^|[\s"])page(?:[\s"]))/i).slice(1);
       nonFinal.forEach(function (st) {
         var matchedChunks = pageChunks.filter(function (pc) {
-          var openTag = (pc.match(/^<div[^>]*>/i) || [''])[0];
+          var openTag = (pc.match(/^<(?:div|section)[^>]*>/i) || [''])[0];
           return new RegExp('data-step="' + st.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"', 'i').test(openTag);
         });
         if (!matchedChunks.length) return;
-        var hasAnchor = matchedChunks.some(function (pc) { return /\bdata-go(?:="-?P\d+"|-step="[^"]+")/i.test(pc); });
+        var hasAnchor = matchedChunks.some(function (pc) { return /\bdata-go(?:="P\d+"|-step="[^"]+")/i.test(pc); });
         if (!hasAnchor) missingStepAnchors.push(st.id);
       });
     });
@@ -1237,7 +1237,7 @@ function runEX() {
         s.steps = steps;
         s.scenePages = scenePages;
         s.hasStepBar = /class="[^"]*\bstep-bar\b/.test(s.seg);
-        s.hasStepStrip = /class="[^"]*\bstep-strip\b/.test(s.seg) && /data-step-prev/.test(s.seg) && /data-step-next/.test(s.seg);
+        s.hasStepStrip = /class="[^"]*(?:\bstep-strip\b|\bscript-card\b)/.test(s.seg) && /data-step-prev/.test(s.seg) && /data-step-next/.test(s.seg);
         s.hasProtoStage = /class="[^"]*\bproto-stage\b/.test(s.seg);
         s.pages = [];
         steps.forEach(function (st) { st.pages.forEach(function (pg) { s.pages.push(pg); allOcc.push(pg); allPageBlocks.push(pg); }); });
@@ -1302,7 +1302,7 @@ function runEX() {
       else if (p.scenes[0] && !/class="[^"]*\bon\b/.test(p.scenes[0].tag)) s34.push('方案 ' + p.plan + ' 的默认场景不是 S1');
       p.scenes.forEach(function (s) {
         if (!s.hasStepBar || !s.steps.length) { s34.push('外壳五件套③缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .step-bar 或 .step-pill 步骤剧本条'); return; }
-        if (!s.hasStepStrip) s34.push('外壳五件套③缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .step-strip（含 [data-step-prev]/[data-step-next] 上下步切换）');
+        if (!s.hasStepStrip) s34.push('外壳五件套③缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .script-card / .step-strip（含 [data-step-prev]/[data-step-next] 上下步切换）');
         if (!s.hasProtoStage) s34.push('外壳五件套④缺失：方案 ' + p.plan + ' 场景 ' + s.id + ' 缺少 .proto-stage 画布舞台');
         var activePages = (s.scenePages || []).filter(function (pg) { return pg.active || pg.inlineBlock; });
         if ((s.scenePages || []).length > 1 && activePages.length > 1) {
@@ -1673,7 +1673,6 @@ function runSP() {
   const domErrsSp = checkHtmlDomBalance(html);
   if (domErrsSp.length) bad('SP-S-00', 'HTML 结构缺陷（容器标签未闭合/错位或 SVG <defs> ID 跨图重名）：' + domErrsSp.join('；'));
   else ok('SP-S-00', 'HTML 容器标签闭合平衡且 SVG <defs> ID 无跨图重名');
-  const parts = (html.match(/<h2[^>]*class="part"/g) || []).length;
   const specStyles = [...html.matchAll(/<style(?![^>]*\bdata-viz-style=)[^>]*>([\s\S]*?)<\/style>/gi)].map((x) => x[1]).join('\n');
   const shellDegenerations = [];
   const wrapMaxM = specStyles.match(/\.wrap\s*\{[^}]*max-width\s*:\s*(\d+)px/i);
@@ -1686,29 +1685,39 @@ function runSP() {
   if (/\.(?:wf-table|wf-card|wf-btn|wf-header)\s*\{[^}]*font-size\s*:\s*11px/i.test(specStyles)) {
     shellDegenerations.push('检出旧样板 11px 退化线框字号（规范原语须为 12px/14px）');
   }
-  if (parts === 2) {
-    const hasTabs = /class="doc-tabs"/.test(html);
-    const p2Default = /<section[^>]*id="pane-part2"[^>]*class="tab-pane on"|<section[^>]*class="tab-pane on"[^>]*id="pane-part2"/.test(html);
-    if (!hasTabs || !p2Default) bad('SP-S-01', '缺少 Part1 / Part2 双 Tab，或默认未选中 Part2（应为 .doc-tabs + 段落 section#pane-part2 带 class on）');
-    else if (shellDegenerations.length) bad('SP-S-01', '说明书外壳退化（' + shellDegenerations.join('；') + '）——请使用 `node tools/spec-shell.js --scaffold` 初始化 1440px 规范级骨架');
-    else ok('SP-S-01', '两段式 Part1 / Part2 · 双 Tab 默认选中 Part2 · 1440px 规范外壳');
-  } else bad('SP-S-01', 'part 标题 ' + parts + ' 个，应为 2（须使用 `node tools/spec-shell.js --scaffold` 两段式规范骨架）');
+  const hasPart1Tab = /class="doc-tabs"|id="pane-part1"/.test(html);
+  const hasSec6Fold = /<details(?![^>]*\bopen\b)[^>]*class="[^"]*sec-fold[^"]*"[^>]*>[\s\S]*?(?:6\.1|设计经验匹配与承接方案)[\s\S]*?<\/details>/i.test(html);
+  if (shellDegenerations.length) {
+    bad('SP-S-01', '说明书外壳退化（' + shellDegenerations.join('；') + '）——请使用 `node tools/spec-shell.js --scaffold` 初始化 1440px 规范级骨架');
+  } else if (hasPart1Tab) {
+    bad('SP-S-01', '说明书仍含已淘汰的 Part1 Tab（.doc-tabs / #pane-part1）——Part2 交付已精简为单视图骨架，请使用 `node tools/spec-shell.js --scaffold` 初始化');
+  } else if (!hasSec6Fold) {
+    bad('SP-S-01', '第 6 节「设计经验匹配与承接方案」未套 <details class="sec-fold"> 默认折叠（不得默认展开或带 open 属性）');
+  } else {
+    ok('SP-S-01', 'Part2 精简单视图 · 第 6 节默认折叠 · 1440px 规范外壳');
+  }
   // 门禁结论与确认话术只在对话里给，不进交付文档
   if (/class="checkpoint"|<h3[^>]*>\s*8\.\s*设计说明书准出门禁检视/.test(html)) {
     bad('SP-S-01', '说明书内仍有第 8 节门禁检视 / 末尾 checkpoint 浮层——这两块只在对话里说，不进交付文档');
   }
+  const hasPart1Body = /<h3[^>]*>\s*[12345]\./.test(html);
   const scenes = [];
   let m;
   const sRe = /<td><b>(S\d+)\.\s*([^<]+)<\/b><\/td>/g;
   while ((m = sRe.exec(html))) scenes.push({ id: m[1], name: strip(m[2]) });
-  if (scenes.length < 1 || scenes.length > 5) bad('SP-S-03', '主场景 ' + scenes.length + ' 条，应为 1~5 条（1 条合法）');
-  else ok('SP-S-03', '主场景 ' + scenes.length + ' 条');
-  const badName = scenes.filter((s) => STAGE_WORDS.test(s.name));
-  if (badName.length) bad('SP-S-03', '场景名含阶段词：' + badName.map((s) => s.name).join('、'));
-  const roleCards = (html.match(/class="role-card/g) || []).length;
-  if (roleCards >= 1 && roleCards <= 2) ok('SP-S-04', '角色卡片 ' + roleCards + ' 张（1~2 张合法）');
-  else bad('SP-S-04', '角色卡片 ' + roleCards + ' 张，应为 1~2 张（1 张主角色合法，≤2 张）');
-  // 页面清单只认第 5 节，避免把交互逻辑表里的 P1/P2 行误计
+  if (!hasPart1Body) {
+    ok('SP-S-03', 'Part2 精简模式（主场景归档于 Part1 产物，本文件免重复嵌表）');
+    ok('SP-S-04', 'Part2 精简模式（角色卡片归档于 Part1 产物，本文件免重复嵌表）');
+  } else {
+    if (scenes.length < 1 || scenes.length > 5) bad('SP-S-03', '主场景 ' + scenes.length + ' 条，应为 1~5 条（1 条合法）');
+    else ok('SP-S-03', '主场景 ' + scenes.length + ' 条');
+    const badName = scenes.filter((s) => STAGE_WORDS.test(s.name));
+    if (badName.length) bad('SP-S-03', '场景名含阶段词：' + badName.map((s) => s.name).join('、'));
+    const roleCards = (html.match(/class="role-card/g) || []).length;
+    if (roleCards >= 1 && roleCards <= 2) ok('SP-S-04', '角色卡片 ' + roleCards + ' 张（1~2 张合法）');
+    else bad('SP-S-04', '角色卡片 ' + roleCards + ' 张，应为 1~2 张（1 张主角色合法，≤2 张）');
+  }
+  // 页面清单只认第 5 节（Part2 精简模式下无第 5 节，直接校验第 7 节 <h5 id="page-0x">）
   const sec5only = (html.split(/<h3[^>]*>\s*5\./)[1] || '').split(/<h2[^>]*class="part"/)[0];
   const pIds = new Set();
   (sec5only.match(/<tr>[\s\S]*?<\/tr>/g) || []).forEach((r) => {
@@ -1719,7 +1728,7 @@ function runSP() {
   const pageH4old = (html.match(/<h4[^>]*>\s*7\.\d+\s+Page-\d+/g) || []).length;
   if (pageH4old > 0 && pageH5 === 0) {
     bad('SP-S-02', '检出已废止的旧格式页面小节 <h4>7.x Page-0x</h4>（' + pageH4old + ' 处）；必须升级为 5.0 标准格式 <h5 id="page-0x">Page-0x：名称</h5>');
-  } else if (pIds.size >= 1 && pageH5 >= 1 && pIds.size === pageH5) {
+  } else if (pageH5 >= 1 && (pIds.size === 0 || pIds.size === pageH5)) {
     // 5.0 页面四段顺序、💡/🧭/🛡️ 固定三行批注与 <details class="sec-fold"> 默认折叠硬锁（F1）
     const p2Segs = noSketch.split(/<h5[^>]*id="page-/).slice(1);
     const fmtErrs = [];
@@ -1754,11 +1763,13 @@ function runSP() {
       }
     });
     if (fmtErrs.length) bad('SP-S-02', '页面 5.0 规范排版不合规：' + fmtErrs.slice(0, 4).join('；'));
+    else if (pIds.size === 0) ok('SP-S-02', '分页面小节 ' + pageH5 + ' 个（规范 <h5 id="page-0x"> · sec-fold 默认折叠 · 💡/🧭/🛡️ 三行批注）');
     else ok('SP-S-02', '页面清单 ' + pIds.size + ' 页 = 分页面小节 ' + pageH5 + ' 个（含 sec-fold 折叠与 💡/🧭/🛡️ 三行批注）');
   } else bad('SP-S-02', '页面清单 ' + pIds.size + ' 页 ≠ 第 7 节页面小节 ' + pageH5 + ' 个（页面小节须写成 <h5 id="page-0x">Page-0x …</h5>）');
   wr('SP-S-05', '人检内容预算：目标 ≤5 / 每页映射 ≤8 行 / 无废列');
-  // SP-S-06 IA 单一来源：5.1 页面清单必须带「所属菜单」（兼容旧稿「所属功能域」）列，有草图时核对页面承接
-  if (!/(所属菜单|所属功能域)/.test(sec5only)) bad('SP-S-06', '5.1 页面清单缺「所属菜单」（或「所属功能域」）列：IA 唯一来源是 1.4 草图，缺此列会让菜单层级在说明书断链');
+  // SP-S-06 IA 单一来源：Part2 精简模式免嵌 5.1（以草图与 04-装配台账为准）；含第 5 节时核对「所属菜单」列
+  if (!sec5only) ok('SP-S-06', 'Part2 精简模式（IA 页面清单归档于 Part1 草图与 04-装配台账，第 7 节按菜单域分组）');
+  else if (!/(所属菜单|所属功能域)/.test(sec5only)) bad('SP-S-06', '5.1 页面清单缺「所属菜单」（或「所属功能域」）列：IA 唯一来源是 1.4 草图，缺此列会让菜单层级在说明书断链');
   else ok('SP-S-06', '页面清单带「所属菜单 / 所属功能域」列（继承 1.4 的 IA）');
 
   // SP-S-07 第 7 节按菜单/功能域分组：<h4 class="domain">7.x 菜单名</h4>（未分组直接 FAIL）
@@ -2339,56 +2350,66 @@ function runSP() {
   }
 
   /* SP-C */
-  head('SP-C 内容一致性（Part1 与 Part2 是否对得上）');
-  const t3 = html.split(/<h3[^>]*>\s*3\./)[1] || '';
-  const sec3 = t3.split(/<h3[^>]*>\s*4\./)[0] || '';
-  const lis = (sec3.match(/<li>[\s\S]*?<\/li>/g) || []);
-  if (!sec3) bad('SP-C-01', '未定位到第 3 节体验目标');
-  else {
-    if (lis.length !== scenes.length) bad('SP-C-01', '目标 ' + lis.length + ' 条 ≠ 场景 ' + scenes.length + ' 条');
-    else ok('SP-C-01', '目标条数 = 场景数');
-    const seen = [];
-    lis.forEach((li, i) => {
-      const b = li.match(/<b>([\s\S]*?)<\/b>/);
-      const text = strip(li);
-      const title = b ? strip(b[1]) : '';
-      if (!scenes.some((s) => s.name === title)) {
-        bad('SP-C-01', '第 ' + (i + 1) + ' 条标题「' + title + '」不是场景名（1.2：逐字照抄，不自造短语）');
-      } else seen.push(title);
-      const ui = text.match(UI_WORDS);
-      if (ui) bad('SP-C-02', '第 ' + (i + 1) + ' 条出现界面控件词「' + ui[0] + '」');
-    });
-    scenes.forEach((s) => { if (seen.indexOf(s.name) === -1) bad('SP-C-01', '场景「' + s.name + '」没有对应目标'); });
-  }
-  const bx = [...new Set((html.match(/<td>\s*B\d+\s*<\/td>/g) || []).map((x) => x.replace(/[^B0-9]/g, '')))];
-  if (bx.length < 1) bad('SP-C-03', '未找到任何突破方向 B1..Bn');
-  else if (bx.length > 8) wr('SP-C-03', '突破方向 ' + bx.length + ' 条偏多，请确认是否已收敛');
-  const rows = (html.match(/<tr>[\s\S]*?<\/tr>/g) || []);
-  bx.forEach((b) => {
-    const row = rows.find((r) => r.indexOf('<td>' + b + '</td>') !== -1);
-    if (!row) { bad('SP-C-03', '找不到 ' + b + ' 的行'); return; }
-    const tds = (row.match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(strip);
-    const src = tds[tds.length - 1] || '';
-    if (!src || src === '—') bad('SP-C-03', b + ' 缺来源');
-  });
+  head('SP-C 内容一致性（方案来源与 6.2 经验承接）');
   const s62 = (html.split(/<h4[^>]*>\s*6\.2/)[1] || '').split(/<h3[^>]*>\s*7\./)[0];
-  if (!s62) bad('SP-C-04', '未定位到 6.2');
-  else {
-    bx.forEach((b) => { if (s62.indexOf(b) === -1) bad('SP-C-03', b + ' 未在 6.2 落到场景'); });
-    scenes.forEach((s) => {
-      const n = s.id.replace('S', '');
-      if (!new RegExp('场景\\s*' + n).test(s62)) bad('SP-C-04', '场景 ' + s.id + '「' + s.name + '」在 6.2 没有对应行');
+  if (!hasPart1Body) {
+    ok('SP-C-01', 'Part2 精简模式（目标/痛点/突破点一致性归档于 Part1 产物与门禁）');
+    if (!s62) bad('SP-C-04', '未定位到 6.2 业务场景经验匹配表');
+    else {
+      const s62Rows = (s62.match(/<tr>[\s\S]*?<\/tr>/g) || []).filter((r) => /<td\b/.test(r));
+      if (!s62Rows.length) bad('SP-C-04', '6.2 经验匹配表缺少数据行');
+      else ok('SP-C-04', '6.2 经验匹配表已折叠承接 ' + s62Rows.length + ' 行场景映射');
+    }
+  } else {
+    const t3 = html.split(/<h3[^>]*>\s*3\./)[1] || '';
+    const sec3 = t3.split(/<h3[^>]*>\s*4\./)[0] || '';
+    const lis = (sec3.match(/<li>[\s\S]*?<\/li>/g) || []);
+    if (!sec3) bad('SP-C-01', '未定位到第 3 节体验目标');
+    else {
+      if (lis.length !== scenes.length) bad('SP-C-01', '目标 ' + lis.length + ' 条 ≠ 场景 ' + scenes.length + ' 条');
+      else ok('SP-C-01', '目标条数 = 场景数');
+      const seen = [];
+      lis.forEach((li, i) => {
+        const b = li.match(/<b>([\s\S]*?)<\/b>/);
+        const text = strip(li);
+        const title = b ? strip(b[1]) : '';
+        if (!scenes.some((s) => s.name === title)) {
+          bad('SP-C-01', '第 ' + (i + 1) + ' 条标题「' + title + '」不是场景名（1.2：逐字照抄，不自造短语）');
+        } else seen.push(title);
+        const ui = text.match(UI_WORDS);
+        if (ui) bad('SP-C-02', '第 ' + (i + 1) + ' 条出现界面控件词「' + ui[0] + '」');
+      });
+      scenes.forEach((s) => { if (seen.indexOf(s.name) === -1) bad('SP-C-01', '场景「' + s.name + '」没有对应目标'); });
+    }
+    const bx = [...new Set((html.match(/<td>\s*B\d+\s*<\/td>/g) || []).map((x) => x.replace(/[^B0-9]/g, '')))];
+    if (bx.length < 1) bad('SP-C-03', '未找到任何突破方向 B1..Bn');
+    else if (bx.length > 8) wr('SP-C-03', '突破方向 ' + bx.length + ' 条偏多，请确认是否已收敛');
+    const rows = (html.match(/<tr>[\s\S]*?<\/tr>/g) || []);
+    bx.forEach((b) => {
+      const row = rows.find((r) => r.indexOf('<td>' + b + '</td>') !== -1);
+      if (!row) { bad('SP-C-03', '找不到 ' + b + ' 的行'); return; }
+      const tds = (row.match(/<td[^>]*>[\s\S]*?<\/td>/g) || []).map(strip);
+      const src = tds[tds.length - 1] || '';
+      if (!src || src === '—') bad('SP-C-03', b + ' 缺来源');
+    });
+    if (!s62) bad('SP-C-04', '未定位到 6.2');
+    else {
+      bx.forEach((b) => { if (s62.indexOf(b) === -1) bad('SP-C-03', b + ' 未在 6.2 落到场景'); });
+      scenes.forEach((s) => {
+        const n = s.id.replace('S', '');
+        if (!new RegExp('场景\\s*' + n).test(s62)) bad('SP-C-04', '场景 ' + s.id + '「' + s.name + '」在 6.2 没有对应行');
+      });
+    }
+    const sec5 = (html.split(/<h3[^>]*>\s*5\./)[1] || '').split(/<h2[^>]*class="part"/)[0];
+    const pRows = (sec5.match(/<tr>[\s\S]*?<\/tr>/g) || []).filter((r) => /<td>P\d+<\/td>/.test(r));
+    const done = new Set();
+    pRows.forEach((r) => {
+      const id = r.match(/<td>(P\d+)<\/td>/)[1];
+      if (done.has(id)) return;
+      done.add(id);
+      if (!/B\d/.test(strip(r))) wr('SP-C-05', '[P2·WARN] 页面 ' + id + ' 未显式挂接突破点 Bx（若为基础支撑/设置页可忽略）');
     });
   }
-  const sec5 = (html.split(/<h3[^>]*>\s*5\./)[1] || '').split(/<h2[^>]*class="part"/)[0];
-  const pRows = (sec5.match(/<tr>[\s\S]*?<\/tr>/g) || []).filter((r) => /<td>P\d+<\/td>/.test(r));
-  const done = new Set();
-  pRows.forEach((r) => {
-    const id = r.match(/<td>(P\d+)<\/td>/)[1];
-    if (done.has(id)) return;
-    done.add(id);
-    if (!/B\d/.test(strip(r))) wr('SP-C-05', '[P2·WARN] 页面 ' + id + ' 未显式挂接突破点 Bx（若为基础支撑/设置页可忽略）');
-  });
   if (!/方案来源[：:]/.test(plainHtmlForPlan)) bad('SP-C-06', '缺「方案来源：」（用户选定 / 明示跳过），闸门不可追溯');
   else ok('SP-C-06', (planSrcM ? planSrcM[0] : '方案来源已声明'));
 

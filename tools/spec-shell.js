@@ -2,12 +2,12 @@
 /**
  * 织雨 · Part2 设计说明书唯一 1440px 规范级骨架生成器 (Design Spec Canonical Shell)
  *
- * 设计目标（Batch F · F1）：
+ * 设计目标（Batch F · F1 + 2026-12-21 Part2 精简标准化升级）：
  *   1. 彻底替代已删除的旧 1040px/11px 样板 HTML，杜绝外部 Agent 手抄旧壳或自写 300 行 CSS；
  *   2. 锁定 1440px 全屏画布基准（收紧外围留白，让 .wf-shell 净宽达 ~1352px），内置 5.0 最新 12px/14px 规范级高保真原语；
- *   3. 内置等高 .wf-row/.wf-col、Part1/Part2 双 Tab（默认选中 Part2）、sec-fold 默认收起附录、
- *      sketch-fold 轻量化外链存档、💡/🧭/🛡️ 固定三行批注、六节自包含编码契约与 #spec-contract 槽位；
- *   4. 与 5.0-设计说明书标准模板.md 保持单一 CSS 真源。
+ *   3. 精简单视图交付：去掉 Part1 Tab 冗余内容（Part1 产物独立归档并在 .meta 外链溯源），第 6 节「设计经验匹配与承接方案」整块默认折叠（details.sec-fold），首屏直达第 7 节高保真设计方案；
+ *   4. 视觉层级克制清晰：折叠栏标题采用中性灰（#6F7785，去抢眼蓝），页面名称（h5#page-*）放大至 16px 加粗突出主体；内置等高 .wf-row/.wf-col、💡/🧭/🛡️ 固定三行批注、六节自包含编码契约与 #spec-contract 槽位；
+ *   5. 与 5.0-设计说明书标准模板.md 保持单一 CSS 真源。
  *
  * 用法：
  *   node tools/spec-shell.js --scaffold <out.html> [方案名称]
@@ -35,12 +35,13 @@ const SPEC_CSS = `    :root {
     }
     .wrap { max-width: 1440px; margin: 0 auto; padding: 16px 12px; }
     .doc { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 20px 24px; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
-    .doc > h1, .tab-pane > h1 { font-size: 22px; line-height: 30px; font-weight: 700; margin: 0 0 16px; color: #1E293B; }
-    .doc > h2, .tab-pane > h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 36px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: #1E293B; }
-    .doc > h3, .tab-pane > h3 { font-size: 14px; font-weight: 600; margin: 24px 0 10px; color: #2F3540; }
-    .doc > h4, .tab-pane > h4 { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: var(--text-sub); }
-    h4.domain { font-size: 14px; font-weight: 700; margin: 26px 0 4px; padding-left: 9px; border-left: 3px solid #1C6EFF; color: #2F3540; }
-    .tab-pane > h5 { font-size: 13px; font-weight: 600; margin: 14px 0 8px; padding-left: 8px; border-left: 2px solid #D3D7DE; color: #2F3540; }
+    .doc > h1 { font-size: 22px; line-height: 30px; font-weight: 700; margin: 0 0 16px; color: #1E293B; }
+    .doc > h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: #1E293B; }
+    .doc > h3 { font-size: 17px; line-height: 25px; font-weight: 700; margin: 24px 0 12px; color: #1E293B; }
+    .doc > h4 { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: var(--text-sub); }
+    h4.domain { font-size: 14px; line-height: 22px; font-weight: 700; margin: 28px 0 8px; padding-left: 9px; border-left: 3px solid #1C6EFF; color: #454C59; }
+    .doc > h5 { font-size: 14px; line-height: 22px; font-weight: 600; margin: 16px 0 8px; padding-left: 8px; border-left: 2px solid #D3D7DE; color: #2F3540; }
+    .doc > h5[id^="page-"] { font-size: 16px; line-height: 24px; font-weight: 700; margin: 18px 0 10px; padding-left: 10px; border-left: 3px solid #64748B; color: #1E293B; }
 
     .meta { color: var(--text-sub); font-size: 12px; margin-bottom: 20px; line-height: 2; background: #F8FAFC; padding: 12px 16px; border-radius: 4px; border: 1px solid var(--border); }
     .meta b { color: var(--text); }
@@ -59,8 +60,8 @@ const SPEC_CSS = `    :root {
     .flag { display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 11px; background: var(--danger-b); color: var(--danger-t); border: 1px solid var(--danger-bd); }
 
     .mermaid { background: #F8FAFC; border: 1px solid var(--border); border-radius: 4px; padding: 16px; margin: 14px 0; text-align: center; overflow-x: auto; }
-    .doc > ul, .tab-pane > ul { margin: 8px 0; padding-left: 20px; }
-    .doc > ul > li, .tab-pane > ul > li { margin: 4px 0; }
+    .doc > ul { margin: 8px 0; padding-left: 20px; }
+    .doc > ul > li { margin: 4px 0; }
     .note { background: #F8FAFC; border-left: 3px solid var(--blue); padding: 8px 14px; margin: 10px 0; font-size: 12px; color: #454C59; }
 
     /* ========== 规范级高保真 UI 原语 (Spec-Grade High-Fi UI Primitives · 对齐 03-design-assets/) ========== */
@@ -164,77 +165,25 @@ const SPEC_CSS = `    :root {
     .wf-form-control { flex: 1; min-width: 0; }
     .wf-input { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: 360px; height: 32px; border: 1px solid #D3D7DE; border-radius: 2px; padding: 0 12px; font-size: 12px; line-height: 20px; color: #2F3540; background: #FFFFFF; white-space: nowrap; flex-shrink: 0; }
 
-    /* ========== Part1 / Part2 双 Tab（默认选 Part2） ========== */
-    .doc-tabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 2px;
-      background: rgba(255,255,255,.97); backdrop-filter: blur(6px);
-      border-bottom: 1px solid var(--border); margin: 4px 0 18px; }
-    .doc-tabs button { appearance: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
-      background: transparent; padding: 11px 16px 10px; font-family: inherit;
-      font-size: 13px; font-weight: 600; color: var(--text-sub); cursor: pointer;
-      display: flex; align-items: center; gap: 8px; }
-    .doc-tabs button:hover { color: var(--blue); }
-    .doc-tabs button.on { color: var(--blue); border-bottom-color: var(--blue); }
-    .doc-tabs .idx { font-size: 11px; font-weight: 700; line-height: 17px; padding: 0 5px; border-radius: 2px;
-      background: #EDF1F7; color: #64748B; }
-    .doc-tabs button.on .idx { background: var(--blue); color: #FFFFFF; }
-    .doc-tabs .hint { font-size: 10.5px; font-weight: 500; color: var(--text-mute); }
-    .tab-pane { display: none; }
-    .tab-pane.on { display: block; }
-
-    /* ========== Part 标题：由 Tab 承担展示，h2.part 仅作结构与打印锚点 ========== */
-    h2.part { display: none; }
-    @media print {
-      .doc-tabs { display: none; }
-      .tab-pane { display: block !important; }
-      h2.part { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.3px; color: #2F3540;
-        margin: 34px 0 14px; padding: 10px 0 8px; border-top: 2px solid #1C6EFF; border-bottom: 1px solid #E1E5EB; }
-    }
-
-    /* ========== 折叠区（草图 / 附录折叠：默认收起，打印展开） ========== */
-    details.sketch-fold { border: 1px solid #E1E5EB; border-radius: 6px; background: #FFFFFF; margin: 12px 0; }
-    details.sketch-fold > summary { cursor: pointer; padding: 9px 14px; font-size: 12px; font-weight: 600;
-      color: #1C6EFF; background: #F7F9FC; border-radius: 6px; list-style: none; }
-    details.sketch-fold > summary::-webkit-details-marker { display: none; }
-    details.sketch-fold > summary::before { content: "▸ "; }
-    details.sketch-fold[open] > summary::before { content: "▾ "; }
-    details.sketch-fold[open] > summary { border-bottom: 1px solid #E1E5EB; border-radius: 6px 6px 0 0; }
-    details.sketch-fold .sketch-body { padding: 12px 14px; }
-
+    /* ========== 折叠区（第 6 节经验匹配 / 每页映射与可视化附录：默认收起，中性灰标题，打印展开） ========== */
     details.sec-fold { border: 1px solid #E1E5EB; border-radius: 6px; background: #FFFFFF; margin: 10px 0 14px; }
-    details.sec-fold > summary { cursor: pointer; padding: 8px 14px; font-size: 12px; font-weight: 600;
-      color: #1C6EFF; background: #F7F9FC; border-radius: 6px; list-style: none; }
+    details.sec-fold.sec-fold-top { margin: 0 0 18px; }
+    details.sec-fold > summary { cursor: pointer; padding: 8px 14px; font-size: 12px; font-weight: 500;
+      color: #6F7785; background: #F7F9FC; border-radius: 6px; list-style: none; transition: color 150ms ease; }
+    details.sec-fold > summary:hover { color: #2F3540; }
     details.sec-fold > summary::-webkit-details-marker { display: none; }
-    details.sec-fold > summary::before { content: "▸ "; }
-    details.sec-fold[open] > summary::before { content: "▾ "; }
-    details.sec-fold[open] > summary { border-bottom: 1px solid #E1E5EB; border-radius: 6px 6px 0 0; }
-    details.sec-fold > .sec-fold-body { padding: 10px 14px 4px; }
-    details.sec-fold table { margin: 0 0 6px; }
+    details.sec-fold > summary::before { content: "▸ "; color: #94A3B8; }
+    details.sec-fold[open] > summary::before { content: "▾ "; color: #6F7785; }
+    details.sec-fold[open] > summary { border-bottom: 1px solid #E1E5EB; border-radius: 6px 6px 0 0; color: #454C59; }
+    details.sec-fold > .sec-fold-body { padding: 10px 14px 6px; }
+    details.sec-fold > .sec-fold-body > h4 { font-size: 13px; font-weight: 600; margin: 12px 0 6px; color: #2F3540; }
+    details.sec-fold > .sec-fold-body > h4:first-child { margin-top: 2px; }
+    details.sec-fold table { margin: 0 0 8px; }
     details.sec-fold .viz-decl { margin: 0; }
     @media print {
       details.sec-fold:not([open]) > .sec-fold-body { display: block !important; }
       details.sec-fold:not([open]) > summary::before { content: "▾ "; }
     }
-
-    /* ========== 角色卡片 (Role Cards) ========== */
-    .role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 14px 0 6px; }
-    .role-card { background: #FFFFFF; border: 1px solid #E1E5EB; border-radius: 6px; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
-    .role-card.primary { border-color: #BAE6FD; box-shadow: 0 1px 4px rgba(28,110,255,0.06); }
-    .role-hd { display: flex; gap: 10px; align-items: center; padding: 13px 14px; background: #F7F9FC; border-bottom: 1px solid #EDF1F7; }
-    .role-card.primary .role-hd { background: #F0F3FF; }
-    .role-avatar { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; background: #EDF1F7;
-      display: flex; align-items: center; justify-content: center; font-size: 15px; color: #6F7785; }
-    .role-card.primary .role-avatar { background: #E8F4FF; color: #1C6EFF; }
-    .role-name { font-size: 13px; font-weight: 700; color: #2F3540; line-height: 1.35; }
-    .role-post { font-size: 11px; color: #8A92A1; margin-top: 1px; }
-    .role-bd { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
-    .role-row { font-size: 12px; line-height: 1.65; }
-    .role-row .k { display: block; font-size: 10.5px; color: #A1A7B3; letter-spacing: .3px; margin-bottom: 2px; }
-    .role-row .v { color: #454C59; }
-    .role-jtbd { background: #F8FAFC; border-left: 3px solid #1C6EFF; border-radius: 0 3px 3px 0;
-      padding: 8px 11px; font-size: 12px; color: #2F3540; line-height: 1.7; }
-    .role-jtbd .q { color: #1C6EFF; font-weight: 700; margin-right: 3px; }
-    .role-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
-    .role-tag { font-size: 10.5px; padding: 1px 8px; border-radius: 9px; background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; }
 
     /* ========== 映射清单折叠：默认只显示前 3 行，其余点击展开 ========== */
     tr.rows-extra { display: none; }
@@ -242,31 +191,7 @@ const SPEC_CSS = `    :root {
     .rows-toggle { background: none; border: 0; padding: 0; color: #1C6EFF; font-size: 12px; font-family: inherit; cursor: pointer; }
     .rows-toggle:hover { text-decoration: underline; }`;
 
-const SPEC_JS = `  // Part1 / Part2 双 Tab：默认选 Part2；支持 #part1 / #part2 直达
-  (function () {
-    var tabs = Array.prototype.slice.call(document.querySelectorAll('.doc-tabs button[data-pane]'));
-    var panes = Array.prototype.slice.call(document.querySelectorAll('.tab-pane'));
-    function activate(id) {
-      tabs.forEach(function (t) {
-        var on = t.getAttribute('data-pane') === id;
-        t.classList.toggle('on', on);
-        t.setAttribute('aria-selected', String(on));
-      });
-      panes.forEach(function (p) { p.classList.toggle('on', p.id === id); });
-    }
-    tabs.forEach(function (t) {
-      t.addEventListener('click', function () {
-        var id = t.getAttribute('data-pane');
-        activate(id);
-        history.replaceState(null, '', '#' + id.replace('pane-', ''));
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    });
-    var hash = (location.hash || '').replace('#', '');
-    activate(hash === 'part1' ? 'pane-part1' : 'pane-part2');
-  })();
-
-  // 线框内可交互页内 Tab 切换
+const SPEC_JS = `  // 线框内可交互页内 Tab 切换
   document.querySelectorAll('.wf-tabs').forEach(function (bar) {
     var btns = Array.prototype.slice.call(bar.querySelectorAll('[data-wf-tab]'));
     if (!btns.length) return;
@@ -294,12 +219,12 @@ const SPEC_JS = `  // Part1 / Part2 双 Tab：默认选 Part2；支持 #part1 / 
     });
   });
 
-  // 打印自动展开折叠附录
+  // 打印自动展开折叠区
   (function () {
     var opened = [];
     window.addEventListener('beforeprint', function () {
       opened = [];
-      document.querySelectorAll('details.sec-fold, details.sketch-fold').forEach(function (d) {
+      document.querySelectorAll('details.sec-fold').forEach(function (d) {
         if (!d.open) { opened.push(d); d.open = true; }
       });
     });
@@ -317,63 +242,26 @@ function esc(s) {
 function buildSpecScaffoldHtml(opts) {
   const o = opts || {};
   const title = o.title || '业务方案名称';
-  const productLine = o.productLine || 'XDR';
+  const productLine = o.productLine || '通用现代最佳实践（无产线覆盖）';
   const sketchHref = o.sketchHref || `./草图-${title}.html`;
+  const ledgerHref = o.ledgerHref || `./04-装配台账-${title}.md`;
   const reqFile = o.reqFile || '需求文档.md';
   const vizStyles = o.vizStyles || '';
-  const part1Body = o.part1Body || `    <h3>1. 目标用户与核心任务 (JTBD)</h3>
-    <div class="role-grid">
-      <div class="role-card primary">
-        <div class="role-hd">
-          <div class="role-avatar">👤</div>
-          <div><div class="role-name">[主角色名称]</div><div class="role-post">[岗位细分]</div></div>
-        </div>
-        <div class="role-bd">
-          <div class="role-row"><span class="k">使用情境</span><span class="v">[使用情境描述]</span></div>
-          <div class="role-jtbd"><span class="q">“</span>[JTBD 一句话陈述]”</div>
-        </div>
+
+  const part2Body = o.part2Body || `    <details class="sec-fold sec-fold-top" data-purpose="experience-match">
+      <summary>📋 6. 设计经验匹配与承接方案（点开查看：方案来源 / 目标产线 Profile / 业务场景经验匹配与资产承接）</summary>
+      <div class="sec-fold-body">
+        <h4>6.1 需求类型分析与方案来源</h4>
+        <p class="note">🛑 方案来源：用户选定 方案一 · [路线名]</p>
+        <p class="note">🧭 <b>目标产线 Profile</b>：${esc(productLine)}。</p>
+
+        <h4>6.2 业务场景 → 经验匹配与承接突破点</h4>
+        <table>
+          <thead><tr><th>场景</th><th>承接突破点</th><th>必查决策域</th><th>复用精准经验与资产 ID</th><th>动态契约与补充</th><th>落点页面</th></tr></thead>
+          <tbody><tr><td>场景 1（S1）：[场景名]</td><td>B1</td><td>D-09 / D-11 / D-12</td><td><span class="tag-exp">D11-EP07</span></td><td><span class="deriv">业务独立推导</span></td><td>Page-01</td></tr></tbody>
+        </table>
       </div>
-    </div>
-
-    <h3>2. 主场景清单与现状痛点</h3>
-    <table>
-      <thead><tr><th style="width:18%;">场景（编号. 名称）</th><th style="width:14%;">主要角色</th><th style="width:34%;">主场景要办成的事</th><th style="width:34%;">现状卡点</th></tr></thead>
-      <tbody><tr><td><b>S1. [场景名称]</b></td><td>[主角色]</td><td>[维护/交付的工作内容]</td><td><ul><li>[痛点 1]</li></ul></td></tr></tbody>
-    </table>
-
-    <h3>3. 体验目标</h3>
-    <ul><li><b>[S1 目标]</b>：[一句可验收体验目标]</li></ul>
-
-    <h3>4. 体验突破点思考</h3>
-    <table>
-      <thead><tr><th style="width:10%;">编号</th><th style="width:28%;">现状卡点</th><th style="width:34%;">突破方向</th><th style="width:28%;">设计原则</th></tr></thead>
-      <tbody><tr><td><b>B1</b></td><td>[卡点]</td><td>[突破解法]</td><td>[原则]</td></tr></tbody>
-    </table>
-
-    <h3>5. 草图发散与页面清单</h3>
-    <h4>5.1 页面清单（继承 1.4 选定方案 IA 树）</h4>
-    <table>
-      <thead><tr><th style="width:8%;">编号</th><th style="width:18%;">所属菜单</th><th style="width:22%;">页面名称</th><th style="width:16%;">承载形态</th><th style="width:36%;">核心职责与承接突破点</th></tr></thead>
-      <tbody><tr><td>P1</td><td>[菜单名]</td><td>[页面名]</td><td>独立页面</td><td>[核心职责（B1）]</td></tr></tbody>
-    </table>
-
-    <h4>5.2 概念原型草图存档</h4>
-    <details class="sketch-fold" data-purpose="archive">
-      <summary>📦 存档：1.4 概念原型交互草图（实现以第 7 节线框为准）</summary>
-      <div class="sketch-body">
-        <p class="note">本区为草图存档，含占位灰块与宽松尺寸，<b>不得复制其样式、不得作为实现依据</b>；实现只读第 7 节线框与编码契约。完整交互草图外链：<a href="${esc(sketchHref)}">${esc(path.basename(sketchHref))}</a></p>
-      </div>
-    </details>`;
-
-  const part2Body = o.part2Body || `    <h3>6. 设计经验匹配与承接方案</h3>
-    <h4>6.1 需求类型分析</h4>
-    <p class="note">🛑 方案来源：用户选定 方案一 · [路线名]</p>
-
-    <h4>6.2 业务场景 → 经验匹配与承接突破点</h4>
-    <table>
-      <thead><tr><th>场景</th><th>承接突破点</th><th>必查决策域</th><th>复用标杆经验</th><th>自行设计补充</th><th>落点页面</th></tr></thead>
-      <tbody><tr><td>S1</td><td>B1</td><td>D-09 / D-11 / D-12</td><td><span class="tag-exp">D11-EP07</span></td><td><span class="deriv">业务独立推导</span></td><td>Page-01</td></tr></tbody>
-    </table>
+    </details>
 
     <h3>7. 最终解决方案与分页面详细设计</h3>
     <p class="note">示例数据声明：以下页面均使用跨页自洽的仿真示例数据（快照时间 2026-12-08 09:40），仅用于呈现真实排布与容量边界，不构成客户事实。</p>
@@ -483,29 +371,12 @@ ${vizStyles}
     <h1>🎨 织雨体验设计方案说明书：${esc(title)}</h1>
     <div class="meta">
       <b>方案制定者</b>：设计师织雨 (Virtual Designer Zhiyu)<br/>
-      <b>产线</b>：${esc(productLine)}<br/>
+      <b>产线归属</b>：${esc(productLine)}<br/>
       <b>需求定性</b>：[主角工作类型]（主）｜[具体需求类别]<br/>
-      <b>需求输入</b>：<a href="${esc(reqFile)}">${esc(path.basename(reqFile))}</a>
+      <b>需求输入</b>：<a href="${esc(reqFile)}">${esc(path.basename(reqFile))}</a> ｜ <b>概念草图</b>：<a href="${esc(sketchHref)}">${esc(path.basename(sketchHref))}</a> ｜ <b>装配台账</b>：<a href="${esc(ledgerHref)}">${esc(path.basename(ledgerHref))}</a>
     </div>
 
-    <div class="doc-tabs" role="tablist">
-      <button type="button" role="tab" aria-controls="pane-part1" data-pane="pane-part1">
-        <span class="idx">Part1</span>需求分析与思考<span class="hint">草图阶段已确认</span>
-      </button>
-      <button type="button" role="tab" aria-controls="pane-part2" data-pane="pane-part2" class="on" aria-selected="true">
-        <span class="idx">Part2</span>需求解决方案全景
-      </button>
-    </div>
-
-    <section class="tab-pane" id="pane-part1" role="tabpanel">
-    <h2 class="part">Part1　需求分析与思考</h2>
-${part1Body}
-    </section>
-
-    <section class="tab-pane on" id="pane-part2" role="tabpanel">
-    <h2 class="part">Part2　需求解决方案全景</h2>
 ${part2Body}
-    </section>
 
     <script type="application/json" id="spec-contract">
 ${contractJson}
@@ -527,7 +398,10 @@ if (require.main === module) {
     const checks = [
       ['1440px wrap', /\.wrap\s*\{\s*max-width:\s*1440px/.test(html)],
       ['canonical attr', /data-spec-shell="5\.0-canonical"/.test(html)],
-      ['default part2', /id="pane-part2"[^>]*class="tab-pane on"|class="tab-pane on"[^>]*id="pane-part2"/.test(html)],
+      ['no part1 tab', !/class="doc-tabs"/.test(html) && !/id="pane-part1"/.test(html)],
+      ['sec6 folded', /<details class="sec-fold sec-fold-top" data-purpose="experience-match">/.test(html) && !/<details[^>]*data-purpose="experience-match"[^>]*\bopen\b/.test(html)],
+      ['gray fold summary', /details\.sec-fold\s*>\s*summary\s*\{[^}]*color:\s*#6F7785/i.test(html)],
+      ['prominent page h5', /\.doc\s*>\s*h5\[id\^="page-"\]\s*\{[^}]*font-size:\s*16px/i.test(html)],
       ['sec-fold', /<details class="sec-fold"/.test(html)],
       ['3-line annotation', html.includes('💡') && html.includes('🧭') && html.includes('🛡️')],
       ['no 1040px', !/max-width:\s*1040px/.test(html)],
@@ -540,7 +414,7 @@ if (require.main === module) {
       console.error('❌ spec-shell selftest failed:', bad.map((x) => x[0]).join(', '));
       process.exit(1);
     }
-    console.log('✅ spec-shell selftest passed (1440px canonical shell + 5.0 primitives + sec-fold + 3-line annotation)');
+    console.log('✅ spec-shell selftest passed (1440px streamlined Part2 shell + folded sec6 + gray sec-fold + 16px page h5)');
     process.exit(0);
   }
   if (args.includes('--css')) {
