@@ -272,31 +272,34 @@ bash tools/gate-sp.sh _output/<业务名>/design-spec-<业务名>.html _output/<
 
 ---
 
-## 📋 局部细节调优主线极速闭环规程 (Detail Tuning SOP · v2.0)
+## 📋 局部细节调优主线极速闭环规程 (Detail Tuning SOP · v3.0)
 
 > 📌 **中枢入口**：完整执行细则见 [`02-detail-tuning-design/细节调优中枢调度指南.md`](../02-detail-tuning-design/细节调优中枢调度指南.md)。
-> **赛道判定原则**：走哪条赛道只看**问题范围（局部 L1/L2 vs 重构 L3）**，不看是不是截图；截图指明局部问题照样走本调优线，仅触碰转轨红线（结构蔓延 / 流程重塑 / 认知推翻，见 [`triage-rules.md`](../00-triage-and-routing/triage-rules.md)）时停下建议转轨至方案系统设计。
-> **核心节奏**：**先直改出结果，再附 3~5 行精简说明**（不增设前置审批停顿，不倾倒冗长 9 栏诊断表）。
+> **赛道判定原则**：走哪条赛道只看**影响范围 + 解法是否唯一（L1 / L2 / L2.5 / L3 四级模型，见 [`triage-rules.md`](../00-triage-and-routing/triage-rules.md)）**，不看是不是截图、也不看有没有 PRD；无 PRD 存量工程/Frieren 预览先跑 Step 0 定向 5 维代码逆向还原。
+> **核心节奏**：**L1 / L2 先直改出结果 + 3~5 行精简回执**（成品后局部调优**无需回写 `design-spec.html`**）；触碰 L2.5 / L3 携带《转轨诊断交接单》无缝转轨。
 
-### 细节调优 v2.0 极速流水线
+### 细节调优 v3.0 极速流水线
 
 ```mermaid
 graph TD
-    UserFeedback["🗣️ 口语吐槽 / 截图批注 / 存量代码<br>(A Demo HTML · B Vue/React 工程 · C 纯截图)"] --> TriageCheck{"🛑 三级分流<br>(b.1 穿透 + 转轨红线)"}
+    UserFeedback["🗣️ 口语吐槽 / 截图批注 / Frieren 实时预览发问<br>(A Demo HTML · B Vue/React/Frieren 工程 · C 纯截图)"] --> Step0["Step 0: 无 PRD 存量工程先做 5 维代码逆向还原<br>(preview_get_context / 路由 / API字段 / 模板链路 / 校验 / 兄弟页)"]
+    Step0 --> TriageCheck{"🛑 四级速判分流<br>(b.1 穿透 + triage-rules 5 问速判卡)"}
 
-    TriageCheck -- "L3 触碰红线" --> SwitchMacro["🚨 主动预警并转轨至<br>01-方案系统设计主线"]
-    TriageCheck -- "L1 微雕 / L2 区块视觉升维" --> Stage2["Step 2: 全仓唯一真源路由 (b.1)<br>• D-01~11 (桥协议 + 可信度裁决 / 未命中走四层兜底)<br>• visual-styles/ v2 + tools/viz-engine.js<br>• tokens-cheatsheet / components / design-motion"]
+    TriageCheck -- "L2.5 轻转轨 (单页多方向)" --> Switch25["🎨 附《转轨交接单》直入 1.4 局部草图<br>选定后增量回写原工程"]
+    TriageCheck -- "L3 全量转轨 (跨页/重塑闭环)" --> SwitchMacro["🚨 附《转轨交接单》转轨至<br>01-方案系统设计 (代码实证作 1.1 真源)"]
+    TriageCheck -- "L1 微雕 / L2 区块体验升维" --> Stage2["Step 2: 全仓唯一真源路由 (b.1) + L2 四大微工法<br>• D-01~12 + PAT-* (pat-ref.js) + VIZ2-* 15组46变体 (viz-ref.js / viz-engine.js)<br>• idux-vue2-registry (171真实导出含IxHeader) + PL-* 产线开关 + tokens/motion"]
 
-    Stage2 --> Stage3["Step 3: 静默体检 + 安全带锁定 (b.2 & b.3)<br>• A 类本地 HTML 可静默跑局部 visual-audit.js (仅诊断不阻断)<br>• 视觉三准则(轻量·简约·清晰) + 尼尔森 10 原则<br>• 11 重安全带(锁 Shell / 数据绑定 / 详情页头部概览)"]
+    Stage2 --> Stage3["Step 3: 连带两分法 + 分级验证 + 护栏锁定 (b.2 & b.3)<br>• 同区纯呈现顺手修 / 逻辑接口隐患只提醒不越权<br>• 样式快修禁浏览器 / L1 静态核对 / L2 局部审计(含 V-06,V-21)或平台检视<br>• 11 重安全带 + B 类真实工程五步护栏 + 反 Goodhart 4 红线"]
 
-    Stage3 --> Stage4["Step 4: 双态直接交付 (c 模板)<br>• A/B 主模式: 直接落代码 + 3~5 行精简回执(L2 附 1 条备选思路)<br>• C 兜底模式(纯截图无代码): 精简说明 + 唯一真源补丁 Prompt"]
+    Stage3 --> Stage4["Step 4: 三态直接交付 (c 模板)<br>• A/B 主模式: 直接落代码 + 3~5 行精简回执 (L2 附 1 条备选思路)<br>• C1 纯截图评审: P0/P1/P2 UI 走查评审单<br>• C2 外发改码: 精简说明 + 按需裁剪安全带的补丁 Prompt"]
 ```
 
-### 4 步核心动作速查
+### 5 步核心动作速查
 
-1. **Step 1 · 极速穿透与 L1/L2 分流（[`b.1`](../02-detail-tuning-design/b-tuning-strategy/b.1-设计细节吐槽转译词典.md)）**：完成 `表象 → 意图 → 物理病因` 穿透；区分 **L1 像素/组件微雕** 与 **L2 局部区块/单页视觉升维**（不改大骨架与主任务流，但重构概览区、详情内容区、AI 洞察卡、图表或抽屉布局）。
-2. **Step 2 · 全仓唯一真源路由（零硬编码）**：按 `b.1` 6 维路由表直取 `D-01~11`、`visual-styles/`（5 档场景基线 + 12 组单件）+ `viz-engine.js`、`tokens-cheatsheet.md`、`components/*.md`（含 `IxHead`）与 `design-motion.md`；**未命中 `D-01~11` 时走四层兜底链**（`00-foundation` 场景文法 → [`经验未命中处理协议`](经验未命中处理协议.md)第一性推导 → `b.2` 视觉三准则与尼尔森 10 原则 → `03-design-assets` 硬指标），绝不降级成朴素糙样式。
-3. **Step 3 · 静默体检与 11 重安全带（[`b.2`](../02-detail-tuning-design/b-tuning-strategy/b.2-界面体验与可用性.md) & [`b.3`](../02-detail-tuning-design/b-tuning-strategy/b.3-避坑指南.md)）**：A 类本地 HTML 可静默跑 `visual-audit.js --only=V-03,V-05,V-08,V-10,V-12,V-14,V-19,V-20,V-23,V-25`（仅诊断不阻断）；按「轻量 · 简约 · 清晰」与尼尔森 10 原则打包同区暗病；注入 `b.3` 11 重防破坏安全带（锁 Shell、锁数据逻辑、详情页/抽屉锁 `IxHead` 与顶部概览、高危删除用品牌蓝确认按钮且不设口令输入）。
-4. **Step 4 · 直接交付（[`c 模板`](../02-detail-tuning-design/c-execute-tuning/c-局部调优补丁执行模板.md)）**：A（Demo HTML）与 B（真实 Vue/React 工程，复用项目组件/内部图标与图表库/主题 Token）**直接改代码出成品**，附 3~5 行精简回执（L2 附 1 条备选思路，L1 省略）；仅 C 类纯截图无本地代码时回退外发补丁 Prompt。
+0. **Step 0 · 代码逆向还原（无 PRD 存量代码 / Frieren 预览高频必跑）**：先通过 `preview_get_context` 或定位路由源码读目标模块 5 维代码，代码事实标 `[代码实证]`，隐性业务动机标 `【假设】`。
+1. **Step 1 · 极速穿透与四级分流（[`b.1`](../02-detail-tuning-design/b-tuning-strategy/b.1-设计细节吐槽转译词典.md) & [`triage-rules.md`](../00-triage-and-routing/triage-rules.md)）**：完成 `表象 → 意图 → 物理病因` 穿透 + 5 问速判卡分流 **L1 / L2 / L2.5 / L3**（平铺筛选改 `IxProSearch`、超长弹窗改 `720px+` 抽屉、单图换型均属 **L2 不转轨**）。
+2. **Step 2 · 全仓唯一真源路由 + L2 四大高频战场打法（零硬编码）**：按 `b.1` 6 维路由表直取 `D-01~12`、`PAT-*`（`pat-ref.js --spec`）、`VIZ2-*`（`CATALOG-VARIANT-INDEX.md` 15 组 46 变体 + `viz-ref.js` / `viz-engine.js`）、`idux-vue2-registry.md`（A/B/C 分层映射，标题栏 `IxHeader`）、`PL-*` 产线开关、`tokens-cheatsheet.md` 与 `design-motion.md`；未命中 `D-01~12` 走四层兜底链。
+3. **Step 3 · 连带两分法 + 分级验证 + 11 重安全带与工程护栏（[`b.2`](../02-detail-tuning-design/b-tuning-strategy/b.2-界面体验与可用性.md) & [`b.3`](../02-detail-tuning-design/b-tuning-strategy/b.3-避坑指南.md)）**：同区纯呈现暗病顺手修，涉逻辑/接口隐患只提醒不越权；尊重「样式快修」绝不拉浏览器，L2 非快修跑增强局部审计（含 `V-06, V-21`）或 Frieren 平台检视流；严守 B 类工程五步护栏（探栈、零串味禁硬塞 Tailwind、Scoped 隔离、暗色主题变量、Minimal Diff）、四档确认（`D-05 EP-01`）与抽屉 `720~1200px` 下限。
+4. **Step 4 · 三态交付（[`c 模板`](../02-detail-tuning-design/c-execute-tuning/c-局部调优补丁执行模板.md)）**：A/B 直接改代码出成品 + 3~5 行精简回执；C1 纯截图评审出 P0/P1/P2 走查评审单；C2 无代码外发改码出按需裁剪安全带的精准补丁 Prompt。
 
 

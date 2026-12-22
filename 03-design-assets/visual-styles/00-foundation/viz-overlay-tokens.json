@@ -15,7 +15,7 @@
     "aiCardShadow": "0 4px 18px rgba(28, 110, 255, 0.06)"
   },
   "detailSpec": {
-    "headerComponent": "IxHead",
+    "headerComponent": "IxHeader",
     "freezeTopOverviewScope": ["part2", "part3", "detail-tuning"],
     "part1AllowHeaderExploration": true,
     "cardGapPx": 8,

@@ -15,6 +15,19 @@
 
 ---
 
+## 1.5 Frieren 高频场景专项：无 PRD 存量页面调优与分级转轨（Code-to-Intent）
+
+在 Frieren 平台上，同事经常**不提供 PRD**，直接对着实时预览中的现有页面发问“这里应该怎么改比较好”。此时按以下四步闭环执行，**绝不因缺 PRD 卡壳或凭空编造**：
+
+1. **Step 0 · 锚定与五维定向读码**：优先调用 `frieren_preview_*`（如 `preview_get_context`）锁定当前预览路由与入口组件文件，定向读取目标模块 5 维代码（路由菜单 / API 与类型字段 / 模板交互链路 / 校验权限与异常 / 邻近 1~2 个兄弟页），代码证实事实标 `[代码实证]`，隐性业务动机标 `【假设】`；
+2. **按 [`triage-rules.md`](../00-triage-and-routing/triage-rules.md) 5 问速判卡精准分流**：
+   - **L1 / L2（单页微雕或有唯一规范优解的区块升维）**：走 [`02-detail-tuning-design/`](../02-detail-tuning-design/细节调优中枢调度指南.md) 直接按项目 **Vue 2 + IDUX** 底座增量改代码（严格遵循 [`idux-vue2-registry.md`](../03-design-assets/components/idux-vue2-registry.md) A/B/C 分层映射，如标题栏用 `IxHeader`、可视化件默认定制封装不硬套 `@idux/charts`），非「样式快修」时走 `.frieren-design/workflows.json` 完成平台检视；
+   - **L2.5（单页/单模块重组存在 ≥2 种分岔方向 · Frieren 高频主力）**：带《转轨诊断交接单》跳过重型绿地 `1.1/1.2` 长文，直入 `1.4` 输出聚焦该模块的局部双方案方向草图（保留浏览器复用机制）→ 同事选定后**直接增量回写原 Frieren 工程并走平台检视**（不再另造单文件 Demo）；
+   - **L3（跨多页导航/核心状态机/整页认知重构）**：带《转轨诊断交接单》进 `01-system-solution-design/` 存量重构模式，以 **`存量代码 <路径/路由> + 用户指令`** 作为 `1.1`（`EX-1.1-07`）合法需求出处，全流程继承锁定不动区，最终 Part 3 增量回写原 Frieren 工程并走 `.frieren-design/workflows.json` 全量检视。
+3. **成品后微调不回写 spec**：在 Frieren 工程完工后若再进入局部细节调优，直接增量改代码即可，**无需返回修改 `design-spec.html`**。
+
+---
+
 ## 2. 阶段交付差异（Part 1 / Part 2 vs Part 3）
 
 | 阶段 | 在 Frieren 平台上的交付形态 | 浏览器量测与自审要求 |
